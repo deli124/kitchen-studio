@@ -1,0 +1,2476 @@
+[
+ {
+  "id": "cc0-dining-table",
+  "category": "furniture",
+  "name": "Dining table",
+  "tags": [
+   "checkered-tablecloth",
+   "cloth-covered",
+   "old",
+   "rectangular",
+   "scratched",
+   "tapered-legs",
+   "worn"
+  ],
+  "thumbnail": "/items/cc0/dining_table/thumbnail.webp",
+  "src": "/items/cc0/dining_table/model.glb",
+  "dimensions": [
+   2.2559,
+   0.8769,
+   1.3903
+  ],
+  "offset": [
+   0.0049,
+   0.0042,
+   -0.0169
+  ],
+  "surface": {
+   "height": 0.8769
+  },
+  "names": {
+   "ru": "Стол со скатертью",
+   "kk": "Дастарқанды үстел",
+   "zh": "带桌布餐桌"
+  }
+ },
+ {
+  "id": "cc0-woodentable-01",
+  "category": "furniture",
+  "name": "Wooden table",
+  "tags": [
+   "desk",
+   "old",
+   "prop",
+   "school",
+   "table",
+   "vintage",
+   "wood",
+   "worn"
+  ],
+  "thumbnail": "/items/cc0/WoodenTable_01/thumbnail.webp",
+  "src": "/items/cc0/WoodenTable_01/model.glb",
+  "dimensions": [
+   1.7996,
+   0.5488,
+   0.6571
+  ],
+  "offset": [
+   -0.0,
+   -0.0,
+   -0.0
+  ],
+  "surface": {
+   "height": 0.5488
+  },
+  "names": {
+   "ru": "Деревянный стол низкий",
+   "kk": "Аласа ағаш үстел",
+   "zh": "矮木桌"
+  }
+ },
+ {
+  "id": "cc0-round-wooden-table-01",
+  "category": "furniture",
+  "name": "Round wooden table",
+  "tags": [
+   "circle",
+   "dark",
+   "old",
+   "polish",
+   "vintage",
+   "wood",
+   "wooden"
+  ],
+  "thumbnail": "/items/cc0/round_wooden_table_01/thumbnail.webp",
+  "src": "/items/cc0/round_wooden_table_01/model.glb",
+  "dimensions": [
+   1.3993,
+   1.0044,
+   1.3993
+  ],
+  "offset": [
+   -0.0,
+   0.0007,
+   -0.0
+  ],
+  "surface": {
+   "height": 1.0044
+  },
+  "names": {
+   "ru": "Круглый стол 140",
+   "kk": "Дөңгелек үстел 140",
+   "zh": "圆桌 140"
+  }
+ },
+ {
+  "id": "cc0-round-wooden-table-02",
+  "category": "furniture",
+  "name": "Round wooden table",
+  "tags": [
+   "antique",
+   "circle",
+   "dining",
+   "lounge",
+   "traditional",
+   "vintage",
+   "wooden"
+  ],
+  "thumbnail": "/items/cc0/round_wooden_table_02/thumbnail.webp",
+  "src": "/items/cc0/round_wooden_table_02/model.glb",
+  "dimensions": [
+   0.7962,
+   0.7459,
+   0.7962
+  ],
+  "offset": [
+   -0.0,
+   -0.0001,
+   -0.0
+  ],
+  "surface": {
+   "height": 0.7459
+  },
+  "names": {
+   "ru": "Круглый стол 80",
+   "kk": "Дөңгелек үстел 80",
+   "zh": "圆桌 80"
+  }
+ },
+ {
+  "id": "cc0-small-wooden-table-01",
+  "category": "furniture",
+  "name": "Small wooden table",
+  "tags": [
+   "small",
+   "table",
+   "vintage",
+   "wood",
+   "wooden"
+  ],
+  "thumbnail": "/items/cc0/small_wooden_table_01/thumbnail.webp",
+  "src": "/items/cc0/small_wooden_table_01/model.glb",
+  "dimensions": [
+   0.9162,
+   0.5331,
+   0.4399
+  ],
+  "offset": [
+   -0.0,
+   0.0,
+   0.0001
+  ],
+  "surface": {
+   "height": 0.5331
+  },
+  "names": {
+   "ru": "Деревянный столик",
+   "kk": "Ағаш үстелше",
+   "zh": "小木桌"
+  }
+ },
+ {
+  "id": "cc0-dining-chair-02",
+  "category": "furniture",
+  "name": "Dining chair",
+  "tags": [
+   "chair",
+   "dining",
+   "fancy",
+   "leather",
+   "modern",
+   "seat"
+  ],
+  "thumbnail": "/items/cc0/dining_chair_02/thumbnail.webp",
+  "src": "/items/cc0/dining_chair_02/model.glb",
+  "dimensions": [
+   0.4336,
+   0.9728,
+   0.5765
+  ],
+  "offset": [
+   -0.0,
+   -0.0018,
+   0.0428
+  ],
+  "names": {
+   "ru": "Стул деревянный",
+   "kk": "Ағаш орындық",
+   "zh": "木餐椅"
+  }
+ },
+ {
+  "id": "cc0-painted-wooden-chair-01",
+  "category": "furniture",
+  "name": "Painted wooden chair",
+  "tags": [
+   "american",
+   "chair",
+   "diner",
+   "dining",
+   "farmhouse",
+   "kitchen",
+   "painted",
+   "wood"
+  ],
+  "thumbnail": "/items/cc0/painted_wooden_chair_01/thumbnail.webp",
+  "src": "/items/cc0/painted_wooden_chair_01/model.glb",
+  "dimensions": [
+   0.4298,
+   0.9558,
+   0.5397
+  ],
+  "offset": [
+   0.0015,
+   0.0007,
+   0.0306
+  ],
+  "names": {
+   "ru": "Стул крашеный",
+   "kk": "Боялған орындық",
+   "zh": "漆面木椅"
+  }
+ },
+ {
+  "id": "cc0-woodenchair-01",
+  "category": "furniture",
+  "name": "Wooden chair",
+  "tags": [
+   "chair",
+   "decorative",
+   "furniture",
+   "gothic",
+   "prop",
+   "victorian",
+   "vintage",
+   "wood"
+  ],
+  "thumbnail": "/items/cc0/WoodenChair_01/thumbnail.webp",
+  "src": "/items/cc0/WoodenChair_01/model.glb",
+  "dimensions": [
+   0.6873,
+   2.2735,
+   0.6584
+  ],
+  "offset": [
+   -0.0,
+   0.0014,
+   0.038
+  ],
+  "names": {
+   "ru": "Стул высокий",
+   "kk": "Биік орындық",
+   "zh": "高背木椅"
+  }
+ },
+ {
+  "id": "cc0-modern-arm-chair-01",
+  "category": "furniture",
+  "name": "Modern arm chair",
+  "tags": [
+   "chair",
+   "contemporary",
+   "fancy",
+   "leather",
+   "lounge",
+   "modern",
+   "wood",
+   "wooden"
+  ],
+  "thumbnail": "/items/cc0/modern_arm_chair_01/thumbnail.webp",
+  "src": "/items/cc0/modern_arm_chair_01/model.glb",
+  "dimensions": [
+   0.8204,
+   1.0225,
+   0.9866
+  ],
+  "offset": [
+   -0.0034,
+   -0.0007,
+   0.0822
+  ],
+  "names": {
+   "ru": "Кресло современное",
+   "kk": "Заманауи кресло",
+   "zh": "现代扶手椅"
+  }
+ },
+ {
+  "id": "cc0-mid-century-lounge-chair",
+  "category": "furniture",
+  "name": "Mid century lounge chair",
+  "tags": [
+   "architecture",
+   "classy",
+   "comfort",
+   "couch",
+   "home decor",
+   "interior design",
+   "leather",
+   "living room"
+  ],
+  "thumbnail": "/items/cc0/mid_century_lounge_chair/thumbnail.webp",
+  "src": "/items/cc0/mid_century_lounge_chair/model.glb",
+  "dimensions": [
+   1.0064,
+   1.1691,
+   1.1903
+  ],
+  "offset": [
+   -0.0,
+   0.0,
+   0.0662
+  ],
+  "names": {
+   "ru": "Лаунж-кресло",
+   "kk": "Лаунж кресло",
+   "zh": "休闲躺椅"
+  }
+ },
+ {
+  "id": "cc0-bar-chair-round-01",
+  "category": "furniture",
+  "name": "Bar chair round",
+  "tags": [
+   "bar",
+   "cigar",
+   "classical",
+   "old",
+   "pub",
+   "stool",
+   "tall",
+   "vintage"
+  ],
+  "thumbnail": "/items/cc0/bar_chair_round_01/thumbnail.webp",
+  "src": "/items/cc0/bar_chair_round_01/model.glb",
+  "dimensions": [
+   0.4832,
+   0.7505,
+   0.486
+  ],
+  "offset": [
+   -0.0128,
+   -0.0,
+   0.0014
+  ],
+  "names": {
+   "ru": "Барный стул круглый",
+   "kk": "Дөңгелек бар орындығы",
+   "zh": "圆吧椅"
+  }
+ },
+ {
+  "id": "cc0-metal-stool-01",
+  "category": "furniture",
+  "name": "Metal stool",
+  "tags": [
+   "antique",
+   "barstool",
+   "industrial",
+   "leather",
+   "metal",
+   "old",
+   "round",
+   "vintage"
+  ],
+  "thumbnail": "/items/cc0/metal_stool_01/thumbnail.webp",
+  "src": "/items/cc0/metal_stool_01/model.glb",
+  "dimensions": [
+   0.351,
+   0.8824,
+   0.3538
+  ],
+  "offset": [
+   0.0,
+   -0.0004,
+   0.0
+  ],
+  "names": {
+   "ru": "Барный стул металл",
+   "kk": "Металл бар орындығы",
+   "zh": "金属吧凳"
+  }
+ },
+ {
+  "id": "cc0-wooden-stool-01",
+  "category": "furniture",
+  "name": "Wooden stool",
+  "tags": [
+   "dirty",
+   "old",
+   "outdoor",
+   "shop",
+   "stool",
+   "woodwork",
+   "workshop",
+   "worn"
+  ],
+  "thumbnail": "/items/cc0/wooden_stool_01/thumbnail.webp",
+  "src": "/items/cc0/wooden_stool_01/model.glb",
+  "dimensions": [
+   0.4254,
+   0.4373,
+   0.4424
+  ],
+  "offset": [
+   -0.0,
+   -0.0,
+   -0.0
+  ],
+  "names": {
+   "ru": "Табурет",
+   "kk": "Табурет",
+   "zh": "木凳"
+  }
+ },
+ {
+  "id": "cc0-folding-wooden-stool",
+  "category": "furniture",
+  "name": "Folding wooden stool",
+  "tags": [
+   "camping",
+   "compact",
+   "folding stool",
+   "garage",
+   "garden",
+   "outdoor",
+   "portable",
+   "woodwork"
+  ],
+  "thumbnail": "/items/cc0/folding_wooden_stool/thumbnail.webp",
+  "src": "/items/cc0/folding_wooden_stool/model.glb",
+  "dimensions": [
+   0.527,
+   0.442,
+   0.5471
+  ],
+  "offset": [
+   -0.0008,
+   -0.0,
+   -0.0017
+  ],
+  "names": {
+   "ru": "Складной табурет",
+   "kk": "Жиналмалы табурет",
+   "zh": "折叠凳"
+  }
+ },
+ {
+  "id": "cc0-plastic-monobloc-chair-01",
+  "category": "furniture",
+  "name": "Plastic monobloc chair",
+  "tags": [
+   "cheap",
+   "dirty",
+   "monobloc",
+   "old",
+   "outdoor",
+   "plastic",
+   "shed"
+  ],
+  "thumbnail": "/items/cc0/plastic_monobloc_chair_01/thumbnail.webp",
+  "src": "/items/cc0/plastic_monobloc_chair_01/model.glb",
+  "dimensions": [
+   0.6418,
+   0.8798,
+   0.6276
+  ],
+  "offset": [
+   -0.0,
+   0.0,
+   0.0222
+  ],
+  "names": {
+   "ru": "Пластиковый стул",
+   "kk": "Пластик орындық",
+   "zh": "塑料椅"
+  }
+ },
+ {
+  "id": "cc0-ottoman-01",
+  "category": "furniture",
+  "name": "Ottoman",
+  "tags": [
+   "chair",
+   "fabric",
+   "furniture",
+   "interior design",
+   "leather",
+   "living room",
+   "lounge",
+   "ottoman"
+  ],
+  "thumbnail": "/items/cc0/Ottoman_01/thumbnail.webp",
+  "src": "/items/cc0/Ottoman_01/model.glb",
+  "dimensions": [
+   0.8846,
+   0.6243,
+   0.6212
+  ],
+  "offset": [
+   -0.0021,
+   0.0,
+   -0.0009
+  ],
+  "names": {
+   "ru": "Пуф",
+   "kk": "Пуф",
+   "zh": "脚凳"
+  }
+ },
+ {
+  "id": "cc0-sofa-02",
+  "category": "furniture",
+  "name": "Sofa",
+  "tags": [
+   "chair",
+   "couch",
+   "fabric",
+   "furniture",
+   "leather",
+   "prop",
+   "wood"
+  ],
+  "thumbnail": "/items/cc0/sofa_02/thumbnail.webp",
+  "src": "/items/cc0/sofa_02/model.glb",
+  "dimensions": [
+   1.8072,
+   0.7095,
+   0.8176
+  ],
+  "offset": [
+   -0.0003,
+   -0.0002,
+   0.0688
+  ],
+  "names": {
+   "ru": "Диван 180",
+   "kk": "Диван 180",
+   "zh": "沙发 180"
+  }
+ },
+ {
+  "id": "cc0-sofa-03",
+  "category": "furniture",
+  "name": "Sofa",
+  "tags": [
+   "antique",
+   "chair",
+   "couch",
+   "fancy",
+   "leather",
+   "manor",
+   "mansion",
+   "seat"
+  ],
+  "thumbnail": "/items/cc0/sofa_03/thumbnail.webp",
+  "src": "/items/cc0/sofa_03/model.glb",
+  "dimensions": [
+   2.7312,
+   1.1183,
+   0.925
+  ],
+  "offset": [
+   -0.0,
+   -0.0006,
+   0.0013
+  ],
+  "names": {
+   "ru": "Диван классический 270",
+   "kk": "Классикалық диван 270",
+   "zh": "古典沙发 270"
+  }
+ },
+ {
+  "id": "cc0-sofa-01",
+  "category": "furniture",
+  "name": "Sofa",
+  "tags": [
+   "chair",
+   "couch",
+   "decorative",
+   "furniture",
+   "gothic",
+   "prop",
+   "victorian",
+   "vintage"
+  ],
+  "thumbnail": "/items/cc0/Sofa_01/thumbnail.webp",
+  "src": "/items/cc0/Sofa_01/model.glb",
+  "dimensions": [
+   1.5715,
+   0.7966,
+   0.658
+  ],
+  "offset": [
+   -0.0076,
+   0.0006,
+   0.0322
+  ],
+  "names": {
+   "ru": "Диван 160",
+   "kk": "Диван 160",
+   "zh": "沙发 160"
+  }
+ },
+ {
+  "id": "cc0-coffeetable-01",
+  "category": "furniture",
+  "name": "Coffee table",
+  "tags": [
+   "decorative",
+   "old",
+   "painted",
+   "table",
+   "vintage",
+   "wood",
+   "worn"
+  ],
+  "thumbnail": "/items/cc0/CoffeeTable_01/thumbnail.webp",
+  "src": "/items/cc0/CoffeeTable_01/model.glb",
+  "dimensions": [
+   1.54,
+   0.5232,
+   0.9728
+  ],
+  "offset": [
+   -0.0,
+   -0.0019,
+   0.0
+  ],
+  "surface": {
+   "height": 0.5232
+  },
+  "names": {
+   "ru": "Журнальный стол 150",
+   "kk": "Журнал үстелі 150",
+   "zh": "茶几 150"
+  }
+ },
+ {
+  "id": "cc0-modern-coffee-table-01",
+  "category": "furniture",
+  "name": "Modern coffee table",
+  "tags": [
+   "clean",
+   "contemporary",
+   "deco",
+   "modern",
+   "rectangular",
+   "stone",
+   "table",
+   "wood"
+  ],
+  "thumbnail": "/items/cc0/modern_coffee_table_01/thumbnail.webp",
+  "src": "/items/cc0/modern_coffee_table_01/model.glb",
+  "dimensions": [
+   0.5999,
+   0.39,
+   1.2
+  ],
+  "offset": [
+   -0.0,
+   0.0001,
+   -0.0002
+  ],
+  "surface": {
+   "height": 0.39
+  },
+  "names": {
+   "ru": "Журнальный стол 120",
+   "kk": "Журнал үстелі 120",
+   "zh": "茶几 120"
+  }
+ },
+ {
+  "id": "cc0-coffee-table-round-01",
+  "category": "furniture",
+  "name": "Coffee table round",
+  "tags": [
+   "cocktail",
+   "coffee",
+   "contemporary",
+   "marble",
+   "metal",
+   "modern",
+   "sleek",
+   "tea"
+  ],
+  "thumbnail": "/items/cc0/coffee_table_round_01/thumbnail.webp",
+  "src": "/items/cc0/coffee_table_round_01/model.glb",
+  "dimensions": [
+   1.3013,
+   0.4899,
+   1.3013
+  ],
+  "offset": [
+   0.0,
+   0.0014,
+   -0.0
+  ],
+  "surface": {
+   "height": 0.4899
+  },
+  "names": {
+   "ru": "Круглый журнальный стол",
+   "kk": "Дөңгелек журнал үстелі",
+   "zh": "圆茶几 130"
+  }
+ },
+ {
+  "id": "cc0-side-table-01",
+  "category": "furniture",
+  "name": "Side table",
+  "tags": [
+   "bedroom",
+   "contemporary",
+   "decor",
+   "home",
+   "interior",
+   "living room",
+   "minimalist",
+   "modern"
+  ],
+  "thumbnail": "/items/cc0/side_table_01/thumbnail.webp",
+  "src": "/items/cc0/side_table_01/model.glb",
+  "dimensions": [
+   0.55,
+   0.5507,
+   0.45
+  ],
+  "offset": [
+   -0.0,
+   0.0024,
+   -0.0
+  ],
+  "surface": {
+   "height": 0.5507
+  },
+  "names": {
+   "ru": "Приставной столик",
+   "kk": "Қосымша үстелше",
+   "zh": "边几"
+  }
+ },
+ {
+  "id": "cc0-classicconsole-01",
+  "category": "furniture",
+  "name": "Classic console",
+  "tags": [
+   "decorative",
+   "gothic",
+   "table",
+   "victorian",
+   "vintage",
+   "wood"
+  ],
+  "thumbnail": "/items/cc0/ClassicConsole_01/thumbnail.webp",
+  "src": "/items/cc0/ClassicConsole_01/model.glb",
+  "dimensions": [
+   1.543,
+   0.9491,
+   0.5892
+  ],
+  "offset": [
+   -0.0007,
+   0.0,
+   0.0438
+  ],
+  "surface": {
+   "height": 0.9491
+  },
+  "names": {
+   "ru": "Консоль",
+   "kk": "Консоль",
+   "zh": "玄关桌"
+  }
+ },
+ {
+  "id": "cc0-drawer-cabinet",
+  "category": "furniture",
+  "name": "Drawer cabinet",
+  "tags": [
+   "drawer",
+   "furniture",
+   "metal",
+   "modern",
+   "shelf",
+   "wood"
+  ],
+  "thumbnail": "/items/cc0/drawer_cabinet/thumbnail.webp",
+  "src": "/items/cc0/drawer_cabinet/model.glb",
+  "dimensions": [
+   1.141,
+   1.8813,
+   0.4881
+  ],
+  "offset": [
+   0.0,
+   -0.0,
+   0.0036
+  ],
+  "names": {
+   "ru": "Шкаф с ящиками",
+   "kk": "Тартпалы шкаф",
+   "zh": "抽屉柜"
+  }
+ },
+ {
+  "id": "cc0-modern-wooden-cabinet",
+  "category": "furniture",
+  "name": "Modern wooden cabinet",
+  "tags": [
+   "cabinet",
+   "contemporary",
+   "design",
+   "interrior",
+   "living room",
+   "minimalist",
+   "modern",
+   "wood"
+  ],
+  "thumbnail": "/items/cc0/modern_wooden_cabinet/thumbnail.webp",
+  "src": "/items/cc0/modern_wooden_cabinet/model.glb",
+  "dimensions": [
+   2.44,
+   0.6801,
+   0.5201
+  ],
+  "offset": [
+   -0.0,
+   -0.0,
+   0.01
+  ],
+  "surface": {
+   "height": 0.6801
+  },
+  "names": {
+   "ru": "Тумба длинная",
+   "kk": "Ұзын тумба",
+   "zh": "长边柜"
+  }
+ },
+ {
+  "id": "cc0-wooden-display-shelves-01",
+  "category": "furniture",
+  "name": "Wooden display shelves",
+  "tags": [
+   "bookshelf",
+   "display",
+   "modern",
+   "pine",
+   "shelf",
+   "square",
+   "wood"
+  ],
+  "thumbnail": "/items/cc0/wooden_display_shelves_01/thumbnail.webp",
+  "src": "/items/cc0/wooden_display_shelves_01/model.glb",
+  "dimensions": [
+   0.368,
+   1.5545,
+   1.0761
+  ],
+  "offset": [
+   -0.0,
+   -0.0021,
+   -0.0
+  ],
+  "names": {
+   "ru": "Стеллаж",
+   "kk": "Сөре",
+   "zh": "展示架"
+  }
+ },
+ {
+  "id": "cc0-greenchair-01",
+  "category": "furniture",
+  "name": "Green chair",
+  "tags": [
+   "chair",
+   "decorative",
+   "fabric",
+   "furniture",
+   "gothic",
+   "vintage",
+   "wood"
+  ],
+  "thumbnail": "/items/cc0/GreenChair_01/thumbnail.webp",
+  "src": "/items/cc0/GreenChair_01/model.glb",
+  "dimensions": [
+   0.6725,
+   1.0578,
+   0.6644
+  ],
+  "offset": [
+   0.0003,
+   0.0005,
+   0.0459
+  ],
+  "names": {
+   "ru": "Кресло зелёное",
+   "kk": "Жасыл кресло",
+   "zh": "绿色单椅"
+  }
+ },
+ {
+  "id": "cc0-ceramic-vase-01",
+  "category": "furniture",
+  "name": "Ceramic vase",
+  "tags": [
+   "clean",
+   "decor",
+   "fancy",
+   "modern",
+   "pot",
+   "tall"
+  ],
+  "thumbnail": "/items/cc0/ceramic_vase_01/thumbnail.webp",
+  "src": "/items/cc0/ceramic_vase_01/model.glb",
+  "dimensions": [
+   0.2036,
+   0.4003,
+   0.2036
+  ],
+  "offset": [
+   -0.0,
+   -0.0012,
+   0.0
+  ],
+  "names": {
+   "ru": "Ваза большая",
+   "kk": "Үлкен ваза",
+   "zh": "大花瓶"
+  }
+ },
+ {
+  "id": "cc0-ceramic-vase-02",
+  "category": "furniture",
+  "name": "Ceramic vase",
+  "tags": [
+   "clay",
+   "decor",
+   "fancy",
+   "modern",
+   "painted",
+   "pot",
+   "vase"
+  ],
+  "thumbnail": "/items/cc0/ceramic_vase_02/thumbnail.webp",
+  "src": "/items/cc0/ceramic_vase_02/model.glb",
+  "dimensions": [
+   0.2184,
+   0.3092,
+   0.2184
+  ],
+  "offset": [
+   -0.0,
+   -0.0011,
+   -0.0
+  ],
+  "names": {
+   "ru": "Ваза",
+   "kk": "Ваза",
+   "zh": "花瓶"
+  }
+ },
+ {
+  "id": "cc0-ceramic-vase-03",
+  "category": "furniture",
+  "name": "Ceramic vase",
+  "tags": [
+   "clay",
+   "decor",
+   "exterior",
+   "fancy",
+   "modern",
+   "painted",
+   "pot",
+   "tall"
+  ],
+  "thumbnail": "/items/cc0/ceramic_vase_03/thumbnail.webp",
+  "src": "/items/cc0/ceramic_vase_03/model.glb",
+  "dimensions": [
+   0.1119,
+   0.4143,
+   0.1116
+  ],
+  "offset": [
+   0.0001,
+   -0.0,
+   0.0
+  ],
+  "names": {
+   "ru": "Ваза узкая",
+   "kk": "Жіңішке ваза",
+   "zh": "细花瓶"
+  }
+ },
+ {
+  "id": "cc0-brass-vase-01",
+  "category": "furniture",
+  "name": "Brass vase",
+  "tags": [
+   "ancient",
+   "antique",
+   "artifact",
+   "brass",
+   "clean",
+   "metal",
+   "old",
+   "vase"
+  ],
+  "thumbnail": "/items/cc0/brass_vase_01/thumbnail.webp",
+  "src": "/items/cc0/brass_vase_01/model.glb",
+  "dimensions": [
+   0.2272,
+   0.6925,
+   0.2272
+  ],
+  "offset": [
+   0.0,
+   -0.0015,
+   -0.0
+  ],
+  "names": {
+   "ru": "Ваза латунная",
+   "kk": "Жез ваза",
+   "zh": "铜花瓶"
+  }
+ },
+ {
+  "id": "cc0-potted-plant-02",
+  "category": "furniture",
+  "name": "Potted plant",
+  "tags": [
+   "green",
+   "leaf",
+   "medium",
+   "plant",
+   "pot",
+   "potplant",
+   "terracotta",
+   "vase"
+  ],
+  "thumbnail": "/items/cc0/potted_plant_02/thumbnail.webp",
+  "src": "/items/cc0/potted_plant_02/model.glb",
+  "dimensions": [
+   0.7012,
+   0.8412,
+   0.6574
+  ],
+  "offset": [
+   0.0461,
+   -0.0,
+   0.0916
+  ],
+  "names": {
+   "ru": "Растение в горшке",
+   "kk": "Құмыра өсімдігі",
+   "zh": "盆栽"
+  }
+ },
+ {
+  "id": "cc0-potted-plant-04",
+  "category": "furniture",
+  "name": "Potted plant",
+  "tags": [
+   "aloe",
+   "cactus",
+   "decor",
+   "plant",
+   "pot",
+   "potplant",
+   "small",
+   "succulent"
+  ],
+  "thumbnail": "/items/cc0/potted_plant_04/thumbnail.webp",
+  "src": "/items/cc0/potted_plant_04/model.glb",
+  "dimensions": [
+   0.1679,
+   0.2675,
+   0.1847
+  ],
+  "offset": [
+   -0.0,
+   -0.0004,
+   -0.0084
+  ],
+  "names": {
+   "ru": "Маленькое растение",
+   "kk": "Кішкентай өсімдік",
+   "zh": "小盆栽"
+  }
+ },
+ {
+  "id": "cc0-calathea-orbifolia-01",
+  "category": "furniture",
+  "name": "Calathea orbifolia",
+  "tags": [
+   "botany",
+   "bush",
+   "decorative",
+   "forest",
+   "green",
+   "jungle",
+   "leaf",
+   "leaves"
+  ],
+  "thumbnail": "/items/cc0/calathea_orbifolia_01/thumbnail.webp",
+  "src": "/items/cc0/calathea_orbifolia_01/model.glb",
+  "dimensions": [
+   2.4887,
+   0.4238,
+   1.1931
+  ],
+  "offset": [
+   0.0491,
+   0.008,
+   -0.2815
+  ],
+  "names": {
+   "ru": "Калатея",
+   "kk": "Калатея",
+   "zh": "竹芋"
+  }
+ },
+ {
+  "id": "cc0-fern-02",
+  "category": "furniture",
+  "name": "Fern",
+  "tags": [
+   "bush",
+   "fern",
+   "foliage",
+   "forest",
+   "green",
+   "jungle",
+   "leaf",
+   "leaves"
+  ],
+  "thumbnail": "/items/cc0/fern_02/thumbnail.webp",
+  "src": "/items/cc0/fern_02/model.glb",
+  "dimensions": [
+   1.9725,
+   0.4277,
+   1.724
+  ],
+  "offset": [
+   -0.4581,
+   0.0305,
+   -0.4401
+  ],
+  "names": {
+   "ru": "Папоротник",
+   "kk": "Папоротник",
+   "zh": "蕨类"
+  }
+ },
+ {
+  "id": "cc0-mantel-clock-01",
+  "category": "furniture",
+  "name": "Mantel clock",
+  "tags": [
+   "antique",
+   "clock",
+   "fireplace",
+   "mantel",
+   "old",
+   "ornate",
+   "shelf",
+   "time"
+  ],
+  "thumbnail": "/items/cc0/mantel_clock_01/thumbnail.webp",
+  "src": "/items/cc0/mantel_clock_01/model.glb",
+  "dimensions": [
+   0.3418,
+   0.1604,
+   0.1261
+  ],
+  "offset": [
+   -0.0,
+   -0.0005,
+   -0.0
+  ],
+  "names": {
+   "ru": "Настольные часы",
+   "kk": "Үстел сағаты",
+   "zh": "座钟"
+  }
+ },
+ {
+  "id": "cc0-throw-pillows-01",
+  "category": "furniture",
+  "name": "Throw pillows",
+  "tags": [
+   "african",
+   "decorative",
+   "orange",
+   "pattern",
+   "pillow",
+   "red",
+   "throw",
+   "triangle"
+  ],
+  "thumbnail": "/items/cc0/throw_pillows_01/thumbnail.webp",
+  "src": "/items/cc0/throw_pillows_01/model.glb",
+  "dimensions": [
+   1.0358,
+   0.4501,
+   0.7549
+  ],
+  "offset": [
+   0.0009,
+   0.0021,
+   -0.0495
+  ],
+  "names": {
+   "ru": "Подушки",
+   "kk": "Жастықтар",
+   "zh": "抱枕"
+  }
+ },
+ {
+  "id": "cc0-standing-picture-frame-01",
+  "category": "furniture",
+  "name": "Standing picture frame",
+  "tags": [
+   "art",
+   "clean",
+   "frame",
+   "minimalist",
+   "modern",
+   "photo",
+   "simple"
+  ],
+  "thumbnail": "/items/cc0/standing_picture_frame_01/thumbnail.webp",
+  "src": "/items/cc0/standing_picture_frame_01/model.glb",
+  "dimensions": [
+   0.1003,
+   0.2494,
+   0.2008
+  ],
+  "offset": [
+   0.0115,
+   0.0005,
+   -0.0
+  ],
+  "names": {
+   "ru": "Рамка настольная",
+   "kk": "Үстел жақтауы",
+   "zh": "相框"
+  }
+ },
+ {
+  "id": "cc0-hanging-picture-frame-01",
+  "category": "furniture",
+  "name": "Hanging picture frame",
+  "tags": [
+   "art",
+   "clean",
+   "frame",
+   "minimalist",
+   "modern",
+   "simple"
+  ],
+  "thumbnail": "/items/cc0/hanging_picture_frame_01/thumbnail.webp",
+  "src": "/items/cc0/hanging_picture_frame_01/model.glb",
+  "dimensions": [
+   0.5936,
+   0.8406,
+   0.0154
+  ],
+  "offset": [
+   0.0002,
+   -0.0002,
+   -0.0004
+  ],
+  "attachTo": "wall-side",
+  "names": {
+   "ru": "Картина",
+   "kk": "Сурет",
+   "zh": "挂画"
+  }
+ },
+ {
+  "id": "cc0-fancy-picture-frame-01",
+  "category": "furniture",
+  "name": "Fancy picture frame",
+  "tags": [
+   "antique",
+   "art",
+   "dutch",
+   "fancy",
+   "frame",
+   "oil",
+   "old",
+   "painting"
+  ],
+  "thumbnail": "/items/cc0/fancy_picture_frame_01/thumbnail.webp",
+  "src": "/items/cc0/fancy_picture_frame_01/model.glb",
+  "dimensions": [
+   0.603,
+   0.4635,
+   0.02
+  ],
+  "offset": [
+   -0.0,
+   0.0003,
+   -0.0019
+  ],
+  "attachTo": "wall-side",
+  "names": {
+   "ru": "Картина в раме",
+   "kk": "Жақтаулы сурет",
+   "zh": "古典画框"
+  }
+ },
+ {
+  "id": "cc0-wall-clock",
+  "category": "furniture",
+  "name": "Wall clock",
+  "tags": [
+   "90s",
+   "admin",
+   "analog",
+   "home interior",
+   "modern",
+   "office",
+   "office decor",
+   "time"
+  ],
+  "thumbnail": "/items/cc0/wall_clock/thumbnail.webp",
+  "src": "/items/cc0/wall_clock/model.glb",
+  "dimensions": [
+   0.3201,
+   0.3205,
+   0.0471
+  ],
+  "offset": [
+   0.0002,
+   -0.0,
+   0.0
+  ],
+  "attachTo": "wall-side",
+  "names": {
+   "ru": "Настенные часы",
+   "kk": "Қабырға сағаты",
+   "zh": "挂钟"
+  }
+ },
+ {
+  "id": "cc0-ornate-mirror-01",
+  "category": "furniture",
+  "name": "Ornate mirror",
+  "tags": [
+   "decor",
+   "decoration",
+   "fancy",
+   "floral",
+   "gold",
+   "manor",
+   "mansion",
+   "mirror"
+  ],
+  "thumbnail": "/items/cc0/ornate_mirror_01/thumbnail.webp",
+  "src": "/items/cc0/ornate_mirror_01/model.glb",
+  "dimensions": [
+   0.4857,
+   0.7437,
+   0.026
+  ],
+  "offset": [
+   -0.0,
+   0.0386,
+   -0.0003
+  ],
+  "attachTo": "wall-side",
+  "names": {
+   "ru": "Зеркало",
+   "kk": "Айна",
+   "zh": "装饰镜"
+  }
+ },
+ {
+  "id": "cc0-wooden-cutting-board",
+  "category": "kitchen",
+  "name": "Wooden cutting board",
+  "tags": [
+   "cheese",
+   "chopping",
+   "cooking",
+   "cooking equipment",
+   "culinary",
+   "cutting",
+   "kitchen",
+   "wood"
+  ],
+  "thumbnail": "/items/cc0/wooden_cutting_board/thumbnail.webp",
+  "src": "/items/cc0/wooden_cutting_board/model.glb",
+  "dimensions": [
+   0.4498,
+   0.0412,
+   0.2463
+  ],
+  "offset": [
+   -0.0007,
+   -0.0001,
+   0.0
+  ],
+  "names": {
+   "ru": "Разделочная доска",
+   "kk": "Тақтай",
+   "zh": "砧板"
+  }
+ },
+ {
+  "id": "cc0-brass-pan-01",
+  "category": "kitchen",
+  "name": "Brass pan",
+  "tags": [
+   "brass",
+   "container",
+   "cooking",
+   "cookware",
+   "copper",
+   "decorative",
+   "fancy",
+   "gold"
+  ],
+  "thumbnail": "/items/cc0/brass_pan_01/thumbnail.webp",
+  "src": "/items/cc0/brass_pan_01/model.glb",
+  "dimensions": [
+   0.1913,
+   0.0523,
+   0.4497
+  ],
+  "offset": [
+   -0.0005,
+   -0.0002,
+   0.1274
+  ],
+  "names": {
+   "ru": "Сковорода",
+   "kk": "Таба",
+   "zh": "平底锅"
+  }
+ },
+ {
+  "id": "cc0-brass-pot-01",
+  "category": "kitchen",
+  "name": "Brass pot",
+  "tags": [
+   "brass",
+   "container",
+   "cooking",
+   "cookware",
+   "copper",
+   "decorative",
+   "fancy",
+   "metal"
+  ],
+  "thumbnail": "/items/cc0/brass_pot_01/thumbnail.webp",
+  "src": "/items/cc0/brass_pot_01/model.glb",
+  "dimensions": [
+   0.3019,
+   0.2909,
+   0.3017
+  ],
+  "offset": [
+   0.0,
+   0.0009,
+   0.0
+  ],
+  "names": {
+   "ru": "Кастрюля",
+   "kk": "Кәстрөл",
+   "zh": "铜锅"
+  }
+ },
+ {
+  "id": "cc0-pot-enamel-01",
+  "category": "kitchen",
+  "name": "Pot enamel",
+  "tags": [
+   "container",
+   "cooking",
+   "cookware",
+   "crockery",
+   "cuisine",
+   "enamel",
+   "kitchen",
+   "pot"
+  ],
+  "thumbnail": "/items/cc0/pot_enamel_01/thumbnail.webp",
+  "src": "/items/cc0/pot_enamel_01/model.glb",
+  "dimensions": [
+   0.2627,
+   0.1782,
+   0.1805
+  ],
+  "offset": [
+   -0.0,
+   -0.0001,
+   -0.0
+  ],
+  "names": {
+   "ru": "Кастрюля эмалированная",
+   "kk": "Эмаль кәстрөл",
+   "zh": "搪瓷锅"
+  }
+ },
+ {
+  "id": "cc0-jug-01",
+  "category": "kitchen",
+  "name": "Jug",
+  "tags": [
+   "antique",
+   "ceramic",
+   "decorative",
+   "fancy",
+   "milk",
+   "old",
+   "vintage",
+   "white"
+  ],
+  "thumbnail": "/items/cc0/jug_01/thumbnail.webp",
+  "src": "/items/cc0/jug_01/model.glb",
+  "dimensions": [
+   0.2753,
+   0.2113,
+   0.1675
+  ],
+  "offset": [
+   0.0147,
+   -0.0002,
+   -0.0
+  ],
+  "names": {
+   "ru": "Кувшин",
+   "kk": "Құмыра",
+   "zh": "水壶"
+  }
+ },
+ {
+  "id": "cc0-metal-jug",
+  "category": "kitchen",
+  "name": "Metal jug",
+  "tags": [
+   "countryside",
+   "farmhouse",
+   "farmhouse decor",
+   "kitchen decor",
+   "metal",
+   "milk jug",
+   "pitcher",
+   "rustic"
+  ],
+  "thumbnail": "/items/cc0/metal_jug/thumbnail.webp",
+  "src": "/items/cc0/metal_jug/model.glb",
+  "dimensions": [
+   0.1968,
+   0.2875,
+   0.1955
+  ],
+  "offset": [
+   -0.0004,
+   0.0001,
+   0.0
+  ],
+  "names": {
+   "ru": "Кувшин металл",
+   "kk": "Металл құмыра",
+   "zh": "金属壶"
+  }
+ },
+ {
+  "id": "cc0-ceramic-pot",
+  "category": "kitchen",
+  "name": "Ceramic pot",
+  "tags": [
+   "aged",
+   "ceramic",
+   "earthenware",
+   "glazed",
+   "weathered"
+  ],
+  "thumbnail": "/items/cc0/ceramic_pot/thumbnail.webp",
+  "src": "/items/cc0/ceramic_pot/model.glb",
+  "dimensions": [
+   0.6563,
+   0.3717,
+   0.5018
+  ],
+  "offset": [
+   0.0,
+   0.0009,
+   -0.0004
+  ],
+  "names": {
+   "ru": "Керамический горшок",
+   "kk": "Керамика құмыра",
+   "zh": "陶罐"
+  }
+ },
+ {
+  "id": "cc0-wooden-bowl-01",
+  "category": "kitchen",
+  "name": "Wooden bowl",
+  "tags": [
+   "bowl",
+   "carved",
+   "decoration",
+   "fruit",
+   "fruitbowl",
+   "wooden"
+  ],
+  "thumbnail": "/items/cc0/wooden_bowl_01/thumbnail.webp",
+  "src": "/items/cc0/wooden_bowl_01/model.glb",
+  "dimensions": [
+   0.313,
+   0.0937,
+   0.3092
+  ],
+  "offset": [
+   0.0004,
+   -0.0005,
+   -0.0007
+  ],
+  "names": {
+   "ru": "Миска",
+   "kk": "Тостаған",
+   "zh": "木碗"
+  }
+ },
+ {
+  "id": "cc0-wooden-bowl-02",
+  "category": "kitchen",
+  "name": "Wooden bowl",
+  "tags": [
+   "antique",
+   "fruitbowl",
+   "home decor",
+   "old",
+   "ornate",
+   "rustic decor",
+   "traditional",
+   "vintage"
+  ],
+  "thumbnail": "/items/cc0/wooden_bowl_02/thumbnail.webp",
+  "src": "/items/cc0/wooden_bowl_02/model.glb",
+  "dimensions": [
+   0.1307,
+   0.0731,
+   0.1245
+  ],
+  "offset": [
+   -0.0004,
+   -0.0,
+   -0.0003
+  ],
+  "names": {
+   "ru": "Миска малая",
+   "kk": "Кіші тостаған",
+   "zh": "小木碗"
+  }
+ },
+ {
+  "id": "cc0-vintage-electric-kettle",
+  "category": "kitchen",
+  "name": "Vintage electric kettle",
+  "tags": [
+   "antique",
+   "dirty",
+   "electric",
+   "gooseneck spout",
+   "metal",
+   "old",
+   "rusted",
+   "traditional"
+  ],
+  "thumbnail": "/items/cc0/vintage_electric_kettle/thumbnail.webp",
+  "src": "/items/cc0/vintage_electric_kettle/model.glb",
+  "dimensions": [
+   0.3209,
+   0.3047,
+   0.2486
+  ],
+  "offset": [
+   0.0045,
+   -0.0,
+   -0.0
+  ],
+  "names": {
+   "ru": "Чайник",
+   "kk": "Шәйнек",
+   "zh": "电水壶"
+  }
+ },
+ {
+  "id": "cc0-wicker-basket-01",
+  "category": "kitchen",
+  "name": "Wicker basket",
+  "tags": [
+   "basket",
+   "dining",
+   "farm",
+   "kitchen",
+   "outdoor",
+   "picnic",
+   "shed",
+   "table"
+  ],
+  "thumbnail": "/items/cc0/wicker_basket_01/thumbnail.webp",
+  "src": "/items/cc0/wicker_basket_01/model.glb",
+  "dimensions": [
+   0.3832,
+   0.1174,
+   0.295
+  ],
+  "offset": [
+   0.0003,
+   0.0009,
+   0.0004
+  ],
+  "names": {
+   "ru": "Корзина",
+   "kk": "Себет",
+   "zh": "藤篮"
+  }
+ },
+ {
+  "id": "cc0-food-apple-01",
+  "category": "kitchen",
+  "name": "Food apple",
+  "tags": [
+   "apple",
+   "food",
+   "fresh",
+   "fruit",
+   "fruitbowl",
+   "organic",
+   "red",
+   "ripe"
+  ],
+  "thumbnail": "/items/cc0/food_apple_01/thumbnail.webp",
+  "src": "/items/cc0/food_apple_01/model.glb",
+  "dimensions": [
+   0.0976,
+   0.0854,
+   0.0958
+  ],
+  "offset": [
+   -0.0004,
+   0.0,
+   -0.0021
+  ],
+  "names": {
+   "ru": "Яблоко",
+   "kk": "Алма",
+   "zh": "苹果"
+  }
+ },
+ {
+  "id": "cc0-lemon",
+  "category": "kitchen",
+  "name": "Lemon",
+  "tags": [
+   "cooking",
+   "culinary",
+   "ingredients",
+   "organic",
+   "produce",
+   "vegetable",
+   "vegetables"
+  ],
+  "thumbnail": "/items/cc0/lemon/thumbnail.webp",
+  "src": "/items/cc0/lemon/model.glb",
+  "dimensions": [
+   0.0687,
+   0.0954,
+   0.0683
+  ],
+  "offset": [
+   0.0017,
+   0.0523,
+   0.0006
+  ],
+  "names": {
+   "ru": "Лимон",
+   "kk": "Лимон",
+   "zh": "柠檬"
+  }
+ },
+ {
+  "id": "cc0-food-pears-asian-01",
+  "category": "kitchen",
+  "name": "Food pears asian",
+  "tags": [
+   "asian pears",
+   "food",
+   "fresh fruit",
+   "fruit",
+   "fruitbowl",
+   "greenhouse",
+   "organic",
+   "pears"
+  ],
+  "thumbnail": "/items/cc0/food_pears_asian_01/thumbnail.webp",
+  "src": "/items/cc0/food_pears_asian_01/model.glb",
+  "dimensions": [
+   0.1753,
+   0.184,
+   0.1973
+  ],
+  "offset": [
+   0.0155,
+   0.0785,
+   0.0133
+  ],
+  "names": {
+   "ru": "Груши",
+   "kk": "Алмұрт",
+   "zh": "梨"
+  }
+ },
+ {
+  "id": "cc0-carrot-cake",
+  "category": "kitchen",
+  "name": "Carrot cake",
+  "tags": [
+   "baked goods",
+   "bakery",
+   "cake",
+   "carrot",
+   "cooking",
+   "dessert",
+   "dish",
+   "food"
+  ],
+  "thumbnail": "/items/cc0/carrot_cake/thumbnail.webp",
+  "src": "/items/cc0/carrot_cake/model.glb",
+  "dimensions": [
+   0.2254,
+   0.0976,
+   0.2254
+  ],
+  "offset": [
+   0.0006,
+   0.0022,
+   0.0018
+  ],
+  "names": {
+   "ru": "Торт",
+   "kk": "Торт",
+   "zh": "蛋糕"
+  }
+ },
+ {
+  "id": "cc0-croissant",
+  "category": "kitchen",
+  "name": "Croissant",
+  "tags": [
+   "baked goods",
+   "bakery",
+   "breakfast",
+   "food",
+   "french",
+   "pastry",
+   "savory"
+  ],
+  "thumbnail": "/items/cc0/croissant/thumbnail.webp",
+  "src": "/items/cc0/croissant/model.glb",
+  "dimensions": [
+   0.2,
+   0.062,
+   0.0755
+  ],
+  "offset": [
+   0.0021,
+   0.001,
+   -0.0055
+  ],
+  "names": {
+   "ru": "Круассан",
+   "kk": "Круассан",
+   "zh": "可颂"
+  }
+ },
+ {
+  "id": "cc0-food-avocado-01",
+  "category": "kitchen",
+  "name": "Food avocado",
+  "tags": [
+   "avo",
+   "dark",
+   "food",
+   "fruit",
+   "fruitbowl",
+   "ripe"
+  ],
+  "thumbnail": "/items/cc0/food_avocado_01/thumbnail.webp",
+  "src": "/items/cc0/food_avocado_01/model.glb",
+  "dimensions": [
+   0.0952,
+   0.1432,
+   0.0946
+  ],
+  "offset": [
+   0.0016,
+   -0.0003,
+   0.0019
+  ],
+  "names": {
+   "ru": "Авокадо",
+   "kk": "Авокадо",
+   "zh": "牛油果"
+  }
+ },
+ {
+  "id": "cc0-yellow-onion",
+  "category": "kitchen",
+  "name": "Yellow onion",
+  "tags": [
+   "cooking",
+   "culinary",
+   "ingredients",
+   "kitchen",
+   "nutrition",
+   "organic",
+   "produce",
+   "vegetables"
+  ],
+  "thumbnail": "/items/cc0/yellow_onion/thumbnail.webp",
+  "src": "/items/cc0/yellow_onion/model.glb",
+  "dimensions": [
+   0.0725,
+   0.0864,
+   0.0686
+  ],
+  "offset": [
+   0.0006,
+   0.0003,
+   0.0031
+  ],
+  "names": {
+   "ru": "Лук",
+   "kk": "Пияз",
+   "zh": "洋葱"
+  }
+ },
+ {
+  "id": "cc0-bananas",
+  "category": "kitchen",
+  "name": "Bananas",
+  "tags": [
+   "banana bunch",
+   "fruit",
+   "ripe",
+   "single banana",
+   "yellow"
+  ],
+  "thumbnail": "/items/cc0/bananas/thumbnail.webp",
+  "src": "/items/cc0/bananas/model.glb",
+  "dimensions": [
+   0.5998,
+   0.1787,
+   0.2438
+  ],
+  "offset": [
+   -0.0544,
+   0.038,
+   -0.008
+  ],
+  "names": {
+   "ru": "Бананы",
+   "kk": "Банан",
+   "zh": "香蕉"
+  }
+ },
+ {
+  "id": "cc0-television-01",
+  "category": "appliance",
+  "name": "Television",
+  "tags": [
+   "audio",
+   "furniture",
+   "metal",
+   "prop",
+   "television",
+   "tv",
+   "video",
+   "vintage"
+  ],
+  "thumbnail": "/items/cc0/Television_01/thumbnail.webp",
+  "src": "/items/cc0/Television_01/model.glb",
+  "dimensions": [
+   0.6,
+   0.4569,
+   0.47
+  ],
+  "offset": [
+   -0.0,
+   0.0,
+   0.0234
+  ],
+  "names": {
+   "ru": "Телевизор старый",
+   "kk": "Ескі теледидар",
+   "zh": "老式电视"
+  }
+ },
+ {
+  "id": "cc0-television-02",
+  "category": "appliance",
+  "name": "Television",
+  "tags": [
+   "boxy",
+   "cathode ray tube",
+   "crt",
+   "old",
+   "retro",
+   "screen",
+   "tv",
+   "vintage"
+  ],
+  "thumbnail": "/items/cc0/television_02/thumbnail.webp",
+  "src": "/items/cc0/television_02/model.glb",
+  "dimensions": [
+   0.3998,
+   0.4114,
+   0.3502
+  ],
+  "offset": [
+   0.0018,
+   -0.0,
+   0.0532
+  ],
+  "names": {
+   "ru": "Телевизор малый",
+   "kk": "Кіші теледидар",
+   "zh": "小电视"
+  }
+ },
+ {
+  "id": "cc0-vintage-microwave",
+  "category": "appliance",
+  "name": "Vintage microwave",
+  "tags": [
+   "70s",
+   "analog",
+   "oven",
+   "retro",
+   "vintage",
+   "wooden"
+  ],
+  "thumbnail": "/items/cc0/vintage_microwave/thumbnail.webp",
+  "src": "/items/cc0/vintage_microwave/model.glb",
+  "dimensions": [
+   1.0716,
+   0.5258,
+   0.7446
+  ],
+  "offset": [
+   -0.0325,
+   0.0,
+   -0.0136
+  ],
+  "names": {
+   "ru": "Микроволновка",
+   "kk": "Микротолқынды пеш",
+   "zh": "微波炉"
+  }
+ },
+ {
+  "id": "cc0-electric-stove",
+  "category": "appliance",
+  "name": "Electric stove",
+  "tags": [
+   "cooking",
+   "cooking equipment",
+   "cooktop",
+   "kitchen",
+   "kitchen appliance",
+   "oven",
+   "simple",
+   "stovetop"
+  ],
+  "thumbnail": "/items/cc0/electric_stove/thumbnail.webp",
+  "src": "/items/cc0/electric_stove/model.glb",
+  "dimensions": [
+   0.5026,
+   0.8586,
+   0.6476
+  ],
+  "offset": [
+   0.0,
+   -0.0,
+   -0.0238
+  ],
+  "names": {
+   "ru": "Плита",
+   "kk": "Плита",
+   "zh": "电炉灶"
+  }
+ },
+ {
+  "id": "cc0-desk-lamp-arm-01",
+  "category": "appliance",
+  "name": "Desk lamp arm",
+  "tags": [
+   "arm",
+   "desk",
+   "fixed",
+   "industrial",
+   "lamp",
+   "light",
+   "mounted",
+   "table"
+  ],
+  "thumbnail": "/items/cc0/desk_lamp_arm_01/thumbnail.webp",
+  "src": "/items/cc0/desk_lamp_arm_01/model.glb",
+  "dimensions": [
+   0.2017,
+   0.8926,
+   0.6139
+  ],
+  "offset": [
+   0.0176,
+   0.088,
+   -0.0103
+  ],
+  "names": {
+   "ru": "Лампа настольная",
+   "kk": "Үстел шамы",
+   "zh": "台灯"
+  }
+ },
+ {
+  "id": "cc0-modern-ceiling-lamp-01",
+  "category": "appliance",
+  "name": "Modern ceiling lamp",
+  "tags": [
+   "ceiling lamp",
+   "decorative lighting",
+   "glass",
+   "hanging",
+   "hanging lamp",
+   "interior design",
+   "light",
+   "lighting"
+  ],
+  "thumbnail": "/items/cc0/modern_ceiling_lamp_01/thumbnail.webp",
+  "src": "/items/cc0/modern_ceiling_lamp_01/model.glb",
+  "dimensions": [
+   0.4316,
+   0.9512,
+   0.4316
+  ],
+  "offset": [
+   -0.0,
+   -1.1726,
+   -0.0015
+  ],
+  "attachTo": "ceiling",
+  "names": {
+   "ru": "Светильник потолочный",
+   "kk": "Төбе шамы",
+   "zh": "吊灯"
+  }
+ },
+ {
+  "id": "cc0-hanging-industrial-lamp",
+  "category": "appliance",
+  "name": "Hanging industrial lamp",
+  "tags": [
+   "bunker",
+   "factory",
+   "hanging lamp",
+   "industrial lighting",
+   "metal lamp",
+   "warehouse",
+   "warehouse lighting"
+  ],
+  "thumbnail": "/items/cc0/hanging_industrial_lamp/thumbnail.webp",
+  "src": "/items/cc0/hanging_industrial_lamp/model.glb",
+  "dimensions": [
+   0.5497,
+   1.3554,
+   0.5497
+  ],
+  "offset": [
+   -0.0,
+   -0.0153,
+   0.0
+  ],
+  "attachTo": "ceiling",
+  "names": {
+   "ru": "Светильник лофт",
+   "kk": "Лофт шамы",
+   "zh": "工业吊灯"
+  }
+ },
+ {
+  "id": "cc0-caged-hanging-light",
+  "category": "appliance",
+  "name": "Caged hanging light",
+  "tags": [
+   "bunker",
+   "ceiling-mounted",
+   "chain",
+   "electrical",
+   "fluorescent",
+   "industrial",
+   "infrastructure",
+   "utility"
+  ],
+  "thumbnail": "/items/cc0/caged_hanging_light/thumbnail.webp",
+  "src": "/items/cc0/caged_hanging_light/model.glb",
+  "dimensions": [
+   1.1618,
+   0.7501,
+   0.3149
+  ],
+  "offset": [
+   -0.0006,
+   0.0,
+   0.0
+  ],
+  "attachTo": "ceiling",
+  "names": {
+   "ru": "Подвесной светильник",
+   "kk": "Аспалы шам",
+   "zh": "铁艺吊灯"
+  }
+ },
+ {
+  "id": "cc0-lantern-chandelier-01",
+  "category": "appliance",
+  "name": "Lantern chandelier",
+  "tags": [
+   "antique",
+   "brass",
+   "chandelier",
+   "fancy",
+   "indoor light",
+   "light",
+   "light fixture",
+   "lighting"
+  ],
+  "thumbnail": "/items/cc0/lantern_chandelier_01/thumbnail.webp",
+  "src": "/items/cc0/lantern_chandelier_01/model.glb",
+  "dimensions": [
+   0.5792,
+   0.8776,
+   0.5746
+  ],
+  "offset": [
+   -0.0042,
+   -0.0123,
+   -0.0
+  ],
+  "attachTo": "ceiling",
+  "names": {
+   "ru": "Люстра-фонарь",
+   "kk": "Фонарь люстра",
+   "zh": "灯笼吊灯"
+  }
+ },
+ {
+  "id": "cc0-ceiling-fan",
+  "category": "appliance",
+  "name": "Ceiling fan",
+  "tags": [
+   "air circulation",
+   "ceiling",
+   "cooling",
+   "fan",
+   "fixture",
+   "interior",
+   "utility",
+   "ventilation"
+  ],
+  "thumbnail": "/items/cc0/ceiling_fan/thumbnail.webp",
+  "src": "/items/cc0/ceiling_fan/model.glb",
+  "dimensions": [
+   1.4629,
+   0.5163,
+   1.4629
+  ],
+  "offset": [
+   0.0009,
+   0.0,
+   -0.0008
+  ],
+  "attachTo": "ceiling",
+  "names": {
+   "ru": "Вентилятор потолочный",
+   "kk": "Төбе желдеткіші",
+   "zh": "吊扇"
+  }
+ },
+ {
+  "id": "cc0-industrial-wall-lamp",
+  "category": "appliance",
+  "name": "Industrial wall lamp",
+  "tags": [
+   "bunker",
+   "factory",
+   "industrial",
+   "metal",
+   "mine",
+   "wall light",
+   "warehouse"
+  ],
+  "thumbnail": "/items/cc0/industrial_wall_lamp/thumbnail.webp",
+  "src": "/items/cc0/industrial_wall_lamp/model.glb",
+  "dimensions": [
+   0.2734,
+   0.4299,
+   0.1404
+  ],
+  "offset": [
+   -0.0,
+   -0.0,
+   0.0
+  ],
+  "attachTo": "wall-side",
+  "names": {
+   "ru": "Бра",
+   "kk": "Бра",
+   "zh": "壁灯"
+  }
+ },
+ {
+  "id": "cc0-outdoor-table-chair-set-01",
+  "category": "outdoor",
+  "name": "Outdoor table chair set",
+  "tags": [
+   "cafe",
+   "city",
+   "coffee",
+   "deli",
+   "diner",
+   "foldable",
+   "folding",
+   "outdoor"
+  ],
+  "thumbnail": "/items/cc0/outdoor_table_chair_set_01/thumbnail.webp",
+  "src": "/items/cc0/outdoor_table_chair_set_01/model.glb",
+  "dimensions": [
+   1.0844,
+   0.8576,
+   1.8221
+  ],
+  "offset": [
+   -0.0049,
+   0.006,
+   -0.01
+  ],
+  "surface": {
+   "height": 0.8576
+  },
+  "names": {
+   "ru": "Садовый комплект",
+   "kk": "Бау жиынтығы",
+   "zh": "户外桌椅"
+  }
+ },
+ {
+  "id": "cc0-wooden-picnic-table",
+  "category": "outdoor",
+  "name": "Wooden picnic table",
+  "tags": [
+   "bench",
+   "countryside",
+   "old",
+   "outdoor",
+   "outdoor seating",
+   "park",
+   "vintage",
+   "weathered"
+  ],
+  "thumbnail": "/items/cc0/wooden_picnic_table/thumbnail.webp",
+  "src": "/items/cc0/wooden_picnic_table/model.glb",
+  "dimensions": [
+   2.236,
+   0.7453,
+   3.0223
+  ],
+  "offset": [
+   0.0008,
+   0.0002,
+   -0.0096
+  ],
+  "surface": {
+   "height": 0.7453
+  },
+  "names": {
+   "ru": "Стол для пикника",
+   "kk": "Пикник үстелі",
+   "zh": "野餐桌"
+  }
+ },
+ {
+  "id": "cc0-painted-wooden-bench",
+  "category": "outdoor",
+  "name": "Painted wooden bench",
+  "tags": [
+   "aged",
+   "antique",
+   "farmhouse",
+   "old",
+   "rustic",
+   "seat",
+   "small",
+   "stool"
+  ],
+  "thumbnail": "/items/cc0/painted_wooden_bench/thumbnail.webp",
+  "src": "/items/cc0/painted_wooden_bench/model.glb",
+  "dimensions": [
+   1.1649,
+   0.8893,
+   0.4965
+  ],
+  "offset": [
+   -0.0064,
+   0.0005,
+   0.0054
+  ],
+  "names": {
+   "ru": "Скамья",
+   "kk": "Орындық",
+   "zh": "长椅"
+  }
+ },
+ {
+  "id": "cc0-planter-box-01",
+  "category": "outdoor",
+  "name": "Planter box",
+  "tags": [
+   "farm",
+   "farmhouse",
+   "flower box",
+   "garden",
+   "gardening",
+   "greenhouse",
+   "landscaping",
+   "old"
+  ],
+  "thumbnail": "/items/cc0/planter_box_01/thumbnail.webp",
+  "src": "/items/cc0/planter_box_01/model.glb",
+  "dimensions": [
+   0.9126,
+   0.4249,
+   0.4137
+  ],
+  "offset": [
+   0.0004,
+   -0.0,
+   0.0003
+  ],
+  "names": {
+   "ru": "Ящик для растений",
+   "kk": "Өсімдік жәшігі",
+   "zh": "花箱"
+  }
+ }
+]

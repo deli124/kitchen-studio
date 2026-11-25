@@ -157,6 +157,42 @@ export function wallsInPlay(
  */
 export const visibleMaterialsOf = new WeakMap<Object3D, Material[]>()
 
+/** Openings hidden with their wall. Several are drawn together in one batch, which asks here. */
+export const cutAwayOpenings = { ids: new Set<string>() as ReadonlySet<string> }
+
+const ignoreRays = () => {}
+const ownRaycast = new WeakMap<Object3D, Object3D['raycast']>()
+
+/** A door left standing where its wall was cut away hides the room the cutaway is there to show. */
+export function setOpeningsShown(wall: Pick<WallNode, 'children'>, shown: boolean): void {
+  const nodes = useScene.getState().nodes
+  for (const id of wall.children ?? []) {
+    const node = nodes[id as AnyNodeId]
+    const object = sceneRegistry.nodes.get(id)
+    if (!object || (node?.type !== 'door' && node?.type !== 'window')) continue
+    const visible = shown && node.visible !== false
+    if (object.visible !== visible) object.visible = visible
+    if (object.userData.cutAway === !shown) continue
+    object.userData.cutAway = !shown
+    const ids = new Set(cutAwayOpenings.ids)
+    if (shown) ids.delete(id)
+    else ids.add(id)
+    // A new set each time, so a reader can tell by identity that something changed.
+    cutAwayOpenings.ids = ids
+    // What cannot be seen must not be picked either; three casts rays at invisible objects too.
+    object.traverse((part) => {
+      if (!shown) {
+        if (!ownRaycast.has(part)) ownRaycast.set(part, part.raycast)
+        part.raycast = ignoreRays
+      } else {
+        const own = ownRaycast.get(part)
+        if (own) part.raycast = own
+        ownRaycast.delete(part)
+      }
+    })
+  }
+}
+
 export type WallCutoutViewerStore = { getState: () => WallCutoutViewerState }
 
 export class WallCutoutCache {
@@ -415,7 +451,13 @@ export class WallCutoutCache {
     )
     const variant = (hidden: boolean): Variant => {
       const key = resolveWallMaterialVariant({
-        translucentMode: viewer.wallMode === 'translucent',
+        // Walls between rooms are see-through rather than gone: without them a home is one hall.
+        translucentMode:
+          viewer.wallMode === 'translucent' ||
+          (hidden &&
+            viewer.wallMode === 'cutaway' &&
+            node.frontSide === 'interior' &&
+            node.backSide === 'interior'),
         hidden,
         deleteHighlighted: deleted,
         selectionHighlighted,
@@ -460,6 +502,7 @@ export class WallCutoutCache {
     // false on stamp lift; translucent walls must continue receiving events.
     const stamp = mode !== 'translucent' && hidden
     if (wall.mesh.userData.wallHidden !== stamp) wall.mesh.userData.wallHidden = stamp
+    setOpeningsShown(wall.node, !stamp)
     const variant = hidden ? wall.hiddenVariant : wall.visibleVariant
     // Non-highlight hover (a paint preview) owns a temporary material until its
     // restore callback runs — unless the rebuilt geometry now draws a finish that

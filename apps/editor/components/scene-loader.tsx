@@ -1,8 +1,9 @@
 'use client'
 
 // Node registry bootstrap is loaded once at the root via
-// `<ClientBootstrap>` in `app/layout.tsx` — no per-page side-effect
+// `<ClientBootstrap>` in `app/(studio)/layout.tsx` — no per-page side-effect
 // import here.
+import type { SceneGraphLike } from '@kitchen/quote'
 import { type MessageDescriptor, usePascalI18n } from '@pascal-app/core'
 import {
   applySceneGraphToEditor,
@@ -11,13 +12,14 @@ import {
   type SceneGraph,
   type SidebarTab,
   type SnapshotCameraData,
+  useEditor,
+  useSidebarStore,
 } from '@pascal-app/editor'
-import { PascalWebXRButton } from '@webxr/plugin/pascal-editor'
-import { Hammer, Layers, Package, Palette, Settings } from 'lucide-react'
+import { useViewer } from '@pascal-app/viewer'
+import { Hammer, Layers, Package, Palette, ReceiptText, Settings } from 'lucide-react'
 import Image from 'next/image'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { PoolSectionBanner } from '@/components/pool-section-banner'
 import { countGraphNodes, isEmptyGraphOverwrite } from '@/lib/empty-graph-guard'
 import { useLocalArtifactStore } from '@/lib/local-artifact-store'
 import {
@@ -29,10 +31,12 @@ import { downloadSnapshot } from '@/lib/snapshot-download'
 import { useThumbnailAutosave } from '@/lib/use-thumbnail-autosave'
 import { BuildTab } from './build-tab'
 import { EditorNavbar } from './editor-navbar'
+import { interiorView, overviewPose } from './kitchen/interior-camera'
+import { useT } from './kitchen/lang'
+import { QuotePanel } from './kitchen/quote-panel'
 import { KitchenCommands } from './kitchen-browser'
 import { PaintPanel } from './paint-panel'
 import { EditorViewerToolbarLeft, EditorViewerToolbarRight } from './viewer-toolbar'
-import { useWebXRFeature, useWebXRInstalled, WebXRFeatureRuntime } from './webxr-feature-gate'
 
 export interface SceneMeta {
   id: string
@@ -165,7 +169,6 @@ function isLightPreviewQuery(searchParams: URLSearchParams): boolean {
 }
 
 export function SceneLoader(props: SceneLoaderProps) {
-  const webXRInstalled = useWebXRInstalled()
   // The editor follows its host's `.dark` class, and this app keeps the editor
   // dark: the page root carries it from the first paint, and <body> for the
   // menus and dialogs the editor portals there.
@@ -173,28 +176,49 @@ export function SceneLoader(props: SceneLoaderProps) {
     document.body.classList.add('dark')
     return () => document.body.classList.remove('dark')
   }, [])
-  return (
-    <WebXRFeatureRuntime enabled={webXRInstalled}>
-      <SceneEditor {...props} />
-    </WebXRFeatureRuntime>
-  )
+  useEffect(() => {
+    // On a tablet the menu and the panel together would leave little of the kitchen. The panel's
+    // own button brings the menu back, and what the person chooses is remembered.
+    const chosen = localStorage.getItem('sidebar-preferences')?.includes('"isMenuHidden"')
+    if (!chosen && window.innerWidth < 1100) useSidebarStore.getState().setIsMenuHidden(true)
+  }, [])
+  return <SceneEditor {...props} />
 }
 
 function SceneEditor({ initialScene, meta: initialMeta }: SceneLoaderProps) {
   const i18n = usePascalI18n()
+  const { t } = useT()
   const catalogVersion = i18n.getVersion()
   // biome-ignore lint/correctness/useExhaustiveDependencies: labels re-translate on a locale switch or a late registerMessages
-  const sidebarTabs = useMemo(
-    () => SIDEBAR_TABS.map((tab) => ({ ...tab, label: i18n._(tab.label) })),
-    [i18n, catalogVersion],
-  )
+  const sidebarTabs = useMemo(() => {
+    const tabs = SIDEBAR_TABS.map((tab) => ({ ...tab, label: i18n._(tab.label) }))
+    tabs.splice(-1, 0, {
+      id: 'quote',
+      label: t('quote'),
+      component: QuotePanel,
+      mobileDefaultSnap: 0.5,
+      mobileIcon: <ReceiptText className="h-5 w-5" />,
+      icon: <ReceiptText className="h-7 w-7 text-amber-400" />,
+    })
+    return tabs
+  }, [i18n, catalogVersion, t])
+  // First visit on this computer: open on the price, with the near walls cut away.
+  useEffect(() => {
+    try {
+      if (localStorage.getItem('ks-first-view')) return
+      localStorage.setItem('ks-first-view', '1')
+    } catch {
+      return
+    }
+    useViewer.getState().setWallMode('cutaway')
+    useEditor.getState().setActiveSidebarPanel('quote')
+  }, [])
   // A rename must reach the autosave body, which sends `meta.name`.
   const [renamedTo, setRenamedTo] = useState<string | null>(null)
   const meta = useMemo(
     () => (renamedTo === null ? initialMeta : { ...initialMeta, name: renamedTo }),
     [initialMeta, renamedTo],
   )
-  const vr = useWebXRFeature()
   useLocalArtifactStore()
   useThumbnailAutosave({ sceneId: meta.id, enabled: true })
   const router = useRouter()
@@ -212,7 +236,22 @@ function SceneEditor({ initialScene, meta: initialMeta }: SceneLoaderProps) {
 
   const lightPreview = isLightPreviewQuery(searchParams)
 
-  const handleLoad = useCallback(async () => initialScene, [initialScene])
+  // The editor opens on the site's saved view; a project without one opens on its rooms instead of
+  // the whole building site.
+  const handleLoad = useCallback(async () => {
+    const nodes = initialScene.nodes as unknown as SceneGraphLike['nodes']
+    const site = Object.values(nodes).find((node) => node.type === 'site')
+    const view = site && !site.camera ? interiorView({ nodes }) : null
+    if (!site || !view) return initialScene
+    const { pose } = overviewPose(view)
+    return {
+      ...initialScene,
+      nodes: {
+        ...initialScene.nodes,
+        [site.id]: { ...site, camera: { mode: 'perspective', ...pose } },
+      },
+    } as typeof initialScene
+  }, [initialScene])
 
   const handleRename = useCallback(
     async (name: string) => {
@@ -412,7 +451,6 @@ function SceneEditor({ initialScene, meta: initialMeta }: SceneLoaderProps) {
       <KitchenCommands />
       <Editor
         disablePostFx={lightPreview}
-        immersive={vr?.session ? vr.immersive : undefined}
         layoutVersion="v2"
         navbarSlot={<EditorNavbar name={meta.name} onRename={handleRename} sceneId={meta.id} />}
         onLoad={handleLoad}
@@ -421,21 +459,8 @@ function SceneEditor({ initialScene, meta: initialMeta }: SceneLoaderProps) {
         projectId={meta.projectId ?? 'default'}
         projectName={meta.name}
         sidebarTabs={sidebarTabs}
-        viewerBanner={<PoolSectionBanner />}
         viewerToolbarLeft={<EditorViewerToolbarLeft />}
-        viewerToolbarRight={
-          <EditorViewerToolbarRight
-            vrButton={
-              vr ? (
-                <PascalWebXRButton
-                  className="flex h-8 w-8 items-center justify-center text-muted-foreground hover:bg-accent disabled:opacity-50"
-                  feature={vr}
-                />
-              ) : null
-            }
-            vrLabel="Enter VR"
-          />
-        }
+        viewerToolbarRight={<EditorViewerToolbarRight />}
       />
     </div>
   )

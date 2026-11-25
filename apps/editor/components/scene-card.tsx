@@ -1,25 +1,23 @@
 'use client'
 
-import { MoreHorizontal, Pencil, Trash2 } from 'lucide-react'
+import { formatDate, formatMoney } from '@kitchen/quote/messages'
+import { Copy, MoreHorizontal, Pencil, Trash2 } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { type FormEvent, useEffect, useRef, useState } from 'react'
+import type { ShopProject } from '@/lib/shop-projects'
 import { cn } from '@/lib/utils'
 import { PascalMark, PRIMARY_PILL, SECONDARY_PILL } from './app-shell'
+import { useT } from './kitchen/lang'
+import { useMe } from './kitchen/me'
 
-export interface SceneCardData {
-  id: string
-  name: string
-  version: number
-  nodeCount: number
-  thumbnailUrl: string | null
-  updatedAt: string
-  updatedLabel: string
-}
+export type SceneCardData = ShopProject
 
 type Dialog = 'rename' | 'delete' | null
 
 export function SceneCard({ scene }: { scene: SceneCardData }) {
+  const { lang, t } = useT()
+  const owner = useMe().role === 'owner'
   const [menuOpen, setMenuOpen] = useState(false)
   const [dialog, setDialog] = useState<Dialog>(null)
   const [thumbnailFailed, setThumbnailFailed] = useState(false)
@@ -41,6 +39,24 @@ export function SceneCard({ scene }: { scene: SceneCardData }) {
     }
   }, [menuOpen])
 
+  const router = useRouter()
+  const duplicate = async () => {
+    setMenuOpen(false)
+    const source = await fetch(`/api/scenes/${scene.id}`).then(
+      (r) => (r.ok ? r.json() : null),
+      () => null,
+    )
+    if (!source?.graph) return
+    const made = await fetch('/api/scenes', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: t('copyOf', { n: scene.name }).slice(0, 200),
+        graph: source.graph,
+      }),
+    }).catch(() => null)
+    if (made?.ok) router.refresh()
+  }
   const openDialog = (next: Dialog) => {
     setMenuOpen(false)
     setDialog(next)
@@ -70,9 +86,22 @@ export function SceneCard({ scene }: { scene: SceneCardData }) {
         </div>
         <div className="px-1.5 pt-2.5 pb-1">
           <h2 className="truncate pr-8 font-medium text-sm">{scene.name}</h2>
-          <p className="mt-0.5 text-muted-foreground text-xs">
-            {scene.nodeCount} {scene.nodeCount === 1 ? 'node' : 'nodes'} · Updated{' '}
-            <time dateTime={scene.updatedAt}>{scene.updatedLabel}</time>
+          <p className="mt-0.5 truncate pr-8 text-muted-foreground text-xs">
+            {scene.customer.name || (
+              <time dateTime={scene.updatedAt}>
+                {t('updated', { d: formatDate(lang, new Date(scene.updatedAt)) })}
+              </time>
+            )}
+          </p>
+          <p className="mt-1.5 flex items-center gap-2 pr-8 text-xs">
+            <span className="rounded-md bg-accent px-1.5 py-0.5 text-muted-foreground">
+              {t(`o_${scene.order.status}`)}
+            </span>
+            {scene.order.total > 0 && (
+              <span className="tabular-nums">
+                {formatMoney(lang, scene.order.total, scene.order.currency)}
+              </span>
+            )}
           </p>
         </div>
       </Link>
@@ -81,7 +110,7 @@ export function SceneCard({ scene }: { scene: SceneCardData }) {
         <button
           aria-expanded={menuOpen}
           aria-haspopup="menu"
-          aria-label={`Actions for ${scene.name}`}
+          aria-label={`${scene.name}: ${t('settings')}`}
           className={cn(
             'flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-background hover:text-foreground',
             menuOpen && 'bg-background text-foreground',
@@ -103,17 +132,28 @@ export function SceneCard({ scene }: { scene: SceneCardData }) {
               type="button"
             >
               <Pencil className="h-3.5 w-3.5 text-muted-foreground" />
-              Rename
+              {t('rename')}
             </button>
             <button
-              className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-destructive hover:bg-destructive/10"
-              onClick={() => openDialog('delete')}
+              className="flex w-full items-center gap-2 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-left hover:bg-accent"
+              onClick={() => void duplicate()}
               role="menuitem"
               type="button"
             >
-              <Trash2 className="h-3.5 w-3.5" />
-              Delete
+              <Copy className="h-3.5 w-3.5 text-muted-foreground" />
+              {t('duplicate')}
             </button>
+            {owner && (
+              <button
+                className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-destructive hover:bg-destructive/10"
+                onClick={() => openDialog('delete')}
+                role="menuitem"
+                type="button"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                {t('remove')}
+              </button>
+            )}
           </div>
         )}
       </div>
@@ -123,8 +163,6 @@ export function SceneCard({ scene }: { scene: SceneCardData }) {
     </li>
   )
 }
-
-const CONFLICT_MESSAGE = 'This project changed since the page loaded. Reload and try again.'
 
 /** Opens a native modal dialog on mount; Escape, backdrop and Cancel all end in `onClose`. */
 function useModal(onClose: () => void) {
@@ -166,6 +204,7 @@ function ModalFrame({
 }
 
 function RenameDialog({ scene, onClose }: { scene: SceneCardData; onClose: () => void }) {
+  const { t } = useT()
   const router = useRouter()
   const dialogRef = useModal(onClose)
   const [name, setName] = useState(scene.name)
@@ -188,27 +227,27 @@ function RenameDialog({ scene, onClose }: { scene: SceneCardData; onClose: () =>
         body: JSON.stringify({ name: trimmed }),
       })
       if (response.status === 409) {
-        setError(CONFLICT_MESSAGE)
+        setError(t('saveFailed'))
         return
       }
       if (!response.ok) {
-        setError(`Rename failed (${response.status})`)
+        setError(t('saveFailed'))
         return
       }
       dialogRef.current?.close()
       router.refresh()
     } catch {
-      setError('Could not reach the editor.')
+      setError(t('saveFailed'))
     } finally {
       setPending(false)
     }
   }
 
   return (
-    <ModalFrame dialogRef={dialogRef} title="Rename project">
+    <ModalFrame dialogRef={dialogRef} title={t('rename')}>
       <form className="mt-4 flex flex-col gap-3" onSubmit={handleSubmit}>
         <input
-          aria-label="Project name"
+          aria-label={t('projectName')}
           // biome-ignore lint/a11y/noAutofocus: the dialog exists to edit this field
           autoFocus
           className="rounded-lg border border-input bg-accent px-3 py-2 text-sm outline-none focus:border-ring"
@@ -225,10 +264,10 @@ function RenameDialog({ scene, onClose }: { scene: SceneCardData; onClose: () =>
             onClick={() => dialogRef.current?.close()}
             type="button"
           >
-            Cancel
+            {t('cancel')}
           </button>
           <button className={PRIMARY_PILL} disabled={pending || !name.trim()} type="submit">
-            {pending ? 'Saving…' : 'Save'}
+            {t('save')}
           </button>
         </div>
       </form>
@@ -237,6 +276,7 @@ function RenameDialog({ scene, onClose }: { scene: SceneCardData; onClose: () =>
 }
 
 function DeleteDialog({ scene, onClose }: { scene: SceneCardData; onClose: () => void }) {
+  const { t } = useT()
   const router = useRouter()
   const dialogRef = useModal(onClose)
   const [error, setError] = useState<string | null>(null)
@@ -251,31 +291,29 @@ function DeleteDialog({ scene, onClose }: { scene: SceneCardData; onClose: () =>
         headers: { 'If-Match': `"${scene.version}"` },
       })
       if (response.status === 409) {
-        setError(CONFLICT_MESSAGE)
+        setError(t('saveFailed'))
         return
       }
       if (!response.ok && response.status !== 404) {
-        setError(`Delete failed (${response.status})`)
+        setError(t('saveFailed'))
         return
       }
       dialogRef.current?.close()
       router.refresh()
     } catch {
-      setError('Could not reach the editor.')
+      setError(t('saveFailed'))
     } finally {
       setPending(false)
     }
   }
 
   return (
-    <ModalFrame dialogRef={dialogRef} title="Delete project?">
-      <p className="mt-2 text-muted-foreground text-sm">
-        “{scene.name}” will be removed from this editor, along with everything in it.
-      </p>
+    <ModalFrame dialogRef={dialogRef} title={t('deleteProject')}>
+      <p className="mt-2 text-muted-foreground text-sm">{t('deleteForever', { n: scene.name })}</p>
       {error && <p className="mt-3 text-destructive text-xs">{error}</p>}
       <div className="mt-5 flex justify-end gap-2">
         <button className={SECONDARY_PILL} onClick={() => dialogRef.current?.close()} type="button">
-          Cancel
+          {t('cancel')}
         </button>
         <button
           className="inline-flex items-center justify-center rounded-lg bg-destructive px-4 py-1.5 font-medium text-sm text-white transition-colors hover:bg-destructive/90 disabled:opacity-50"
@@ -283,7 +321,7 @@ function DeleteDialog({ scene, onClose }: { scene: SceneCardData; onClose: () =>
           onClick={handleDelete}
           type="button"
         >
-          {pending ? 'Deleting…' : 'Delete'}
+          {t('remove')}
         </button>
       </div>
     </ModalFrame>

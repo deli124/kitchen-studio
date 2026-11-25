@@ -1,0 +1,296 @@
+Add to rooms	Добавить в комнату	Бөлмеге қосу
+← All build tools	← Все инструменты	← Барлық құралдар
+Off	Выкл.	Өшірулі
+On	Вкл.	Қосулы
+Search build tools and kitchen items	Поиск инструментов и кухонных шкафов	Құралдар мен ас үй шкафтарын іздеу
+Search tools, fridge, sink…	Поиск: холодильник, мойка…	Іздеу: тоңазытқыш, раковина…
+Slab, ceiling, column…	Пол, потолок, колонна…	Еден, төбе, бағана…
+Rooms already create their floor and ceiling. Use these for platforms and one-off structure.	Комнаты создают пол и потолок сами. Это для отдельных элементов.	Бөлме еден мен төбені өзі жасайды. Бұл жеке элементтерге арналған.
+All projects	Все проекты	Барлық жобалар
+Preview	Просмотр	Қарап шығу
+Project name	Название проекта	Жоба атауы
+Rename project	Переименовать проект	Жобаның атын өзгерту
+Share	Поделиться	Бөлісу
+Add {label}	Добавить: {label}	Қосу: {label}
+Add to kitchen	Добавить в кухню	Ас үйге қосу
+Choose an item, then click to place it. Appliances include their cabinetry.	Выберите элемент и щёлкните, чтобы поставить его. Техника идёт вместе со шкафом.	Элементті таңдап, орналастыру үшін басыңыз. Техника шкафымен бірге қойылады.
+Find in this project · {length}	Найдено в проекте · {length}	Жобада табылды · {length}
+Find {name}	Найти: {name}	Табу: {name}
+Kitchen · Add	Кухня · добавить	Ас үй · қосу
+Kitchen · In this project	Кухня · в этом проекте	Ас үй · осы жобада
+Kitchen cabinet	Кухонный шкаф	Ас үй шкафы
+No matching kitchen items placed yet.	Подходящих элементов пока нет.	Сәйкес элементтер әлі жоқ.
+Select and show in scene	Выбрать и показать	Таңдап, көрсету
+Ceiling	Потолок	Төбе
+Ceilings	Потолки	Төбелер
+Column	Колонна	Бағана
+Door	Дверь	Есік
+Kitchen	Кухня	Ас үй
+Shelf	Полка	Сөре
+Slab	Плита	Плита
+Wall	Стена	Қабырға
+Walls	Стены	Қабырғалар
+Window	Окно	Терезе
+Another session saved first — refresh?	Проект уже изменён в другом окне. Обновить?	Жоба басқа терезеде өзгертілді. Жаңарту керек пе?
+Your changes haven't been saved. Reload to pick up the latest version.	Ваши изменения не сохранены. Обновите страницу, чтобы получить последнюю версию.	Өзгерістеріңіз сақталмады. Соңғы нұсқаны алу үшін бетті жаңартыңыз.
+Build	Построить	Салу
+Dismiss	Закрыть	Жабу
+Items	Предметы	Заттар
+Paint	Отделка	Әрлеу
+Reload	Обновить	Жаңарту
+Scene	Сцена	Көрініс
+Settings	Настройки	Баптаулар
+Above	Сверху	Үстінде
+Below	Снизу	Астында
+Both	Оба	Екеуі де
+Camera	Камера	Камера
+Automatic dimensions	Автоматические размеры	Автоматты өлшемдер
+Manual dimensions	Ручные размеры	Қолмен қойылған өлшемдер
+Collapse sidebar	Свернуть панель	Панельді жию
+Expand sidebar	Развернуть панель	Панельді ашу
+Colored	Цветной	Түсті
+Colors	Цвета	Түстер
+Cutaway	Разрез	Қиық
+Default	По умолчанию	Әдепкі
+Dimensions	Размеры	Өлшемдер
+Display	Вид	Көрініс
+Display settings	Настройки вида	Көрініс баптаулары
+Editing	Редактирование	Өңдеу
+Expert	Эксперт	Сарапшы
+Exploded	Разнесённый	Ажыратылған
+Feet & inches	Футы и дюймы	Фут пен дюйм
+Floor plan mode	Режим плана	Жоспар режимі
+Full height	Полная высота	Толық биіктік
+Grid	Сетка	Тор
+Inside	Внутри	Ішінде
+Outside	Снаружи	Сыртында
+Levels: {mode}	Этажи: {mode}	Қабаттар: {mode}
+Walls: {label}	Стены: {label}	Қабырғалар: {label}
+Low	Низкие	Аласа
+Magnetic snap	Привязка	Жабысу
+Manual	Вручную	Қолмен
+Measurements	Измерения	Өлшеулер
+Measure walls	Измерять стены	Қабырғаларды өлшеу
+Meters	Метры	Метр
+Millimeters	Миллиметры	Миллиметр
+Monochrome	Монохром	Бір түсті
+2D only	Только 2D	Тек 2D
+3D only	Только 3D	Тек 3D
+Orthographic	Ортогональная	Ортогональ
+Perspective	Перспектива	Перспектива
+Other levels	Другие этажи	Басқа қабаттар
+Plan	План	Жоспар
+Preview mode	Режим просмотра	Қарап шығу режимі
+Room labels	Названия комнат	Бөлме атаулары
+Scene theme	Тема сцены	Көрініс тақырыбы
+Shadows	Тени	Көлеңке
+Show	Показать	Көрсету
+Solo	Один	Жеке
+Stack	Стопка	Үйме
+Stacked	Стопка	Үйме
+Translucent	Полупрозрачные	Жартылай мөлдір
+Units	Единицы	Бірліктер
+Walkthrough	Прогулка	Аралау
+Edges	Контуры	Жиектер
+Ground floor	Первый этаж	Бірінші қабат
+Floor {number}	Этаж {number}	{number}-қабат
+Basement	Подвал	Жертөле
+Advanced	Дополнительно	Қосымша
+walls · floor · ceiling	стены · пол · потолок	қабырға · еден · төбе
+Pick a shape to start. Every room brings its own walls, floor and ceiling.	Выберите форму. Комната создаётся сразу со стенами, полом и потолком.	Пішінді таңдаңыз. Бөлме қабырға, еден, төбесімен бірге жасалады.
+Polygon	Многоугольник	Көпбұрыш
+Polygon room	Комната по точкам	Нүктелер бойынша бөлме
+Rectangle	Прямоугольник	Тіктөртбұрыш
+Rectangle room	Прямоугольная комната	Тіктөртбұрышты бөлме
+Click two corners	Щёлкните два угла	Екі бұрышты басыңыз
+Click each corner,	Щёлкните каждый угол,	Әр бұрышты басыңыз,
+{lead} on the grid. Walls, floor and ceiling are created together.	{lead} на сетке. Стены, пол и потолок создаются вместе.	{lead} тордан. Қабырға, еден, төбе бірге жасалады.
+{lead} then the first one again to close. For L-shapes and angled rooms.	{lead} затем снова первый, чтобы замкнуть. Для Г-образных и скошенных комнат.	{lead} сосын жабу үшін біріншісін қайта басыңыз. Бұрышты бөлмелерге.
+Rooms	Комнаты	Бөлмелер
+Add	Добавить	Қосу
+Cancel	Отмена	Бас тарту
+Finish	Отделка	Әрлеу
+Material	Материал	Материал
+Materials	Материалы	Материалдар
+Name	Название	Атауы
+Thickness	Толщина	Қалыңдығы
+Pan	Сдвиг	Жылжыту
+Rotate	Поворот	Бұру
+Zoom	Масштаб	Масштаб
+Add level above	Добавить этаж сверху	Үстіне қабат қосу
+Add level below	Добавить этаж снизу	Астына қабат қосу
+Delete	Удалить	Жою
+Delete level	Удалить этаж	Қабатты жою
+Duplicate level	Дублировать этаж	Қабатты көшіру
+Level height	Высота этажа	Қабат биіктігі
+Duplicate	Дублировать	Көшіру
+Move	Переместить	Жылжыту
+Find in catalog	Найти в каталоге	Каталогтан табу
+Rotate left	Повернуть влево	Солға бұру
+Rotate right	Повернуть вправо	Оңға бұру
+Loading…	Загрузка…	Жүктелуде…
+Views	Виды	Көріністер
+More views	Другие виды	Басқа көріністер
+Split	Разделить	Бөлу
+Baskets	Корзины	Себеттер
+Bottom	Низ	Төменгі жағы
+Top	Верх	Жоғарғы жағы
+Bowls	Чаши	Тостағандар
+Burners on	Конфорки включены	Оттықтар қосулы
+Chimney	Вытяжка	Ауа сорғыш
+Decrease {label}	Уменьшить: {label}	Азайту: {label}
+Increase {label}	Увеличить: {label}	Көбейту: {label}
+Double	Двойная	Қос
+Single	Одинарная	Дара
+Drawer	Ящик	Тартпа
+Drawers	Ящики	Тартпалар
+Flip hinge	Сменить сторону петель	Топса жағын ауыстыру
+Flip the door hinge to the opposite side	Перенести петли на другую сторону	Топсаны екінші жаққа ауыстыру
+Fridge	Холодильник	Тоңазытқыш
+Gas	Газ	Газ
+Glass	Стекло	Шыны
+Height	Высота	Биіктігі
+Width	Ширина	Ені
+Depth	Глубина	Тереңдігі
+Length	Длина	Ұзындығы
+Hob	Варочная панель	Пісіру панелі
+Induction	Индукция	Индукция
+Layout	Расположение	Орналасуы
+Left	Слева	Сол жақ
+Right	Справа	Оң жақ
+Micro	СВЧ	Микротолқынды
+Move down	Вниз	Төмен
+Move up	Вверх	Жоғары
+Oven	Духовка	Тұмшапеш
+Pullout	Выдвижной	Жылжымалы
+Rack	Решётка	Тор
+Remove compartment	Удалить секцию	Секцияны жою
+Shelves	Полки	Сөрелер
+Shelves inside	Полки внутри	Ішкі сөрелер
+Sink	Мойка	Раковина
+Style	Стиль	Стиль
+Surface	Поверхность	Беті
+Top grate	Решётка	Тор
+Tray	Лоток	Науа
+Type	Тип	Түрі
+Washer	Посудомойка	Ыдыс жуғыш
+Wire	Проволока	Сым
+Bottom freezer	Морозилка снизу	Мұздатқыш төменде
+Top freezer	Морозилка сверху	Мұздатқыш жоғарыда
+Bottom Freezer	Морозилка снизу	Мұздатқыш төменде
+Top Freezer	Морозилка сверху	Мұздатқыш жоғарыда
+Cooktop type	Тип варочной панели	Пісіру панелінің түрі
+Door direction	Сторона открывания	Ашылу жағы
+Fridge type	Тип холодильника	Тоңазытқыш түрі
+Item options	Параметры	Параметрлер
+Left hinge	Петли слева	Топса сол жақта
+Right hinge	Петли справа	Топса оң жақта
+Sink layout	Форма мойки	Раковина пішіні
+Choose {label}	Выбрать: {label}	Таңдау: {label}
+No kitchen items match. Try “fridge”, “sink”, or “cabinet”.	Ничего не найдено. Попробуйте «холодильник» или «шкаф».	Ештеңе табылмады. «Тоңазытқыш» не «шкаф» деп көріңіз.
+Search fridge, sink, cabinets…	Поиск: холодильник, мойка, шкафы…	Іздеу: тоңазытқыш, раковина, шкаф…
+Search kitchen items	Поиск по кухне	Ас үй бойынша іздеу
+Appliances & fixtures	Техника и сантехника	Техника және сантехника
+Cabinets	Шкафы	Шкафтар
+Cabinet	Шкаф	Шкаф
+Add beside	Добавить рядом	Қасына қосу
+Add beside selected item	Добавить рядом с выбранным	Таңдалғанның қасына қосу
+Left side	Слева	Сол жағы
+Right side	Справа	Оң жағы
+Replace selected item	Заменить выбранное	Таңдалғанды ауыстыру
+Replaces only the selected item.	Заменяется только выбранный элемент.	Тек таңдалған элемент ауысады.
+Replace with…	Заменить на…	Мынаған ауыстыру…
+Replace with {label}	Заменить на: {label}	Мынаған ауыстыру: {label}
+Unable to update this kitchen.	Не удалось изменить кухню.	Ас үйді өзгерту мүмкін болмады.
+Modular Cabinet	Модульный шкаф	Модульдік шкаф
+Cabinet Module	Модуль шкафа	Шкаф модулі
+Add chimney	Добавить вытяжку	Ауа сорғыш қосу
+Add compartment	Добавить секцию	Секция қосу
+Add wall cabinet	Добавить верхний шкаф	Жоғарғы шкаф қосу
+Remove wall cabinet	Убрать верхний шкаф	Жоғарғы шкафты алып тастау
+Appliance	Техника	Техника
+Auto	Авто	Авто
+Bar	Скоба	Қапсырма
+Base Cabinet	Нижний шкаф	Төменгі шкаф
+Base cabinet	Нижний шкаф	Төменгі шкаф
+Cabinet Type	Тип шкафа	Шкаф түрі
+Center	Центр	Ортасы
+Close	Закрыть	Жабу
+Close cabinet	Закрыть шкаф	Шкафты жабу
+Open cabinet	Открыть шкаф	Шкафты ашу
+Open	Открыть	Ашу
+Compartments	Секции	Секциялар
+Cutout	Вырез	Ойық
+Edit kitchen run	Изменить весь ряд	Бүкіл қатарды өзгерту
+Fill to ceiling	До потолка	Төбеге дейін
+Front construction	Фасад	Қасбет
+Fronts	Фасады	Қасбеттер
+Handles	Ручки	Тұтқалар
+Height preset	Стандартная высота	Стандарт биіктік
+Hole	Отверстие	Тесік
+Inset	Вкладной	Ішке салынған
+Overlay	Накладной	Үстіне қойылған
+Kitchen run	Ряд шкафов	Шкафтар қатары
+Knob	Кнопка	Түйме
+Mounting	Установка	Орнатылуы
+None	Нет	Жоқ
+Play	Воспроизвести	Ойнату
+Stop	Стоп	Тоқтату
+Position	Положение	Орны
+Raised Arch	Арочный	Аркалы
+Reveal gap	Зазор	Саңылау
+Shaker	Шейкер	Шейкер
+Standard width	Стандартная ширина	Стандарт ені
+Tall Cabinet	Высокий шкаф	Биік шкаф
+Tall cabinet	Высокий шкаф	Биік шкаф
+Top Cabinet	Антресоль	Антресоль
+Top / Ceiling	Верх / потолок	Үсті / төбе
+Trim / Soffit	Планка	Планка
+Wall filler	Планка у стены	Қабырға планкасы
+Dishwasher	Посудомоечная машина	Ыдыс жуғыш
+Drawer cabinet	Шкаф с ящиками	Тартпалы шкаф
+Gas cooktop	Газовая панель	Газ панелі
+Induction cooktop	Индукционная панель	Индукциялық панель
+Oven Tower	Колонна с духовкой	Тұмшапеш бағанасы
+Sink cabinet	Шкаф под мойку	Раковина шкафы
+Tall Pantry	Высокий пенал	Биік пенал
+Wall cabinet	Верхний шкаф	Жоғарғы шкаф
+Add left	Добавить слева	Сол жаққа қосу
+Add right	Добавить справа	Оң жаққа қосу
+Align cabinets & handles	Выровнять шкафы и ручки	Шкафтар мен тұтқаларды туралау
+Carcass height	Высота корпуса	Корпус биіктігі
+Plinth height	Высота цоколя	Цоколь биіктігі
+Countertop depth	Глубина столешницы	Үстел бетінің тереңдігі
+Countertop height	Высота столешницы	Үстел бетінің биіктігі
+Equalize widths	Выровнять ширину	Енін теңестіру
+Finished back	Отделанная задняя сторона	Әрленген артқы жағы
+Finished exposed ends	Отделанные торцы	Әрленген шеттер
+Fit wall fillers	Добавить планки у стен	Қабырға планкаларын қосу
+Modules	Модули	Модульдер
+Show countertop	Показать столешницу	Үстел бетін көрсету
+Show plinth	Показать цоколь	Цокольді көрсету
+Waterfall ends	Боковые спуски столешницы	Үстел бетінің бүйір түсірілуі
+Back	Назад	Артқа
+Edit	Изменить	Өзгерту
+Undo	Отменить	Қайтару
+Redo	Повторить	Қайталау
+Select	Выбрать	Таңдау
+Measure	Измерить	Өлшеу
+Done	Готово	Дайын
+Export	Экспорт	Экспорт
+Search	Поиск	Іздеу
+All	Все	Барлығы
+Furniture	Мебель	Жиһаз
+Appliances	Техника	Техника
+Bathroom	Ванная	Жуынатын бөлме
+Outdoor	Улица	Сырт
+Structure	Конструкция	Құрылым
+Color	Цвет	Түсі
+Wood	Дерево	Ағаш
+Remove	Удалить	Жою
+Reset	Сбросить	Қалпына келтіру
+Save	Сохранить	Сақтау
+Apply	Применить	Қолдану
+Rename	Переименовать	Атын өзгерту
+Visible	Видимый	Көрінетін
+Hide	Скрыть	Жасыру

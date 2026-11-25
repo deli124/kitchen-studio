@@ -1,4 +1,4 @@
-import { DiskArtifactStore, resolveDefaultDatabasePath } from '@pascal-app/mcp/storage'
+import { DiskArtifactStore } from '@pascal-app/mcp/storage'
 import {
   guardSceneApiRequest,
   sceneApiJson,
@@ -6,6 +6,7 @@ import {
   withSceneApiHeaders,
 } from '@/lib/scene-api-security'
 import { isArtifactShared } from '@/lib/scene-sharing'
+import { currentDatabasePath } from '@/lib/shop-context'
 
 export const dynamic = 'force-dynamic'
 
@@ -20,7 +21,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ sha2
   if (guard && (!/^[0-9a-f]{64}$/.test(sha256) || !(await isArtifactShared(sha256)))) return guard
   if (!/^[0-9a-f]{64}$/.test(sha256))
     return sceneApiJson(request, { error: 'invalid_hash' }, { status: 400 })
-  const bytes = await new DiskArtifactStore(resolveDefaultDatabasePath()).read(sha256)
+  const bytes = await new DiskArtifactStore(await currentDatabasePath()).read(sha256)
   if (!bytes) return sceneApiJson(request, { error: 'not_found' }, { status: 404 })
   const glb = new TextDecoder().decode(bytes.subarray(0, 4)) === 'glTF'
   return withSceneApiHeaders(
@@ -42,7 +43,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ sha2
     return sceneApiJson(request, { error: 'invalid_hash' }, { status: 400 })
   const bytes = await request.arrayBuffer()
   try {
-    await new DiskArtifactStore(resolveDefaultDatabasePath()).put(sha256, bytes)
+    await new DiskArtifactStore(await currentDatabasePath()).put(sha256, bytes)
   } catch (error) {
     if (error instanceof Error && error.message === 'Artifact hash mismatch') {
       return sceneApiJson(request, { error: 'hash_mismatch' }, { status: 400 })

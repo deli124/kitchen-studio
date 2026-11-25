@@ -41,6 +41,7 @@ import { getPendingRoofMergeCount } from '../../systems/roof/roof-system'
 import { subscribeWallBuildInteractions } from '../../systems/wall/wall-build-lifecycle'
 import { ImmersiveXRPresentationProvider } from '../../xr/presentation-context'
 import { SceneRenderer } from '../renderers/scene-renderer'
+import { AdaptiveResolution } from './adaptive-resolution'
 import { BATCH_SPIKE_ENABLED, BatchedMeshSpike } from './batched-mesh-spike'
 import { DaylightAtmosphere } from './daylight-atmosphere'
 import FrameLimiter from './frame-limiter'
@@ -408,7 +409,7 @@ export interface ViewerImmersiveSession {
   onError?: (cause: unknown) => void
 }
 
-const MAX_DPR: Record<RenderQuality, number> = { high: 1.5, medium: 1.25, low: 1 }
+const MAX_DPR: Record<RenderQuality, number> = { high: 1.5, medium: 1.25, low: 1.5 }
 /**
  * A software renderer can't reach the usual cadence, and chasing it starves the app of the CPU it
  * rasterizes on: frames are capped lower there.
@@ -473,8 +474,8 @@ interface ViewerProps {
    */
   sceneReadyMaxWaitMs?: number
   /**
-   * Frame cap for the render loop, in frames per second. Defaults to 50, the
-   * value the viewer has always used.
+   * Frame cap for the render loop, in frames per second. Defaults to 60: a cap
+   * between a display's own steps shows as judder.
    *
    * The viewer runs `frameloop="never"` and advances frames itself through
    * `<FrameLimiter>`, so this cap is the only thing setting the cadence and a
@@ -528,7 +529,7 @@ const Viewer = forwardRef<ViewerHandle, ViewerProps>(function Viewer(
     onRenderError,
     onBreadcrumb,
     sceneReadyMaxWaitMs,
-    maxFps = 50,
+    maxFps = 60,
     disablePostFx = false,
     renderPaused = false,
     immersive,
@@ -788,6 +789,7 @@ const Viewer = forwardRef<ViewerHandle, ViewerProps>(function Viewer(
             </ImmersiveSession>
           ) : (
             <>
+              <AdaptiveResolution max={maxDpr} />
               <FrameLimiter
                 fps={softwareRenderer ? Math.min(maxFps, SOFTWARE_MAX_FPS) : maxFps}
                 onFrameError={composeRenderErrorHandlers(onRenderError)}

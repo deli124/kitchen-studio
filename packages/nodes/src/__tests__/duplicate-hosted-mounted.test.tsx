@@ -1526,7 +1526,7 @@ for (const view of ['3d', '2d'])
           },
           parameters: { width: 4.5, depth: 3.5 },
         })
-        const realAsset = CATALOG_ITEMS.find((a) => a.id === 'table-lamp')!
+        const realAsset = CATALOG_ITEMS.find((a) => a.id === 'cc0-desk-lamp-arm-01')!
         const root =
           childKind === 'catalog'
             ? ItemNode.parse({ parentId: host.id, asset: realAsset, position: [-1, 0, 0] })
@@ -1549,7 +1549,7 @@ for (const view of ['3d', '2d'])
               })
         const leaf = ItemNode.parse({
           parentId: root.id,
-          asset: CATALOG_ITEMS.find((a) => a.id === 'books')!,
+          asset: CATALOG_ITEMS.find((a) => a.id === 'cc0-ceramic-vase-01')!,
           position: [0, 0.8, 0],
         })
         host.attachments[root.id] = 'worktop'

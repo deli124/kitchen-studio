@@ -6,6 +6,7 @@ import { Eye, Pencil, Share2 } from 'lucide-react'
 import Link from 'next/link'
 import { type KeyboardEvent, useCallback, useEffect, useRef, useState } from 'react'
 import { PascalMark } from './app-shell'
+import { useMe } from './kitchen/me'
 import { SharePanel } from './share-panel'
 
 interface EditorNavbarProps {
@@ -17,6 +18,7 @@ interface EditorNavbarProps {
 
 export function EditorNavbar({ sceneId, name, onRename }: EditorNavbarProps) {
   const i18n = usePascalI18n()
+  const { accounts } = useMe()
   const [editing, setEditing] = useState(false)
   const [shareOpen, setShareOpen] = useState(false)
   const shareAnchorRef = useRef<HTMLDivElement>(null)
@@ -112,23 +114,25 @@ export function EditorNavbar({ sceneId, name, onRename }: EditorNavbarProps) {
         </span>
       </button>
 
-      <div className="relative" ref={shareAnchorRef}>
-        <button
-          aria-expanded={shareOpen}
-          aria-label={i18n._({ id: 'app.editorNavbar.share', message: 'Share' })}
-          className="flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 font-medium text-sm transition-colors hover:bg-accent"
-          onClick={() => setShareOpen((open) => !open)}
-          type="button"
-        >
-          <Share2 className="h-4 w-4 shrink-0" />
-          <span className="hidden sm:inline">
-            {i18n._({ id: 'app.editorNavbar.share', message: 'Share' })}
-          </span>
-        </button>
-        {shareOpen && (
-          <SharePanel anchorRef={shareAnchorRef} onClose={closeShare} sceneId={sceneId} />
-        )}
-      </div>
+      {!accounts && (
+        <div className="relative" ref={shareAnchorRef}>
+          <button
+            aria-expanded={shareOpen}
+            aria-label={i18n._({ id: 'app.editorNavbar.share', message: 'Share' })}
+            className="flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 font-medium text-sm transition-colors hover:bg-accent"
+            onClick={() => setShareOpen((open) => !open)}
+            type="button"
+          >
+            <Share2 className="h-4 w-4 shrink-0" />
+            <span className="hidden sm:inline">
+              {i18n._({ id: 'app.editorNavbar.share', message: 'Share' })}
+            </span>
+          </button>
+          {shareOpen && (
+            <SharePanel anchorRef={shareAnchorRef} onClose={closeShare} sceneId={sceneId} />
+          )}
+        </div>
+      )}
     </nav>
   )
 }

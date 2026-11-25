@@ -144,7 +144,6 @@ import { EditorHandleHitPriority } from './handles/handle-hit-priority'
 import { NodeArrowHandles } from './node-arrow-handles'
 import { QuickMeasurementHud } from './quick-measurement-hud'
 import { RiserDiagramPanel } from './riser-diagram-panel'
-import { RoomLabels3D } from './room-labels'
 import { SelectionManager } from './selection-manager'
 import { SiteEdgeLabels } from './site-edge-labels'
 import { SlabHoleHighlights } from './slab-hole-highlights'
@@ -577,6 +576,8 @@ function readCameraControlsHintDismissed(): boolean {
   if (typeof window === 'undefined') {
     return false
   }
+  // The hint is about a mouse, and on a small screen it hides the kitchen.
+  if (window.matchMedia('(hover: none), (max-width: 1100px)').matches) return true
 
   try {
     return window.localStorage.getItem(CAMERA_CONTROLS_HINT_DISMISSED_STORAGE_KEY) === '1'
@@ -987,7 +988,6 @@ const ViewerSceneContent = memo(function ViewerSceneContent({
       {!(noEditing || isXRMode) && <FloatingActionMenu />}
       {!(noEditing || isXRMode) && <GroupFloatingActionMenu />}
       {!(noEditing || isXRMode) && <FloatingBuildingActionMenu />}
-      {!(noEditing || isXRMode) && <RoomLabels3D />}
       {!(isFirstPersonMode || isXRMode) && <WallMeasurementLabel />}
       <ExportManager />
       {isFirstPersonMode ? <ViewerZoneSystem /> : <ZoneSystem />}
@@ -1609,6 +1609,10 @@ function EditorContent({
   extraSidebarPanels,
   commandPaletteEmptyAction,
 }: EditorProps) {
+  // A kitchen is one storey; the storey list only covers the picture.
+  const severalLevels = useScene(
+    (state) => Object.values(state.nodes).filter((node) => node.type === 'level').length > 1,
+  )
   const i18n = usePascalI18n()
   const isMobile = useIsMobile()
   // A top-docked menu sits at the top of the scene panes on desktop (layout v2).
@@ -2083,7 +2087,7 @@ function EditorContent({
               overlays={
                 <>
                   <SceneRegion>
-                    {!(isCaptureMode || stageOverlay) && <FloatingLevelSelector />}
+                    {!(isCaptureMode || stageOverlay) && severalLevels && <FloatingLevelSelector />}
                     {!(isVersionPreviewMode || isCaptureMode || isStudioMode) &&
                       (dockMenuOnTop ? (
                         // Own row under the toolbar, below the level selector's opening list (z-20).

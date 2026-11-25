@@ -100,7 +100,8 @@ const dotPattern = Fn(() => {
   const fadeHeight = float(2.5)
   const yFade = float(1).sub(smoothstep(float(0), fadeHeight, positionLocal.y))
 
-  return dots.mul(yFade)
+  // Kitchen Studio: customers look at this screen, so a cut-away wall is a faint hint, not a pattern.
+  return dots.mul(yFade).mul(0.12)
 })
 
 function getSurfaceVisibleMaterial(

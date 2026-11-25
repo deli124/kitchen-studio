@@ -20,27 +20,20 @@ export type DeviceSignals = {
 const SOFTWARE = /swiftshader|llvmpipe|softpipe|software|basic render/
 const DISCRETE =
   /nvidia|geforce|quadro|radeon\s*(rx|pro|r9|vii)|intel.*arc\s*a\d|intel.*arc\(tm\)\s*a\d/
-const OLD_INTEL = /intel.*(hd graphics|uhd graphics)|gen-(7|8|9)\b/
 const APPLE_BIG = /apple m\d+\s*(pro|max|ultra)/
-const APPLE_BASE = /apple m\d+/
 
 /**
  * The quality tier a device starts on, from what it is rather than how fast it ran a frame:
- * - Low: no WebGPU, software rendering, 4 GB or less, phones, older Intel integrated graphics.
- * - High: discrete GPUs, Apple Pro/Max/Ultra (Safari hides the model: Macs with 10+ cores).
- * - Medium: tablets, other integrated GPUs, base Apple M chips, and anything unrecognized.
+ * - High: discrete GPUs and Apple Pro/Max/Ultra.
+ * - Low: everything else. Ambient occlusion and temporal anti-aliasing cost an integrated GPU its
+ *   smooth 60 frames, and Safari hides the model, so a Mac that does not say is taken as a base one.
  */
 export function classifyDevice(signals: DeviceSignals): RenderQuality {
   const gpu = signals.gpu
   if (signals.backend === 'webgl' || signals.fallbackAdapter || SOFTWARE.test(gpu)) return 'low'
   if (signals.memoryGb !== undefined && signals.memoryGb <= 4) return 'low'
-  if (signals.touch) return signals.screenShortSide < 600 ? 'low' : 'medium'
-  if (DISCRETE.test(gpu)) return 'high'
-  if (OLD_INTEL.test(gpu) && !/iris|arc/.test(gpu)) return 'low'
-  if (APPLE_BIG.test(gpu)) return 'high'
-  if (APPLE_BASE.test(gpu)) return 'medium'
-  if (signals.mac && /apple/.test(gpu) && (signals.cores ?? 0) >= 10) return 'high'
-  return 'medium'
+  if (signals.touch) return 'low'
+  return DISCRETE.test(gpu) || APPLE_BIG.test(gpu) ? 'high' : 'low'
 }
 
 /** Rendering on the CPU (a software adapter or rasterizer): every frame competes with the app. */

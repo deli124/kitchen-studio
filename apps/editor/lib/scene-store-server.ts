@@ -1,5 +1,7 @@
 import type { SceneOperations } from '@pascal-app/mcp/operations'
 import type { SceneStore } from '@pascal-app/mcp/storage'
+import { accountsEnabled } from './accounts'
+import { currentDataDir } from './shop-context'
 
 /**
  * Per-process singleton. The factory is async because backend modules are
@@ -9,19 +11,44 @@ import type { SceneStore } from '@pascal-app/mcp/storage'
 let cachedStore: Promise<SceneStore> | null = null
 let cachedOperations: Promise<SceneOperations> | null = null
 
-export function getSceneStore(): Promise<SceneStore> {
-  if (!cachedStore) {
-    cachedStore = (async () => {
-      const mod = (await import('@pascal-app/mcp/storage')) as {
-        createSceneStore: (env?: NodeJS.ProcessEnv) => Promise<SceneStore>
-      }
-      return mod.createSceneStore(process.env)
-    })()
+/** With accounts on there is one store per shop, found from the caller's own session. */
+const shopOperations = new Map<string, Promise<SceneOperations>>()
+
+async function openStore(env: NodeJS.ProcessEnv): Promise<SceneStore> {
+  const mod = (await import('@pascal-app/mcp/storage')) as {
+    createSceneStore: (env?: NodeJS.ProcessEnv) => Promise<SceneStore>
   }
+  return mod.createSceneStore(env)
+}
+
+async function operationsForShop(): Promise<SceneOperations> {
+  const dir = await currentDataDir()
+  let operations = shopOperations.get(dir)
+  if (!operations) {
+    operations = (async () => {
+      const mod = (await import('@pascal-app/mcp/operations')) as {
+        createSceneOperations: (options: { store: SceneStore }) => SceneOperations
+      }
+      const { PASCAL_DB_PATH: _shared, ...env } = process.env
+      return mod.createSceneOperations({
+        store: await openStore({ ...env, PASCAL_DATA_DIR: dir } as NodeJS.ProcessEnv),
+      })
+    })()
+    shopOperations.set(dir, operations)
+    // A store that failed to open must be tried again, not remembered.
+    operations.catch(() => shopOperations.delete(dir))
+  }
+  return operations
+}
+
+export function getSceneStore(): Promise<SceneStore> {
+  if (accountsEnabled()) throw new Error('Use getSceneOperations with accounts on')
+  if (!cachedStore) cachedStore = openStore(process.env)
   return cachedStore
 }
 
 export function getSceneOperations(): Promise<SceneOperations> {
+  if (accountsEnabled()) return operationsForShop()
   if (!cachedOperations) {
     cachedOperations = (async () => {
       const store = await getSceneStore()

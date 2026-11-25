@@ -1,12 +1,18 @@
 import type { Metadata } from 'next'
 import { headers } from 'next/headers'
+import { redirect } from 'next/navigation'
 import { AppCard } from '@/components/app-shell'
+import { AccountLogin } from '@/components/kitchen/account-forms'
+import { LangPicker } from '@/components/kitchen/lang'
+import { accountsEnabled } from '@/lib/accounts'
+import { serverT } from '@/lib/kitchen-server-lang'
 import { resolvePublicUrl } from '@/lib/public-url'
 import { safeNextPath } from '@/lib/safe-next-path'
+import { currentSession } from '@/lib/shop-context'
 import { LoginForm } from './login-form'
 
 export const dynamic = 'force-dynamic'
-export const metadata: Metadata = { title: 'Sign in · Pascal' }
+export const metadata: Metadata = { title: 'Kitchen Studio' }
 
 export default async function LoginPage({
   searchParams,
@@ -17,6 +23,19 @@ export default async function LoginPage({
   const origin = resolvePublicUrl(
     new Request('http://localhost/login', { headers: await headers() }),
   )
+  if (accountsEnabled()) {
+    const { t } = await serverT()
+    if (await currentSession()) redirect('/')
+    return (
+      <AppCard>
+        <div className="mt-4 flex items-center justify-between gap-3">
+          <h1 className="font-semibold text-lg">{t('signInTitle')}</h1>
+          <LangPicker />
+        </div>
+        <AccountLogin next={safeNextPath(next, origin)} />
+      </AppCard>
+    )
+  }
   return (
     <AppCard>
       <h1 className="mt-6 font-semibold text-lg">Sign in to this editor</h1>

@@ -558,6 +558,7 @@ export {
 } from './systems/wall/opening-cutout-geometry'
 export { getWallHideState, WallCutout } from './systems/wall/wall-cutout'
 export {
+  cutAwayOpenings,
   WallCutoutCache,
   type WallCutoutViewerState,
   type WallCutoutViewerStore,

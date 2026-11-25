@@ -152,6 +152,7 @@ export function useHostPanels(hostPanels?: ExtraPanel[]): ExtraPanel[] {
   // The manager tab is the one panel the editor contributes itself, so it is
   // also the one that can be alone in the rail — see `showsPluginManager`.
   const manager =
+    registered.length > 0 &&
     !hostIds.has(pluginsManagerPanel.id) &&
     showsPluginManager({
       managedPluginCount: managedPluginIds(registered).length,

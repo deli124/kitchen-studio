@@ -209,7 +209,13 @@ export const MEP_TOOL_KINDS = new Set<string>([
 const MODULAR_CABINET_CATALOG_ITEM = CATALOG_ITEMS.find((item) => item.id === 'cabinet')
 export const MODULAR_CABINET_ICON = MODULAR_CABINET_CATALOG_ITEM?.thumbnail ?? '/icons/item.webp'
 
+const KITCHEN_TOOLS = new Set(['wall', 'door', 'window', 'kitchen', 'slab', 'ceiling', 'column'])
+
 export function collectBuildTypes(floorplanMode: FloorplanMode): BuildType[] {
+  return collectAllBuildTypes(floorplanMode).filter((type) => KITCHEN_TOOLS.has(type.id))
+}
+
+function collectAllBuildTypes(floorplanMode: FloorplanMode): BuildType[] {
   const baseKinds = new Set(BASE_BUILD_TYPES.flatMap((type) => (type.kind ? [type.kind] : [])))
   const tools = BASE_BUILD_TYPES.filter((type) => type.kind).map((type, index) => ({
     ...type,

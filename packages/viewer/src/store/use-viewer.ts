@@ -408,8 +408,7 @@ const RENDER_QUALITY_CHOICES = ['auto', 'low', 'medium', 'high'] as const
 
 /** Until the renderer is up and the device detected: touch devices Medium, others High. */
 function provisionalRenderQuality(): RenderQuality {
-  if (typeof window === 'undefined' || !window.matchMedia) return 'high'
-  return window.matchMedia('(pointer: coarse)').matches ? 'medium' : 'high'
+  return 'low'
 }
 
 function effectiveRenderQuality(

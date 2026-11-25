@@ -1,3 +1,4 @@
+import { CC0_MATERIALS } from './cc0-materials'
 import type { MaterialCategory, MaterialSurface } from './material-kinds'
 import {
   type MaterialPresetPayload,
@@ -71,7 +72,7 @@ const ROOF_TARGETS: MaterialTarget[] = [
 
 const CEILING_TARGETS: MaterialTarget[] = [MaterialTargetSchema.enum.ceiling]
 
-export const MATERIAL_CATALOG: MaterialCatalogItem[] = [
+const UPSTREAM_CATALOG: MaterialCatalogItem[] = [
   {
     id: 'wood-finewood27',
     label: 'Finewood 27',
@@ -5124,6 +5125,70 @@ export const MATERIAL_CATALOG: MaterialCatalogItem[] = [
     },
   },
 ]
+
+type Cc0Material = {
+  slug: string
+  label: string
+  color: string
+  repeat: number
+  normal: boolean
+  rough: boolean
+  roughness?: number
+}
+
+/**
+ * Same ids as upstream, so saved scenes keep their finishes, but every picture is CC0 (Poly Haven,
+ * see CC0_ASSETS.md). An id without a CC0 match keeps its colour and loses its texture.
+ */
+function withCc0Maps(item: MaterialCatalogItem): MaterialCatalogItem {
+  const { previewThumbnailUrl: _upstream, ...rest } = item
+  const cc0 = (CC0_MATERIALS as Record<string, Cc0Material>)[item.id]
+  if (!cc0) {
+    return Object.keys(item.preset.maps).length === 0
+      ? rest
+      : { ...rest, preset: plainPreset(item) }
+  }
+  const base = `/material/cc0/${cc0.slug}`
+  return {
+    ...rest,
+    label: cc0.label,
+    description: cc0.label,
+    previewThumbnailUrl: `${base}/thumb.webp`,
+    previewColor: cc0.color,
+    preset: {
+      maps: {
+        albedoMap: `${base}/color.webp`,
+        ...(cc0.normal ? { normalMap: `${base}/normal.webp` } : {}),
+        ...(cc0.rough ? { roughnessMap: `${base}/rough.webp` } : {}),
+      },
+      mapProperties: {
+        ...item.preset.mapProperties,
+        color: '#ffffff',
+        roughness: cc0.roughness ?? (cc0.rough ? 1 : item.preset.mapProperties.roughness),
+        metalness: 0,
+        repeatX: cc0.repeat,
+        repeatY: cc0.repeat,
+        displacementScale: 0,
+        flipY: true,
+      },
+    },
+  }
+}
+
+function plainPreset(item: MaterialCatalogItem): MaterialPresetPayload {
+  const { mapProperties } = item.preset
+  const tinted = mapProperties.color && !/^#f{3,6}$/i.test(mapProperties.color)
+  return {
+    ...item.preset,
+    maps: {},
+    mapProperties: {
+      ...mapProperties,
+      color: tinted ? mapProperties.color : (item.previewColor ?? '#cccccc'),
+    },
+  }
+}
+
+export const MATERIAL_CATALOG: MaterialCatalogItem[] = UPSTREAM_CATALOG.map(withCc0Maps)
 
 const STATIC_CATALOG_IDS = new Set(MATERIAL_CATALOG.map((item) => item.id))
 

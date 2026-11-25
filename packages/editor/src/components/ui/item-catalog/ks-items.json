@@ -1,0 +1,930 @@
+[
+ {
+  "id": "ks-bed-160",
+  "category": "furniture",
+  "name": "Double bed 160",
+  "names": {
+   "ru": "Кровать 160",
+   "kk": "Төсек 160",
+   "zh": "双人床 160"
+  },
+  "tags": [
+   "bed",
+   "160"
+  ],
+  "thumbnail": "/items/ks/bed-160/thumbnail.webp",
+  "src": "/items/ks/bed-160/model.glb",
+  "dimensions": [
+   1.76,
+   1.08,
+   2.155
+  ],
+  "offset": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "id": "ks-bed-140",
+  "category": "furniture",
+  "name": "Bed 140",
+  "names": {
+   "ru": "Кровать 140",
+   "kk": "Төсек 140",
+   "zh": "双人床 140"
+  },
+  "tags": [
+   "bed",
+   "140"
+  ],
+  "thumbnail": "/items/ks/bed-140/thumbnail.webp",
+  "src": "/items/ks/bed-140/model.glb",
+  "dimensions": [
+   1.56,
+   1.08,
+   2.155
+  ],
+  "offset": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "id": "ks-bed-90",
+  "category": "furniture",
+  "name": "Single bed 90",
+  "names": {
+   "ru": "Кровать 90",
+   "kk": "Төсек 90",
+   "zh": "单人床 90"
+  },
+  "tags": [
+   "bed",
+   "90"
+  ],
+  "thumbnail": "/items/ks/bed-90/thumbnail.webp",
+  "src": "/items/ks/bed-90/model.glb",
+  "dimensions": [
+   1.06,
+   1.08,
+   2.155
+  ],
+  "offset": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "id": "ks-nightstand",
+  "category": "furniture",
+  "name": "Nightstand",
+  "names": {
+   "ru": "Тумба прикроватная",
+   "kk": "Төсек тумбасы",
+   "zh": "床头柜"
+  },
+  "tags": [
+   "nightstand"
+  ],
+  "thumbnail": "/items/ks/nightstand/thumbnail.webp",
+  "src": "/items/ks/nightstand/model.glb",
+  "dimensions": [
+   0.46,
+   0.48,
+   0.418
+  ],
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "surface": {
+   "height": 0.48
+  }
+ },
+ {
+  "id": "ks-sofa-3",
+  "category": "furniture",
+  "name": "Sofa 220",
+  "names": {
+   "ru": "Диван 220",
+   "kk": "Диван 220",
+   "zh": "沙发 220"
+  },
+  "tags": [
+   "sofa",
+   "3"
+  ],
+  "thumbnail": "/items/ks/sofa-3/thumbnail.webp",
+  "src": "/items/ks/sofa-3/model.glb",
+  "dimensions": [
+   2.2,
+   0.8935,
+   0.95
+  ],
+  "offset": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "id": "ks-sofa-2",
+  "category": "furniture",
+  "name": "Sofa 170",
+  "names": {
+   "ru": "Диван 170",
+   "kk": "Диван 170",
+   "zh": "沙发 170"
+  },
+  "tags": [
+   "sofa",
+   "2"
+  ],
+  "thumbnail": "/items/ks/sofa-2/thumbnail.webp",
+  "src": "/items/ks/sofa-2/model.glb",
+  "dimensions": [
+   1.7,
+   0.8935,
+   0.95
+  ],
+  "offset": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "id": "ks-sofa-corner",
+  "category": "furniture",
+  "name": "Corner sofa 270",
+  "names": {
+   "ru": "Угловой диван 270",
+   "kk": "Бұрыштық диван 270",
+   "zh": "转角沙发 270"
+  },
+  "tags": [
+   "sofa",
+   "corner"
+  ],
+  "thumbnail": "/items/ks/sofa-corner/thumbnail.webp",
+  "src": "/items/ks/sofa-corner/model.glb",
+  "dimensions": [
+   2.7,
+   0.8935,
+   1.695
+  ],
+  "offset": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "id": "ks-armchair",
+  "category": "furniture",
+  "name": "Armchair",
+  "names": {
+   "ru": "Кресло",
+   "kk": "Кресло",
+   "zh": "单人沙发"
+  },
+  "tags": [
+   "armchair"
+  ],
+  "thumbnail": "/items/ks/armchair/thumbnail.webp",
+  "src": "/items/ks/armchair/model.glb",
+  "dimensions": [
+   0.86,
+   0.8011,
+   0.8102
+  ],
+  "offset": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "id": "ks-coffee-table",
+  "category": "furniture",
+  "name": "Round coffee table",
+  "names": {
+   "ru": "Журнальный столик",
+   "kk": "Журнал үстелі",
+   "zh": "圆茶几"
+  },
+  "tags": [
+   "coffee",
+   "table"
+  ],
+  "thumbnail": "/items/ks/coffee-table/thumbnail.webp",
+  "src": "/items/ks/coffee-table/model.glb",
+  "dimensions": [
+   0.85,
+   0.39,
+   0.85
+  ],
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "surface": {
+   "height": 0.39
+  }
+ },
+ {
+  "id": "ks-dining-table-140",
+  "category": "furniture",
+  "name": "Dining table 140",
+  "names": {
+   "ru": "Обеденный стол 140",
+   "kk": "Ас үстелі 140",
+   "zh": "餐桌 140"
+  },
+  "tags": [
+   "dining",
+   "table",
+   "140"
+  ],
+  "thumbnail": "/items/ks/dining-table-140/thumbnail.webp",
+  "src": "/items/ks/dining-table-140/model.glb",
+  "dimensions": [
+   1.4,
+   0.75,
+   0.8
+  ],
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "surface": {
+   "height": 0.75
+  }
+ },
+ {
+  "id": "ks-dining-table-180",
+  "category": "furniture",
+  "name": "Dining table 180",
+  "names": {
+   "ru": "Обеденный стол 180",
+   "kk": "Ас үстелі 180",
+   "zh": "餐桌 180"
+  },
+  "tags": [
+   "dining",
+   "table",
+   "180"
+  ],
+  "thumbnail": "/items/ks/dining-table-180/thumbnail.webp",
+  "src": "/items/ks/dining-table-180/model.glb",
+  "dimensions": [
+   1.8,
+   0.75,
+   0.9
+  ],
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "surface": {
+   "height": 0.75
+  }
+ },
+ {
+  "id": "ks-dining-table-90",
+  "category": "furniture",
+  "name": "Dining table 90",
+  "names": {
+   "ru": "Обеденный стол 90",
+   "kk": "Ас үстелі 90",
+   "zh": "小餐桌 90"
+  },
+  "tags": [
+   "dining",
+   "table",
+   "90"
+  ],
+  "thumbnail": "/items/ks/dining-table-90/thumbnail.webp",
+  "src": "/items/ks/dining-table-90/model.glb",
+  "dimensions": [
+   0.9,
+   0.75,
+   0.7
+  ],
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "surface": {
+   "height": 0.75
+  }
+ },
+ {
+  "id": "ks-chair",
+  "category": "furniture",
+  "name": "Dining chair",
+  "names": {
+   "ru": "Стул",
+   "kk": "Орындық",
+   "zh": "餐椅"
+  },
+  "tags": [
+   "chair"
+  ],
+  "thumbnail": "/items/ks/chair/thumbnail.webp",
+  "src": "/items/ks/chair/model.glb",
+  "dimensions": [
+   0.45,
+   0.879,
+   0.4837
+  ],
+  "offset": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "id": "ks-desk-120",
+  "category": "furniture",
+  "name": "Desk 120",
+  "names": {
+   "ru": "Письменный стол 120",
+   "kk": "Жазу үстелі 120",
+   "zh": "书桌 120"
+  },
+  "tags": [
+   "desk",
+   "120"
+  ],
+  "thumbnail": "/items/ks/desk-120/thumbnail.webp",
+  "src": "/items/ks/desk-120/model.glb",
+  "dimensions": [
+   1.2,
+   0.75,
+   0.6
+  ],
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "surface": {
+   "height": 0.75
+  }
+ },
+ {
+  "id": "ks-office-chair",
+  "category": "furniture",
+  "name": "Office chair",
+  "names": {
+   "ru": "Рабочее кресло",
+   "kk": "Кеңсе креслосы",
+   "zh": "办公椅"
+  },
+  "tags": [
+   "office",
+   "chair"
+  ],
+  "thumbnail": "/items/ks/office-chair/thumbnail.webp",
+  "src": "/items/ks/office-chair/model.glb",
+  "dimensions": [
+   0.64,
+   1.1591,
+   0.6292
+  ],
+  "offset": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "id": "ks-bench",
+  "category": "furniture",
+  "name": "Hallway bench",
+  "names": {
+   "ru": "Банкетка",
+   "kk": "Дәліз орындығы",
+   "zh": "换鞋凳"
+  },
+  "tags": [
+   "bench"
+  ],
+  "thumbnail": "/items/ks/bench/thumbnail.webp",
+  "src": "/items/ks/bench/model.glb",
+  "dimensions": [
+   1.0,
+   0.48,
+   0.38
+  ],
+  "offset": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "id": "ks-coat-rack",
+  "category": "furniture",
+  "name": "Coat rack",
+  "names": {
+   "ru": "Вешалка",
+   "kk": "Ілгіш",
+   "zh": "挂衣架"
+  },
+  "tags": [
+   "coat",
+   "rack"
+  ],
+  "thumbnail": "/items/ks/coat-rack/thumbnail.webp",
+  "src": "/items/ks/coat-rack/model.glb",
+  "dimensions": [
+   0.9,
+   1.965,
+   0.25
+  ],
+  "offset": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "id": "ks-rug-300",
+  "category": "furniture",
+  "name": "Rug 300×200",
+  "names": {
+   "ru": "Ковёр 300×200",
+   "kk": "Кілем 300×200",
+   "zh": "地毯 300×200"
+  },
+  "tags": [
+   "rug",
+   "300"
+  ],
+  "thumbnail": "/items/ks/rug-300/thumbnail.webp",
+  "src": "/items/ks/rug-300/model.glb",
+  "dimensions": [
+   3.0,
+   0.013,
+   2.0
+  ],
+  "offset": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "id": "ks-rug-200",
+  "category": "furniture",
+  "name": "Rug 200×140",
+  "names": {
+   "ru": "Ковёр 200×140",
+   "kk": "Кілем 200×140",
+   "zh": "地毯 200×140"
+  },
+  "tags": [
+   "rug",
+   "200"
+  ],
+  "thumbnail": "/items/ks/rug-200/thumbnail.webp",
+  "src": "/items/ks/rug-200/model.glb",
+  "dimensions": [
+   2.0,
+   0.013,
+   1.4
+  ],
+  "offset": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "id": "ks-curtains-200",
+  "category": "furniture",
+  "name": "Curtains 200",
+  "names": {
+   "ru": "Шторы 200",
+   "kk": "Перде 200",
+   "zh": "窗帘 200"
+  },
+  "tags": [
+   "curtains",
+   "200"
+  ],
+  "thumbnail": "/items/ks/curtains-200/thumbnail.webp",
+  "src": "/items/ks/curtains-200/model.glb",
+  "dimensions": [
+   2.1,
+   2.522,
+   0.07
+  ],
+  "offset": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "id": "ks-curtains-260",
+  "category": "furniture",
+  "name": "Curtains 260",
+  "names": {
+   "ru": "Шторы 260",
+   "kk": "Перде 260",
+   "zh": "窗帘 260"
+  },
+  "tags": [
+   "curtains",
+   "260"
+  ],
+  "thumbnail": "/items/ks/curtains-260/thumbnail.webp",
+  "src": "/items/ks/curtains-260/model.glb",
+  "dimensions": [
+   2.7,
+   2.522,
+   0.07
+  ],
+  "offset": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "id": "ks-floor-plant",
+  "category": "furniture",
+  "name": "Floor plant",
+  "names": {
+   "ru": "Растение напольное",
+   "kk": "Еден өсімдігі",
+   "zh": "落地绿植"
+  },
+  "tags": [
+   "floor",
+   "plant"
+  ],
+  "thumbnail": "/items/ks/floor-plant/thumbnail.webp",
+  "src": "/items/ks/floor-plant/model.glb",
+  "dimensions": [
+   0.696,
+   1.2379,
+   0.7875
+  ],
+  "offset": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "id": "ks-art-80",
+  "category": "furniture",
+  "name": "Picture 80×60",
+  "names": {
+   "ru": "Картина 80×60",
+   "kk": "Сурет 80×60",
+   "zh": "装饰画 80×60"
+  },
+  "tags": [
+   "art",
+   "80"
+  ],
+  "thumbnail": "/items/ks/art-80/thumbnail.webp",
+  "src": "/items/ks/art-80/model.glb",
+  "dimensions": [
+   0.8,
+   1.75,
+   0.0385
+  ],
+  "offset": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "id": "ks-mirror-full",
+  "category": "furniture",
+  "name": "Full-length mirror",
+  "names": {
+   "ru": "Зеркало в рост",
+   "kk": "Үлкен айна",
+   "zh": "全身镜"
+  },
+  "tags": [
+   "mirror",
+   "full"
+  ],
+  "thumbnail": "/items/ks/mirror-full/thumbnail.webp",
+  "src": "/items/ks/mirror-full/model.glb",
+  "dimensions": [
+   0.55,
+   1.9,
+   0.026
+  ],
+  "offset": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "id": "ks-tv-65",
+  "category": "appliance",
+  "name": "Wall TV 65″",
+  "names": {
+   "ru": "Телевизор 65″",
+   "kk": "Теледидар 65″",
+   "zh": "壁挂电视 65 寸"
+  },
+  "tags": [
+   "tv",
+   "65"
+  ],
+  "thumbnail": "/items/ks/tv-65/thumbnail.webp",
+  "src": "/items/ks/tv-65/model.glb",
+  "dimensions": [
+   1.45,
+   1.45,
+   0.0625
+  ],
+  "offset": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "id": "ks-floor-lamp",
+  "category": "appliance",
+  "name": "Floor lamp",
+  "names": {
+   "ru": "Торшер",
+   "kk": "Торшер",
+   "zh": "落地灯"
+  },
+  "tags": [
+   "floor",
+   "lamp"
+  ],
+  "thumbnail": "/items/ks/floor-lamp/thumbnail.webp",
+  "src": "/items/ks/floor-lamp/model.glb",
+  "dimensions": [
+   0.4,
+   1.6,
+   0.4
+  ],
+  "offset": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "id": "ks-table-lamp",
+  "category": "appliance",
+  "name": "Table lamp",
+  "names": {
+   "ru": "Настольная лампа",
+   "kk": "Үстел шамы",
+   "zh": "台灯"
+  },
+  "tags": [
+   "table",
+   "lamp"
+  ],
+  "thumbnail": "/items/ks/table-lamp/thumbnail.webp",
+  "src": "/items/ks/table-lamp/model.glb",
+  "dimensions": [
+   0.3,
+   0.42,
+   0.3
+  ],
+  "offset": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "id": "ks-air-conditioner",
+  "category": "appliance",
+  "name": "Air conditioner",
+  "names": {
+   "ru": "Кондиционер",
+   "kk": "Кондиционер",
+   "zh": "空调"
+  },
+  "tags": [
+   "air",
+   "conditioner"
+  ],
+  "thumbnail": "/items/ks/air-conditioner/thumbnail.webp",
+  "src": "/items/ks/air-conditioner/model.glb",
+  "dimensions": [
+   0.86,
+   2.44,
+   0.205
+  ],
+  "offset": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "id": "ks-radiator-100",
+  "category": "appliance",
+  "name": "Radiator 100",
+  "names": {
+   "ru": "Радиатор 100",
+   "kk": "Радиатор 100",
+   "zh": "暖气片 100"
+  },
+  "tags": [
+   "radiator",
+   "100"
+  ],
+  "thumbnail": "/items/ks/radiator-100/thumbnail.webp",
+  "src": "/items/ks/radiator-100/model.glb",
+  "dimensions": [
+   1.0,
+   0.62,
+   0.07
+  ],
+  "offset": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "id": "ks-washer",
+  "category": "bathroom",
+  "name": "Washing machine",
+  "names": {
+   "ru": "Стиральная машина",
+   "kk": "Кір жуғыш машина",
+   "zh": "洗衣机"
+  },
+  "tags": [
+   "washer"
+  ],
+  "thumbnail": "/items/ks/washer/thumbnail.webp",
+  "src": "/items/ks/washer/model.glb",
+  "dimensions": [
+   0.6,
+   0.85,
+   0.615
+  ],
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "surface": {
+   "height": 0.85
+  }
+ },
+ {
+  "id": "ks-toilet",
+  "category": "bathroom",
+  "name": "Toilet",
+  "names": {
+   "ru": "Унитаз",
+   "kk": "Унитаз",
+   "zh": "马桶"
+  },
+  "tags": [
+   "toilet"
+  ],
+  "thumbnail": "/items/ks/toilet/thumbnail.webp",
+  "src": "/items/ks/toilet/model.glb",
+  "dimensions": [
+   0.39,
+   0.828,
+   0.6808
+  ],
+  "offset": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "id": "ks-bathtub-170",
+  "category": "bathroom",
+  "name": "Bathtub 170",
+  "names": {
+   "ru": "Ванна 170",
+   "kk": "Ванна 170",
+   "zh": "浴缸 170"
+  },
+  "tags": [
+   "bathtub",
+   "170"
+  ],
+  "thumbnail": "/items/ks/bathtub-170/thumbnail.webp",
+  "src": "/items/ks/bathtub-170/model.glb",
+  "dimensions": [
+   1.7,
+   0.74,
+   0.75
+  ],
+  "offset": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "id": "ks-shower-90",
+  "category": "bathroom",
+  "name": "Shower 90",
+  "names": {
+   "ru": "Душевая 90",
+   "kk": "Душ 90",
+   "zh": "淋浴房 90"
+  },
+  "tags": [
+   "shower",
+   "90"
+  ],
+  "thumbnail": "/items/ks/shower-90/thumbnail.webp",
+  "src": "/items/ks/shower-90/model.glb",
+  "dimensions": [
+   0.9,
+   2.11,
+   0.92
+  ],
+  "offset": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "id": "ks-mirror-bath",
+  "category": "bathroom",
+  "name": "Bathroom mirror",
+  "names": {
+   "ru": "Зеркало для ванной",
+   "kk": "Ванна айнасы",
+   "zh": "浴室镜"
+  },
+  "tags": [
+   "mirror",
+   "bath"
+  ],
+  "thumbnail": "/items/ks/mirror-bath/thumbnail.webp",
+  "src": "/items/ks/mirror-bath/model.glb",
+  "dimensions": [
+   0.8,
+   1.85,
+   0.026
+  ],
+  "offset": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "id": "ks-towel-rail",
+  "category": "bathroom",
+  "name": "Towel rail",
+  "names": {
+   "ru": "Полотенцесушитель",
+   "kk": "Сүлгі кептіргіш",
+   "zh": "毛巾架"
+  },
+  "tags": [
+   "towel",
+   "rail"
+  ],
+  "thumbnail": "/items/ks/towel-rail/thumbnail.webp",
+  "src": "/items/ks/towel-rail/model.glb",
+  "dimensions": [
+   0.512,
+   1.6,
+   0.056
+  ],
+  "offset": [
+   0,
+   0,
+   0
+  ]
+ }
+]

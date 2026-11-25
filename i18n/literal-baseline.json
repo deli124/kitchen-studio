@@ -1,10 +1,10 @@
 {
   "version": 3,
   "files": {
-    "apps/editor/app/embed/[id]/page.tsx": [
+    "apps/editor/app/(studio)/embed/[id]/page.tsx": [
       "{name} · Pascal"
     ],
-    "apps/editor/app/import/import-client.tsx": [
+    "apps/editor/app/(studio)/import/import-client.tsx": [
       " · {?} m² of floor",
       "Contents",
       "Creating the scene…",
@@ -14,7 +14,7 @@
       "Try again",
       "node"
     ],
-    "apps/editor/app/import/page.tsx": [
+    "apps/editor/app/(studio)/import/page.tsx": [
       "Home",
       "Import",
       "Import a scene",
@@ -33,19 +33,19 @@
       "Sign in to this editor",
       "Sign in · Pascal"
     ],
-    "apps/editor/app/page.tsx": [
+    "apps/editor/app/(studio)/page.tsx": [
       "Projects",
       "Settings",
       "Settings",
       "Your projects live here. Start one to begin designing."
     ],
-    "apps/editor/app/project/[id]/page.tsx": [
+    "apps/editor/app/(studio)/project/[id]/page.tsx": [
       "All projects",
       "Project not found",
       "There is no project with id",
       "on this editor."
     ],
-    "apps/editor/app/settings/page.tsx": [
+    "apps/editor/app/(studio)/settings/page.tsx": [
       "About",
       "Account",
       "Agent token",
@@ -70,7 +70,7 @@
       "{publicUrl}/api/scenes",
       "~/.pascal/data"
     ],
-    "apps/editor/app/setup/page.tsx": [
+    "apps/editor/app/(studio)/setup/page.tsx": [
       "Set an admin password in the environment and restart. Until then, nothing is served from this address.",
       "Set up · Pascal",
       "This editor is reachable but not protected yet"

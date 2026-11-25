@@ -6,6 +6,7 @@ import { type Mesh, Vector3 } from 'three/webgpu'
 import useViewer, { type WallMode } from '../../store/use-viewer'
 import {
   sameMaterialArray,
+  setOpeningsShown,
   WallCutoutCache,
   type WallCutoutViewerStore,
   wallHiddenFromFacing,
@@ -60,6 +61,7 @@ export function wallsForCapture(
   wholeWalls: boolean,
 ): () => void {
   const snapshot = new Map<Mesh, Material | Material[]>()
+  const reopened: WallNode[] = []
   const viewer = viewerStore.getState()
   sceneRegistry.byType.wall!.forEach((wallId) => {
     const wallMesh = sceneRegistry.nodes.get(wallId) as Mesh | undefined
@@ -77,6 +79,10 @@ export function wallsForCapture(
     )
     const current = wallMesh.material as Material | Material[]
     snapshot.set(wallMesh, current)
+    if (wholeWalls && wallMesh.userData.wallHidden) {
+      setOpeningsShown(wallNode, true)
+      reopened.push(wallNode)
+    }
     if (wholeWalls || current === mats.deleteVisible) {
       wallMesh.material = mats.visible
     } else if (current === mats.deleteInvisible) {
@@ -92,6 +98,7 @@ export function wallsForCapture(
     snapshot.forEach((material, mesh) => {
       mesh.material = material
     })
+    for (const wall of reopened) setOpeningsShown(wall, false)
   }
 }
 

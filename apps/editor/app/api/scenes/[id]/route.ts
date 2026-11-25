@@ -1,7 +1,12 @@
 import { type NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
+import { deleteArModel } from '@/lib/ar-store'
+import { audit } from '@/lib/audit'
 import { countGraphNodes, isEmptyGraphOverwrite } from '@/lib/empty-graph-guard'
 import { apiGraphSchema } from '@/lib/graph-schema'
+import { deleteOptions } from '@/lib/kitchen-store'
+import { deleteProposals } from '@/lib/proposal-store'
+import { deleteRenders } from '@/lib/render-store'
 import {
   guardSceneApiRequest,
   sceneApiJson,
@@ -11,6 +16,7 @@ import {
 import { deleteSceneShare } from '@/lib/scene-sharing'
 import { getSceneOperations } from '@/lib/scene-store-server'
 import { deleteSceneThumbnail, sceneThumbnailUrl } from '@/lib/scene-thumbnails'
+import { isOwner } from '@/lib/shop-context'
 
 export const dynamic = 'force-dynamic'
 
@@ -137,17 +143,25 @@ export async function DELETE(request: NextRequest, { params }: RouteParams) {
   const guard = guardSceneApiRequest(request)
   if (guard) return guard
 
+  if (!(await isOwner())) return sceneApiJson(request, { error: 'forbidden' }, { status: 403 })
   const { id } = await params
   const ifMatch = parseIfMatch(request.headers.get('If-Match'))
 
   const operations = await getSceneOperations()
   try {
+    if (!(await operations.loadStoredScene(id)))
+      return sceneApiJson(request, { error: 'not_found' }, { status: 404 })
     const removed = await operations.deleteStoredScene(id, { expectedVersion: ifMatch })
     if (!removed) {
       return sceneApiJson(request, { error: 'not_found' }, { status: 404 })
     }
     await deleteSceneThumbnail(id).catch(() => {})
     await deleteSceneShare(id).catch(() => {})
+    await deleteOptions(id).catch(() => {})
+    await deleteArModel(id).catch(() => {})
+    await deleteProposals(id).catch(() => {})
+    await deleteRenders(id).catch(() => {})
+    await audit('project_deleted', id)
     return withSceneApiHeaders(request, new NextResponse(null, { status: 204 }))
   } catch (error) {
     return handleStoreError(request, error, { includeCurrentVersionFor: id })

@@ -59,3 +59,9 @@ og-test
 .claude/settings.local.json
 .vscode/launch.json
 .i18n-audit/
+
+# Kitchen Studio
+/.tools/node_modules
+/data
+/deploy/out
+/deploy/target.env

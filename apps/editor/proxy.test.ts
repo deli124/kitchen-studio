@@ -97,13 +97,12 @@ test('Next and public/ static assets skip the proxy', () => {
     '/_next/image?url=%2Fpascal.svg&w=64&q=75',
     '/favicon.ico',
     '/pascal-logo-shape.svg',
-    '/audios/sfx/snapshot_capture.mp3',
-    '/demos/demo_1.json',
+    '/decoders/draco/draco_decoder.wasm',
     '/fonts/PlusJakartaSans-SemiBold.ttf',
-    '/hdri/venice_sunset_1k.hdr',
     '/icons/column.webp',
-    '/items/round-carpet/model.glb',
-    '/material/concrete/prepared_drywall/prepared_drywall_normal_512.ktx2',
+    '/items/cc0/sofa_02/model.glb',
+    '/material/cc0/marble_white/color.webp',
+    '/oidn/rt_hdr_alb_nrm.tza',
   ]) {
     expect([path, unstable_doesMiddlewareMatch({ config, url: path })]).toEqual([path, false])
   }

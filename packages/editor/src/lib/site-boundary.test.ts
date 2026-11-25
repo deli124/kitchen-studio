@@ -27,10 +27,9 @@ describe('siteBoundaryHandlesEnabled', () => {
     }
   })
 
-  test('select mode offers them outside the site phase', () => {
-    // The flags double as the affordance that *enters* site editing, so select mode
-    // has to show them from the building or the lot becomes unreachable.
-    expect(siteBoundaryHandlesEnabled({ mode: 'select', phase: 'building' })).toBe(true)
+  test('outside the site phase they stay out of the way', () => {
+    for (const mode of MODES)
+      expect(siteBoundaryHandlesEnabled({ mode, phase: 'building' })).toBe(false)
   })
 
   test('a drafting or painting mode outside the site phase hides them', () => {

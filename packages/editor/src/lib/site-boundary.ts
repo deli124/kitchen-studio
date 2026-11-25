@@ -24,5 +24,6 @@ export const SITE_BOUNDARY_DRAG_LABEL = 'site-boundary'
  */
 export function siteBoundaryHandlesEnabled(args: { mode: Mode; phase: Phase }): boolean {
   if (args.mode === 'terrain-sculpt') return false
-  return args.phase === 'site' || args.mode === 'select'
+  // A home is drawn on an empty lot: its corners are in the way unless the lot is being worked on.
+  return args.phase === 'site'
 }

@@ -1,6 +1,8 @@
 import { type NextRequest, NextResponse } from 'next/server'
+import { accountsEnabled, requestSession } from '@/lib/accounts'
+import { editorLocale, LANG_COOKIE, LANG_HEADER, resolveLang } from '@/lib/kitchen-lang'
 import { resolveAuthMode, sessionPrincipal } from '@/lib/self-host-auth'
-import { PASCAL_LOCALE_HEADER, resolveUiLocale } from '@/lib/ui-locale'
+import { PASCAL_LOCALE_HEADER } from '@/lib/ui-locale'
 
 /**
  * Self-host gate. Pages redirect to `/login` (or `/setup` when nothing is
@@ -14,7 +16,8 @@ const OPEN_PATHS = new Set([
   '/api/auth/login',
   '/api/auth/logout',
 ])
-const OPEN_PREFIXES = ['/embed/']
+// A customer with an AR code or a proposal is not signed in; the random token in the address is the key.
+const OPEN_PREFIXES = ['/embed/', '/ar/', '/api/kitchen/ar/model/', '/p/', '/api/p/']
 const SELF_GUARDED_API_PREFIXES = ['/api/scenes', '/api/artifacts']
 
 export function proxy(request: NextRequest) {
@@ -22,13 +25,52 @@ export function proxy(request: NextRequest) {
   if (gated) return gated
 
   const headers = new Headers(request.headers)
-  headers.set(PASCAL_LOCALE_HEADER, resolveUiLocale(request.nextUrl.searchParams.get('lang')))
+  const lang = resolveLang(
+    request.nextUrl.searchParams.get('lang'),
+    request.cookies.get(LANG_COOKIE)?.value,
+    request.headers.get('accept-language'),
+  )
+  headers.set(LANG_HEADER, lang)
+  headers.set(PASCAL_LOCALE_HEADER, editorLocale(lang))
   return NextResponse.next({ request: { headers } })
+}
+
+/** With accounts on: everything needs a session, and each role reaches only its own pages. */
+function gateAccounts(request: Request, url: URL): NextResponse | null {
+  const { pathname } = url
+  if (
+    pathname === '/login' ||
+    pathname === '/api/health' ||
+    ['/join/', '/api/auth/', '/ar/', '/api/kitchen/ar/model/', '/p/', '/api/p/'].some((prefix) =>
+      pathname.startsWith(prefix),
+    )
+  )
+    return null
+  const api = pathname.startsWith('/api/')
+  const session = requestSession(request)
+  if (!session) {
+    if (api) return NextResponse.json({ error: 'unauthorized' }, { status: 401 })
+    const login = new URL('/login', request.url)
+    if (pathname !== '/') login.searchParams.set('next', `${pathname}${url.search}`)
+    return NextResponse.redirect(login)
+  }
+  const inside = (...prefixes: string[]) =>
+    prefixes.some((p) => pathname === p || pathname.startsWith(`${p}/`))
+  const { role } = session.user
+  const allowed = inside('/admin', '/api/admin')
+    ? role === 'admin'
+    : inside('/settings', '/setup', '/import', '/embed')
+      ? false
+      : role !== 'staff' || !inside('/prices', '/team', '/api/team')
+  if (allowed) return null
+  if (api) return NextResponse.json({ error: 'forbidden' }, { status: 403 })
+  return NextResponse.redirect(new URL('/', request.url))
 }
 
 export function gateRequest(request: Request): NextResponse | null {
   const url = new URL(request.url)
   const { pathname } = url
+  if (accountsEnabled()) return gateAccounts(request, url)
   if (OPEN_PATHS.has(pathname) || OPEN_PREFIXES.some((prefix) => pathname.startsWith(prefix)))
     return null
   if (SELF_GUARDED_API_PREFIXES.some((prefix) => pathname.startsWith(prefix))) return null
@@ -57,6 +99,6 @@ export const config = {
   // live, never by a file extension, since dynamic route segments accept dots.
   // Keep this in sync with the folders in `public/`.
   matcher: [
-    '/((?!_next/|favicon\\.ico$|(?:audios|demos|fonts|hdri|icons|items|material)/|[^/]+\\.svg$).*)',
+    '/((?!_next/|favicon\\.ico$|(?:decoders|fonts|icons|items|material|oidn)/|[^/]+\\.svg$).*)',
   ],
 }

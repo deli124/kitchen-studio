@@ -1,0 +1,158 @@
+{
+ "library:preset-white": {
+  "color": "#e9e9e9",
+  "image": null
+ },
+ "library:preset-softwhite": {
+  "color": "#ebe7df",
+  "image": null
+ },
+ "library:preset-cream": {
+  "color": "#efe3cc",
+  "image": null
+ },
+ "library:preset-beige": {
+  "color": "#d9c7ad",
+  "image": null
+ },
+ "library:preset-greige": {
+  "color": "#c8c1b8",
+  "image": null
+ },
+ "library:preset-lightgrey": {
+  "color": "#d8d6d1",
+  "image": null
+ },
+ "library:preset-midgrey": {
+  "color": "#8b8a86",
+  "image": null
+ },
+ "library:preset-charcoal": {
+  "color": "#4e5257",
+  "image": null
+ },
+ "library:preset-nearblack": {
+  "color": "#232322",
+  "image": null
+ },
+ "library:preset-sage": {
+  "color": "#bcc5b2",
+  "image": null
+ },
+ "library:preset-olive": {
+  "color": "#8d9368",
+  "image": null
+ },
+ "library:preset-forest": {
+  "color": "#4f6b57",
+  "image": null
+ },
+ "library:preset-slateblue": {
+  "color": "#6f87a4",
+  "image": null
+ },
+ "library:preset-navy": {
+  "color": "#2f4865",
+  "image": null
+ },
+ "library:preset-dustyrose": {
+  "color": "#c48a8d",
+  "image": null
+ },
+ "library:wood-finewood27": {
+  "color": "#a17e57",
+  "image": "/material/cc0/oak_veneer_01/thumb.webp"
+ },
+ "library:wood-woodfine1": {
+  "color": "#d2bc98",
+  "image": "/material/cc0/ash_veneer_d3bd98/thumb.webp"
+ },
+ "library:wood-woodfine2": {
+  "color": "#e2d1b3",
+  "image": "/material/cc0/ash_veneer_e3d2b4/thumb.webp"
+ },
+ "library:wood-woodfine22": {
+  "color": "#a59b8c",
+  "image": "/material/cc0/grey_oak_veneer_01_a69b8d/thumb.webp"
+ },
+ "library:wood-woodplank19": {
+  "color": "#866951",
+  "image": "/material/cc0/mocha_oak_veneer_866a52/thumb.webp"
+ },
+ "library:wood-squareparquet21": {
+  "color": "#393531",
+  "image": "/material/cc0/black_oak_veneer_3a3632/thumb.webp"
+ },
+ "library:wood-squareparquet23": {
+  "color": "#7a5336",
+  "image": "/material/cc0/natural_walnut_veneer_7b5437/thumb.webp"
+ },
+ "library:wood-woodenparquet11": {
+  "color": "#563927",
+  "image": "/material/cc0/american_walnut_veneer_573a28/thumb.webp"
+ },
+ "library:wood-woodfine24": {
+  "color": "#a4643c",
+  "image": "/material/cc0/cherry_veneer_a5653d/thumb.webp"
+ },
+ "library:wood-woodfine13": {
+  "color": "#d2ad80",
+  "image": "/material/cc0/bamboo_veneer/thumb.webp"
+ },
+ "library:wood-woodfine11": {
+  "color": "#b68a56",
+  "image": "/material/cc0/laminate_floor_b78a57/thumb.webp"
+ },
+ "library:flooring-statuarettowhite": {
+  "color": "#eae8e5",
+  "image": "/material/cc0/marble_white/thumb.webp"
+ },
+ "library:flooring-darkceramic22": {
+  "color": "#222224",
+  "image": "/material/cc0/marble_black/thumb.webp"
+ },
+ "library:flooring-greenquartzitea": {
+  "color": "#e9e7e3",
+  "image": "/material/cc0/quartz_white/thumb.webp"
+ },
+ "library:flooring-lightceramic24": {
+  "color": "#abaaa8",
+  "image": "/material/cc0/quartz_grey/thumb.webp"
+ },
+ "library:flooring-tile79": {
+  "color": "#b1aaa1",
+  "image": "/material/cc0/granite_light/thumb.webp"
+ },
+ "library:flooring-greenlabradorite": {
+  "color": "#424346",
+  "image": "/material/cc0/granite_dark/thumb.webp"
+ },
+ "library:flooring-terrazzo19": {
+  "color": "#d7d1c7",
+  "image": "/material/cc0/terrazzo/thumb.webp"
+ },
+ "library:concrete-raw": {
+  "color": "#a6a29b",
+  "image": "/material/cc0/brushed_concrete_a7a39c/thumb.webp"
+ },
+ "library:metal-chrome": {
+  "color": "#c8ccce",
+  "image": null
+ },
+ "library:metal-steel": {
+  "color": "#636363",
+  "image": null
+ },
+ "library:metal-black": {
+  "color": "#1f1f1f",
+  "image": null
+ },
+ "library:metal-brass": {
+  "color": "#b08d57",
+  "image": null
+ },
+ "library:metal-bronze": {
+  "color": "#4a3a2a",
+  "image": null
+ }
+}

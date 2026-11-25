@@ -3197,8 +3197,17 @@ describe('buildCabinetGeometry — sink compartments', () => {
     }
   })
 
-  test('sink module keeps a top false front in front of the basin', () => {
-    const node = sinkModule()
+  test('a sink module with its own doors has no second panel over them', () => {
+    const group = buildCabinetGeometry(sinkModule(), undefined, 'rendered', false)
+    expect(group.getObjectByName('cabinet-sink-false-front-1')).toBeUndefined()
+  })
+
+  test('a sink module without doors keeps a top false front in front of the basin', () => {
+    const full = sinkModule()
+    const node = {
+      ...full,
+      stack: full.stack!.map((c) => (c.type === 'sink' ? c : { id: c.id, type: 'shelf' as const })),
+    }
     const group = buildCabinetGeometry(node, undefined, 'rendered', false)
     const falseFront = findMeshByName(group, 'cabinet-sink-false-front-1')
     const basinFront = findMeshByName(group, 'cabinet-sink-1-0-basin-front')

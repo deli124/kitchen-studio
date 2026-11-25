@@ -11,7 +11,8 @@ export type ViewerConfig = {
   }
 }
 
-export const ASSETS_CDN_URL = 'https://editor.pascal.app'
+// Kitchen Studio serves every asset itself; nothing is loaded from the upstream project's site.
+export const ASSETS_CDN_URL = ''
 
 let config: ViewerConfig = {}
 
@@ -33,11 +34,8 @@ export function getViewerConfig() {
     sfxBaseUrl: config.sfxBaseUrl ?? `${ASSETS_CDN_URL}/audios/sfx`,
     iconsBaseUrl: config.iconsBaseUrl ?? `${ASSETS_CDN_URL}/icons`,
     decoders: {
-      dracoPath:
-        config.decoders?.dracoPath ?? 'https://www.gstatic.com/draco/versioned/decoders/1.5.5/',
-      basisPath:
-        config.decoders?.basisPath ??
-        'https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/libs/basis/',
+      dracoPath: config.decoders?.dracoPath ?? '/decoders/draco/',
+      basisPath: config.decoders?.basisPath ?? '/decoders/basis/',
     },
   }
 }

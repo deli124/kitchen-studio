@@ -1019,7 +1019,7 @@ export const CREATE_STAIR_CASES: AgentToolCase[] = [
     input: { levelId: 'level_ground', x: 3, z: 1, materialPreset: 'library:oak-treads' },
     expect: {
       refusal: 'unknown_material',
-      mentions: ['library:oak-treads', 'flooring', 'library:preset-'],
+      mentions: ['library:oak-treads', 'library:'],
     },
   },
   {

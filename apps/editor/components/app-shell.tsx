@@ -1,4 +1,3 @@
-import Image from 'next/image'
 import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 import { AppHomeLink } from './app-home-link'
@@ -22,37 +21,38 @@ export function AppShell({ children, className }: { children: ReactNode; classNa
 
 export function PascalLogo({ className }: { className?: string }) {
   return (
-    <Image
-      alt="Pascal"
-      className={cn('h-5 w-auto invert', className)}
-      height={20}
-      priority
-      src="/pascal-logo-full.svg"
-      width={100}
-    />
+    <span className={cn('inline-flex items-center gap-2 font-semibold text-base', className)}>
+      <PascalMark />
+      <span className="hidden sm:inline">Kitchen Studio</span>
+    </span>
   )
 }
 
 export function PascalMark({ className }: { className?: string }) {
   return (
-    <Image
-      alt=""
-      className={cn('h-5 w-5 invert', className)}
-      height={20}
-      src="/pascal-logo-shape.svg"
-      width={20}
-    />
+    <svg aria-hidden="true" className={cn('h-5 w-5', className)} fill="none" viewBox="0 0 24 24">
+      <rect fill="#d9a441" height="3" rx="1" width="20" x="2" y="9" />
+      <path d="M4 13h7v8H4zM13 13h7v8h-7zM5 2h6v5H5zM13 2h6v5h-6z" fill="currentColor" />
+      <path
+        d="M9.4 15.5v3M14.6 15.5v3M8 5.2h1M15 5.2h1"
+        stroke="#1c1a17"
+        strokeLinecap="round"
+        strokeWidth="1.2"
+      />
+    </svg>
   )
 }
 
 export function AppHeader({ children }: { children?: ReactNode }) {
   return (
     <header className="sticky top-0 z-20 border-border/50 border-b bg-sidebar">
-      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-6">
+      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
         <AppHomeLink>
           <PascalLogo />
         </AppHomeLink>
-        <div className="flex items-center gap-2">{children}</div>
+        <div className="flex min-w-0 items-center gap-1.5 max-sm:[&>a]:px-2.5 max-sm:[&>button]:px-2.5 sm:gap-2">
+          {children}
+        </div>
       </div>
     </header>
   )
@@ -76,7 +76,7 @@ export function AppCard({ children, className }: { children: ReactNode; classNam
 }
 
 export const PRIMARY_PILL =
-  'inline-flex items-center justify-center gap-1.5 rounded-lg bg-primary px-4 py-1.5 font-medium text-primary-foreground text-sm transition-colors hover:bg-primary/90 disabled:opacity-50'
+  'inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-primary px-4 py-1.5 font-medium text-primary-foreground text-sm transition-colors hover:bg-primary/90 disabled:opacity-50'
 
 export const SECONDARY_PILL =
   'inline-flex items-center justify-center gap-1.5 rounded-lg border border-border px-4 py-1.5 font-medium text-foreground text-sm transition-colors hover:bg-accent disabled:opacity-50'

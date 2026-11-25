@@ -1,0 +1,895 @@
+/**
+ * Attacks a running server built for production: two shops, an owner and a staff member each, an
+ * administrator and a stranger. Every request a person should not be able to make must fail.
+ *
+ *   bun scripts/accounts-e2e.ts <runtime folder> <node>
+ */
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { buildKitchen, DEFAULT_BRIEF } from '../packages/quote/src/layout'
+import {
+  DEFAULT_PROJECT_OPTIONS,
+  retailBook,
+  SAMPLE_PRICE_BOOK,
+} from '../packages/quote/src/price-book'
+import { makeProposal } from '../packages/quote/src/proposal'
+import { buildQuote } from '../packages/quote/src/quote'
+
+const [runtime, node = 'node'] = process.argv.slice(2)
+if (!runtime) throw new Error('Give the runtime folder')
+const data = mkdtempSync(join(tmpdir(), 'ks-e2e-'))
+const PORT = 3999
+const BASE = `http://127.0.0.1:${PORT}`
+process.env.PASCAL_DATA_DIR = data
+process.env.KS_ACCOUNTS = '1'
+const { createInvite, createShop, readAccounts, setShopSuspended } = await import(
+  '../apps/editor/lib/accounts'
+)
+
+const server = Bun.spawn([node, 'apps/editor/server.js'], {
+  cwd: runtime,
+  env: {
+    ...process.env,
+    PORT: String(PORT),
+    HOSTNAME: '127.0.0.1',
+    KS_ACCOUNTS: '1',
+    PASCAL_DATA_DIR: data,
+    PASCAL_SCENE_API_TOKEN: 'global-token',
+    PASCAL_SCENE_API_RATE_LIMIT: '0',
+  },
+  stdout: Bun.file(join(data, 'out.log')),
+  stderr: Bun.file(join(data, 'err.log')),
+})
+let failures = 0
+let checks = 0
+function check(name: string, ok: boolean, detail: unknown = '') {
+  checks++
+  if (ok) return
+  failures++
+  console.log(`FAIL ${name}`, detail)
+}
+
+const secretsOf = (text: string) => /Secret kitchen of A|Private Customer|7777/.test(text)
+type Who = { cookie: string }
+const NOBODY: Who = { cookie: '' }
+async function call(
+  who: Who,
+  method: string,
+  path: string,
+  body?: unknown,
+  headers: Record<string, string> = {},
+) {
+  const binary = body instanceof Uint8Array
+  const response = await fetch(`${BASE}${path}`, {
+    method,
+    redirect: 'manual',
+    headers: {
+      ...(who.cookie ? { cookie: who.cookie } : {}),
+      ...(body === undefined
+        ? {}
+        : { 'content-type': binary ? 'application/octet-stream' : 'application/json' }),
+      ...headers,
+    },
+    body: body === undefined ? undefined : binary ? (body as BodyInit) : JSON.stringify(body),
+  })
+  check(
+    `no server error: ${method} ${path} ${JSON.stringify(headers).slice(0, 60)}`,
+    response.status < 500,
+    response.status,
+  )
+  return response
+}
+const PASSWORD = 'long enough 42'
+async function joinAs(token: string, name: string): Promise<Who> {
+  const response = await call(NOBODY, 'POST', '/api/auth/join', { token, name, password: PASSWORD })
+  if (response.status !== 204) throw new Error(`join ${response.status} ${await response.text()}`)
+  const cookie = response.headers.get('set-cookie')!
+  check(
+    'cookie is HttpOnly and SameSite',
+    /HttpOnly/.test(cookie) && /SameSite=Lax/.test(cookie),
+    cookie,
+  )
+  return { cookie: cookie.split(';')[0]! }
+}
+function glb(): Uint8Array {
+  const json = new TextEncoder().encode('{"asset":{"version":"2.0"},"scenes":[{"nodes":[]}]}  ')
+  const size = 20 + json.length
+  const out = new Uint8Array(size)
+  const view = new DataView(out.buffer)
+  for (const [i, v] of [0x46546c67, 2, size, json.length, 0x4e4f534a].entries())
+    view.setUint32(i * 4, v, true)
+  out.set(json, 20)
+  return out
+}
+
+try {
+  for (let i = 0; i < 100; i++) {
+    if (
+      await fetch(`${BASE}/api/health`).then(
+        (r) => r.ok,
+        () => false,
+      )
+    )
+      break
+    await Bun.sleep(100)
+  }
+  const a = createShop('Shop A')
+  const b = createShop('Shop B')
+  const invite = (shopId: string | null, role: 'admin' | 'owner' | 'staff', email: string) =>
+    createInvite({ shopId, role, userId: null, email })
+  const admin = await joinAs(invite(null, 'admin', 'root@x.kz'), 'Root')
+  const ownerA = await joinAs(invite(a.id, 'owner', 'owner@a.kz'), 'Owner A')
+  const ownerB = await joinAs(invite(b.id, 'owner', 'owner@b.kz'), 'Owner B')
+  const staffA = await joinAs(invite(a.id, 'staff', 'staff@a.kz'), 'Staff A')
+
+  // Shop A works.
+  const graph = buildKitchen(DEFAULT_BRIEF)
+  const made = await call(ownerA, 'POST', '/api/scenes', { name: 'Secret kitchen of A', graph })
+  check('owner creates a project', made.status === 201 || made.status === 200, made.status)
+  const { id } = (await made.json()) as { id: string }
+  const book = {
+    ...SAMPLE_PRICE_BOOK,
+    isSample: false,
+    marginPercent: 41,
+    backSheetPrice: 7777,
+    company: { name: 'Company A', phone: '+7 700 000 11 22', address: '' },
+  }
+  check(
+    'owner saves prices',
+    (await call(ownerA, 'PUT', '/api/kitchen/prices', book)).status === 200,
+  )
+  const options = await (await call(ownerA, 'GET', `/api/kitchen/options/${id}`)).json()
+  check(
+    'owner saves the customer',
+    (
+      await call(ownerA, 'PUT', `/api/kitchen/options/${id}`, {
+        ...options,
+        customer: { name: 'Private Customer', phone: '+7 701', address: 'Abay 1' },
+      })
+    ).status === 200,
+  )
+  check(
+    'owner shares AR',
+    (await call(ownerA, 'POST', `/api/kitchen/ar/${id}`, glb())).status === 200,
+  )
+  const ar = (
+    (await (await call(ownerA, 'GET', `/api/kitchen/ar/${id}`)).json()) as { url: string }
+  ).url.split('/ar/')[1]!
+  const thumb = await fetch(`${BASE}/api/scenes/${id}/thumbnail`, {
+    method: 'POST',
+    headers: { cookie: ownerA.cookie, 'content-type': 'image/webp' },
+    body: new Uint8Array([1, 2, 3]),
+  })
+  check('owner saves a thumbnail', thumb.status === 200, thumb.status)
+  check('staff opens the project', (await call(staffA, 'GET', `/api/scenes/${id}`)).status === 200)
+
+  // Staff never see what things cost, and cannot do what is the owner's to do.
+  const staffPrices = await (await call(staffA, 'GET', '/api/kitchen/prices')).text()
+  check(
+    'no purchase price for staff',
+    !staffPrices.includes('7777') && !staffPrices.includes('"marginPercent":41'),
+    staffPrices.slice(0, 200),
+  )
+  for (const page of [
+    `/quote/${id}`,
+    `/cutlist/${id}`,
+    `/project/${id}`,
+    '/',
+    '/orders',
+    '/projects',
+    '/customers',
+    '/materials',
+  ]) {
+    const text = await (await call(staffA, 'GET', page)).text()
+    check(
+      `no purchase price in ${page}`,
+      !text.includes('7777') && !/marginPercent[\\":]+41/.test(text),
+    )
+  }
+  check(
+    'owner does get the purchase price',
+    (await (await call(ownerA, 'GET', '/api/kitchen/prices')).text()).includes('7777'),
+  )
+  for (const [name, method, path, body] of [
+    ['staff change prices', 'PUT', '/api/kitchen/prices', book],
+    ['staff delete', 'DELETE', `/api/scenes/${id}`, undefined],
+    ['staff add', 'POST', '/api/team', { action: 'add', login: 'xyz', role: 'owner' }],
+    ['staff admin', 'POST', '/api/admin', { action: 'create', name: 'X', login: 'xyz' }],
+  ] as const)
+    check(
+      name,
+      (await call(staffA, method, path, body)).status === 403,
+      await call(staffA, method, path, body).then((r) => r.status),
+    )
+  for (const page of ['/prices', '/team', '/admin', '/settings', '/import', '/embed/x']) {
+    const response = await call(staffA, 'GET', page)
+    check(
+      `staff kept out of ${page}`,
+      response.status === 307 || response.status === 404,
+      response.status,
+    )
+  }
+
+  // Which finishes a shop sells is the owner's to say, and each shop's own.
+  check(
+    'owner hides a finish',
+    (await call(ownerA, 'PUT', '/api/kitchen/finishes', { hidden: ['library:preset-navy'] }))
+      .status === 200,
+  )
+  check(
+    'staff do not',
+    (await call(staffA, 'PUT', '/api/kitchen/finishes', { hidden: [] })).status === 403,
+  )
+  check(
+    'staff see it hidden',
+    (await (await call(staffA, 'GET', '/api/kitchen/finishes')).text()).includes('preset-navy'),
+  )
+  check(
+    'shop B does not',
+    !(await (await call(ownerB, 'GET', '/api/kitchen/finishes')).text()).includes('preset-navy'),
+  )
+  for (const bad of [{ hidden: ['../x'] }, { hidden: 'x' }, { hidden: [], more: 1 }])
+    check('bad finishes', (await call(ownerA, 'PUT', '/api/kitchen/finishes', bad)).status === 400)
+  for (const page of ['/', '/projects', '/customers', '/materials', '/orders'])
+    for (const who of [ownerA, staffA, admin])
+      check(`everyone in a shop opens ${page}`, (await call(who, 'GET', page)).status === 200)
+
+  // Pictures and a frozen proposal.
+  const jpeg = new Uint8Array(400).fill(7)
+  jpeg.set([0xff, 0xd8, 0xff])
+  check(
+    'not a picture',
+    (
+      await call(
+        ownerA,
+        'POST',
+        `/api/kitchen/renders/${id}`,
+        new TextEncoder().encode(`<svg onload=alert(1)>${' '.repeat(200)}`),
+      )
+    ).status === 400,
+  )
+  const saved = await call(staffA, 'POST', `/api/kitchen/renders/${id}`, jpeg)
+  check('staff save a picture', saved.status === 200, saved.status)
+  const picture = ((await saved.json()) as { renders: string[] }).renders[0]!
+  const read = await call(ownerA, 'GET', `/api/kitchen/renders/${id}/${picture}`)
+  check(
+    'the picture is a picture',
+    read.headers.get('content-type') === 'image/jpeg' &&
+      read.headers.get('x-content-type-options') === 'nosniff',
+  )
+  check(
+    'a picture name cannot climb',
+    (await call(ownerA, 'GET', `/api/kitchen/renders/${id}/..%2f..%2fprices.json`)).status === 404,
+  )
+  for (let i = 0; i < 9; i++) await call(ownerA, 'POST', `/api/kitchen/renders/${id}`, jpeg)
+  check(
+    'eight pictures at most',
+    (
+      (await (await call(ownerA, 'GET', `/api/kitchen/renders/${id}`)).json()) as {
+        renders: string[]
+      }
+    ).renders.length === 8,
+  )
+  const draft = (seen: typeof book) => {
+    const quote = buildQuote(graph, seen, DEFAULT_PROJECT_OPTIONS)
+    return makeProposal({
+      quote,
+      book: seen,
+      options: DEFAULT_PROJECT_OPTIONS,
+      graph,
+      projectName: 'x',
+      detail: 'groups',
+      swatch: () => ({ color: '#ffffff', image: null }),
+    })
+  }
+  const good = draft(book)
+  for (const [name, sent] of [
+    ['a changed total', { ...good, total: 1 }],
+    ['a changed line', { ...good, lines: good.lines.map((line) => ({ ...line, price: 1 })) }],
+    ['a hidden cost', { ...good, cost: 5 }],
+    [
+      'an outside picture',
+      { ...good, finishes: [{ ...good.finishes[0]!, image: 'https://evil.example/x.png' }] },
+    ],
+  ] as const)
+    check(
+      `refused: ${name}`,
+      (await call(ownerA, 'POST', `/api/kitchen/proposals/${id}`, sent)).status === 400,
+    )
+  type Row = {
+    version: number
+    url: string
+    views: number
+    revoked: boolean
+    accepted: { name: string } | null
+    total: number
+  }
+  const list = async (response: Response) =>
+    ((await response.json()) as { proposals: Row[] }).proposals
+  const tokenOf = (row: Row) => row.url.split('/p/')[1]!
+  const first = await call(ownerA, 'POST', `/api/kitchen/proposals/${id}`, {
+    ...good,
+    company: { name: 'Fake Co', phone: '', address: '' },
+  })
+  check('owner sends a proposal', first.status === 200, first.status)
+  const one = (await list(first))[0]!
+  const staffSent = await list(
+    await call(
+      staffA,
+      'POST',
+      `/api/kitchen/proposals/${id}`,
+      draft(retailBook(book) as typeof book),
+    ),
+  )
+  check('staff send the same price with selling prices only', staffSent[0]!.total === one.total, [
+    staffSent[0]!.total,
+    one.total,
+  ])
+  const two = staffSent[0]!
+  const answer = { name: 'Customer Answer', phone: '', agreed: true }
+  const p = (row: Row) => `/api/p/${tokenOf(row)}`
+  check(
+    'an older version cannot be accepted',
+    (await call(NOBODY, 'POST', p(one), answer)).status === 409,
+  )
+  check(
+    'proposal pictures open with the link',
+    (await call(NOBODY, 'GET', `${p(two)}/0`)).headers.get('content-type') === 'image/jpeg',
+  )
+  for (const path of ['8', '-1', '..%2f1.json', 'x'])
+    check(`no picture ${path}`, (await call(NOBODY, 'GET', `${p(two)}/${path}`)).status === 404)
+  const customer = await (await call(NOBODY, 'GET', `/p/${tokenOf(two)}`)).text()
+  check(
+    'the customer sees the shop and the project',
+    customer.includes('Company A') &&
+      customer.includes('Secret kitchen of A') &&
+      !customer.includes('Fake Co'),
+  )
+  check(
+    'the customer sees no purchase price, margin or single line',
+    !/7777|marginPercent|"lines":\[\{|"cost"|carcassSheet/.test(customer),
+  )
+  check('the customer page is kept out of search engines', /noindex/.test(customer))
+  await call(NOBODY, 'POST', p(two), { view: true })
+  check(
+    'a visit is counted',
+    (await list(await call(ownerA, 'GET', `/api/kitchen/proposals/${id}`)))[0]!.views === 1,
+  )
+  for (const [name, sent, origin] of [
+    ['without agreeing', { ...answer, agreed: false }, ''],
+    ['without a name', { ...answer, name: ' ' }, ''],
+    ['with extra fields', { ...answer, total: 1 }, ''],
+    ['from another site', answer, 'https://evil.example'],
+  ] as const)
+    check(
+      `no acceptance ${name}`,
+      (await call(NOBODY, 'POST', p(two), sent, origin ? { origin } : {})).status >= 400,
+    )
+  check(
+    'unknown link',
+    (await call(NOBODY, 'POST', '/api/p/AAAAAAAAAAAAAAAAAAAAAA', answer)).status === 404,
+  )
+  const yes = await Promise.all(
+    [1, 2, 3].map((n) => call(NOBODY, 'POST', p(two), { ...answer, name: `Customer ${n}` })),
+  )
+  check(
+    'accepting works, also twice at once',
+    yes.every((r) => r.status === 200),
+    yes.map((r) => r.status),
+  )
+  const rows = await list(await call(ownerA, 'GET', `/api/kitchen/proposals/${id}`))
+  const who = rows[0]!.accepted?.name
+  await call(NOBODY, 'POST', p(two), { ...answer, name: 'Somebody Else' })
+  check(
+    'the first answer stays',
+    (await list(await call(ownerA, 'GET', `/api/kitchen/proposals/${id}`)))[0]!.accepted?.name ===
+      who,
+    who,
+  )
+  const order = (await (await call(ownerA, 'GET', `/api/kitchen/options/${id}`)).json()) as {
+    order: { status: string; total: number }
+    customer: { name: string }
+  }
+  check(
+    'the order moves on by itself',
+    order.order.status === 'accepted' &&
+      order.order.total === two.total &&
+      order.customer.name === 'Private Customer',
+    order,
+  )
+  check(
+    'the team sees it in the log',
+    /Customer \d/.test(await (await call(ownerA, 'GET', '/team')).text()),
+  )
+  let slowed = false
+  for (let i = 0; i < 14; i++)
+    slowed ||=
+      (await call(NOBODY, 'POST', p(two), answer, { 'x-forwarded-for': `10.1.0.${i}` })).status ===
+      429
+  check('answers to one link are slowed', slowed)
+  check(
+    'owner changes prices',
+    (
+      await call(ownerA, 'PUT', '/api/kitchen/prices', {
+        ...book,
+        sheets: book.sheets,
+        marginPercent: 60,
+      })
+    ).status === 200,
+  )
+  check(
+    'a promised price does not move',
+    (await (await call(NOBODY, 'GET', `/p/${tokenOf(two)}`)).text()).includes(String(two.total)),
+  )
+  check(
+    'old prices are refused',
+    (
+      await call(ownerA, 'POST', `/api/kitchen/proposals/${id}`, {
+        ...good,
+        vatPercent: 12,
+        vat: 0,
+      })
+    ).status < 500,
+  )
+  await call(ownerA, 'PUT', '/api/kitchen/prices', book)
+  await call(ownerA, 'PATCH', `/api/kitchen/proposals/${id}`, { revoke: one.version })
+  check(
+    'a withdrawn proposal is gone',
+    !secretsOf(await (await call(NOBODY, 'GET', `/p/${tokenOf(one)}`)).text()) &&
+      (await call(NOBODY, 'GET', `${p(one)}/0`)).status === 404,
+  )
+
+  // Shop B, the administrator and a stranger get nothing of shop A's.
+  const reads = [
+    `/api/kitchen/renders/${id}/${picture}`,
+    `/api/kitchen/proposals/${id}`,
+    `/api/scenes/${id}`,
+    `/api/scenes/${id}/thumbnail`,
+    `/api/scenes/${id}/events`,
+    `/api/scenes/${id}/public`,
+    `/api/scenes/${id}/share`,
+    `/api/kitchen/ar/${id}`,
+  ]
+  const pages = [
+    '/projects',
+    '/customers',
+    '/materials',
+    `/drawings/${id}`,
+    `/project/${id}`,
+    `/quote/${id}`,
+    `/cutlist/${id}`,
+    `/labels/${id}`,
+    '/',
+    '/orders',
+    '/prices',
+    '/team',
+    `/embed/${id}`,
+  ]
+  const secrets = /Secret kitchen of A|Private Customer|Company A|7777/
+  for (const [name, who] of [
+    ['B', ownerB],
+    ['admin', admin],
+    ['stranger', NOBODY],
+  ] as const) {
+    for (const path of reads) {
+      const response = await call(who, 'GET', path)
+      const text =
+        path.endsWith('/events') && response.status === 200 ? 'STREAM' : await response.text()
+      const empty = path.startsWith('/api/kitchen/ar/') && text === '{"url":null}'
+      check(
+        `${name} reads ${path}`,
+        empty || response.status >= 400 || (path.endsWith('/share') && text.includes('false')),
+        `${response.status} ${text.slice(0, 80)}`,
+      )
+      check(`${name} secret in ${path}`, !secrets.test(text))
+    }
+    for (const path of pages)
+      check(`${name} secret in ${path}`, !secrets.test(await (await call(who, 'GET', path)).text()))
+    check(`${name} list`, !secrets.test(await (await call(who, 'GET', '/api/scenes')).text()))
+    check(
+      `${name} options`,
+      !secrets.test(await (await call(who, 'GET', `/api/kitchen/options/${id}`)).text()),
+    )
+    for (const [method, path, body] of [
+      ['PUT', `/api/scenes/${id}`, { name: 'hacked', graph }],
+      ['PATCH', `/api/scenes/${id}`, { name: 'hacked' }],
+      ['DELETE', `/api/scenes/${id}`, undefined],
+      ['PUT', `/api/kitchen/options/${id}`, options],
+      ['PATCH', `/api/kitchen/options/${id}`, { status: 'lost' }],
+      ['POST', `/api/kitchen/ar/${id}`, glb()],
+      ['POST', `/api/kitchen/proposals/${id}`, good],
+      ['PATCH', `/api/kitchen/proposals/${id}`, { revoke: 2 }],
+      ['POST', `/api/kitchen/renders/${id}`, jpeg],
+      ['POST', `/api/scenes/${id}/thumbnail`, undefined],
+    ] as const) {
+      const response = await call(who, method, path, body)
+      check(`${name} ${method} ${path}`, response.status >= 400, response.status)
+    }
+    await call(who, 'DELETE', `/api/kitchen/ar/${id}`)
+    await call(who, 'DELETE', `/api/kitchen/renders/${id}/${picture}`)
+  }
+  const still = (await (await call(ownerA, 'GET', `/api/scenes/${id}`)).json()) as { name: string }
+  check(
+    'its pictures and proposals too',
+    (await call(ownerA, 'GET', `/api/kitchen/renders/${id}/${picture}`)).status === 200 &&
+      (await call(NOBODY, 'GET', `${p(two)}/0`)).status === 200,
+  )
+  check('shop A is untouched', still.name === 'Secret kitchen of A', still.name)
+  check(
+    'AR link of A survives',
+    (await call(NOBODY, 'GET', `/api/kitchen/ar/model/${ar}`)).status === 200,
+  )
+  check(
+    'B has its own prices',
+    !(await (await call(ownerB, 'GET', '/api/kitchen/prices')).text()).includes('7777'),
+  )
+  const bScene = (await (
+    await call(ownerB, 'POST', '/api/scenes', { id, name: 'Same id in B', graph })
+  ).json()) as { id?: string }
+  check(
+    'the same id in B is a different project',
+    ((await (await call(ownerA, 'GET', `/api/scenes/${id}`)).json()) as { name: string }).name ===
+      'Secret kitchen of A',
+    bScene,
+  )
+  check(
+    'folders are separate',
+    readdirSync(join(data, 'shops')).sort().join() ===
+      readAccounts()
+        .shops.map((s) => s.id)
+        .sort()
+        .join(),
+    readdirSync(join(data, 'shops')),
+  )
+
+  // Tricks.
+  for (const [name, headers] of [
+    [
+      'spoofed headers',
+      {
+        'x-ks-shop': a.id,
+        'x-shop': a.id,
+        'x-middleware-subrequest': 'proxy:proxy:proxy:proxy:proxy',
+        'x-middleware-next': '1',
+      },
+    ],
+    ['localhost host', { host: 'localhost' }],
+    [
+      'global token',
+      { authorization: 'Bearer global-token', 'x-pascal-scene-token': 'global-token' },
+    ],
+    [
+      'rewritten path',
+      { 'x-rewrite-url': '/login', 'x-original-url': '/login', 'x-invoke-path': '/login' },
+    ],
+  ] as const) {
+    for (const path of [
+      `/api/scenes/${id}`,
+      '/api/scenes',
+      '/api/kitchen/prices',
+      `/api/kitchen/options/${id}`,
+    ])
+      check(
+        `${name} ${path}`,
+        [401, 403].includes((await call(NOBODY, 'GET', path, undefined, headers)).status),
+      )
+    check(
+      `${name} page`,
+      !secrets.test(await (await call(NOBODY, 'GET', `/quote/${id}`, undefined, headers)).text()),
+    )
+  }
+  for (const path of [
+    `/login/../quote/${id}`,
+    `//quote/${id}`,
+    `/ar/../quote/${id}`,
+    `/api/auth/%2e%2e/kitchen/prices`,
+    `/QUOTE/${id}`,
+    `/quote/${id}/`,
+    `/_next/../quote/${id}`,
+    `/api/kitchen/ar/model/..%2f..%2f..%2faccounts.json`,
+    `/api/kitchen/options/..%2f..%2fprices`,
+    `/_next/data/x/quote/${id}.json`,
+  ]) {
+    const response = await call(NOBODY, 'GET', path)
+    const text = await response.text()
+    check(
+      `path trick ${path}`,
+      !secrets.test(text) && !text.includes('"secret"'),
+      `${response.status}`,
+    )
+  }
+  const rsc = await call(NOBODY, 'GET', `/quote/${id}?_rsc=1`, undefined, {
+    rsc: '1',
+    'next-router-state-tree': '%5B%22%22%5D',
+  })
+  check('RSC payload', !secrets.test(await rsc.text()))
+  const [body, signature] = ownerB.cookie.replace('ks_session=', '').split('.') as [string, string]
+  const claims = JSON.parse(Buffer.from(body, 'base64url').toString())
+  const victim = readAccounts().users.find((u) => u.email === 'owner@a.kz')!
+  for (const forged of [
+    `${Buffer.from(JSON.stringify({ ...claims, u: victim.id })).toString('base64url')}.${signature}`,
+    `${Buffer.from(JSON.stringify({ ...claims, u: victim.id })).toString('base64url')}.`,
+  ])
+    check(
+      'forged cookie',
+      (await call({ cookie: `ks_session=${forged}` }, 'GET', `/api/scenes/${id}`)).status >= 400,
+    )
+
+  // Next passes the last of two cookies on. Whoever sent them holds both, so either person is fair;
+  // what must not happen is the guard seeing one and the data folder the other.
+  const twice = await call(
+    { cookie: `ks_session=${body}.${signature}; ks_session=${ownerA.cookie.slice(11)}` },
+    'GET',
+    `/api/scenes/${id}`,
+  )
+  check('two cookies are one person', twice.status === 404 || twice.status === 200, twice.status)
+
+  // Other sites cannot act for a signed-in person; this site behind https can.
+  for (const [path, method, sent] of [
+    ['/api/kitchen/prices', 'PUT', book],
+    ['/api/team', 'POST', { action: 'add', login: 'qqq', role: 'staff' }],
+    ['/api/auth/login', 'POST', { email: 'a', password: 'b' }],
+    ['/api/auth/password', 'POST', {}],
+    ['/api/auth/signout-all', 'POST', {}],
+  ] as const)
+    check(
+      `cross-site ${path}`,
+      (await call(ownerA, method, path, sent, { origin: 'https://evil.example' })).status === 403,
+    )
+  const proxied = {
+    host: 'kitchen.example.kz',
+    'x-forwarded-proto': 'https',
+    'x-forwarded-host': 'kitchen.example.kz',
+    origin: 'https://kitchen.example.kz',
+  }
+  check(
+    'own site behind https: prices',
+    (await call(ownerA, 'PUT', '/api/kitchen/prices', book, proxied)).status === 200,
+    await call(ownerA, 'PUT', '/api/kitchen/prices', book, proxied).then((r) => r.status),
+  )
+  check(
+    'own site behind https: project',
+    (await call(ownerA, 'PATCH', `/api/kitchen/options/${id}`, { status: 'quoted' }, proxied))
+      .status === 200,
+  )
+  const secure = await call(
+    NOBODY,
+    'POST',
+    '/api/auth/login',
+    { email: 'owner@a.kz', password: PASSWORD },
+    proxied,
+  )
+  check(
+    'cookie is Secure behind https',
+    /; Secure/.test(secure.headers.get('set-cookie') ?? ''),
+    secure.status,
+  )
+
+  // The administrator designs too, opens shops, and hands out ready logins.
+  type Ready = { account: { url: string; login: string; password: string } }
+  const signInAs = async (login: string, password: string): Promise<Who | null> => {
+    const response = await call(NOBODY, 'POST', '/api/auth/login', { email: login, password })
+    return response.status === 204
+      ? { cookie: response.headers.get('set-cookie')!.split(';')[0]! }
+      : null
+  }
+  for (const page of ['/', '/orders', '/prices', '/team', '/admin', '/account'])
+    check(`administrator opens ${page}`, (await call(admin, 'GET', page)).status === 200)
+  const own = await call(admin, 'POST', '/api/scenes', { name: 'Own kitchen of admin', graph })
+  const ownId = ((await own.json()) as { id: string }).id
+  check('administrator makes a project', own.status === 201 || own.status === 200, own.status)
+  check(
+    'administrator keeps prices',
+    (await call(admin, 'PUT', '/api/kitchen/prices', { ...book, backSheetPrice: 8888 })).status ===
+      200,
+  )
+  check(
+    'nobody else sees it',
+    (await call(ownerA, 'GET', `/api/scenes/${ownId}`)).status === 404 &&
+      !(await (await call(ownerA, 'GET', '/')).text()).includes('Own kitchen of admin'),
+  )
+  for (const who of [ownerA, staffA, ownerB])
+    check('only the administrator opens /admin', (await call(who, 'GET', '/admin')).status === 307)
+  for (const login of ['', 'ab', '../x', 'a b', '@@', 'админ'])
+    check(
+      `bad login ${login}`,
+      (await call(admin, 'POST', '/api/admin', { action: 'create', name: 'X', login })).status ===
+        400,
+    )
+  const shopsBefore = readAccounts().shops.length
+  check(
+    'a taken login',
+    (await call(admin, 'POST', '/api/admin', { action: 'create', name: 'X', login: 'Owner@A.kz' }))
+      .status === 400,
+  )
+  check('leaves no empty shop', readAccounts().shops.length === shopsBefore)
+  const opened = await call(admin, 'POST', '/api/admin', {
+    action: 'create',
+    name: 'Shop C',
+    login: 'Anna',
+  })
+  const anna = ((await opened.json()) as Ready).account
+  check(
+    'a shop comes with a login',
+    opened.status === 200 &&
+      anna.login === 'anna' &&
+      /^([a-z2-9]{4}-){2}[a-z2-9]{4}$/.test(anna.password),
+    anna.login,
+  )
+  const ownerC = (await signInAs('anna', anna.password))!
+  check(
+    'and it works at once',
+    ownerC !== null && (await call(ownerC, 'GET', '/prices')).status === 200,
+  )
+  check(
+    'and shows nothing of others',
+    !secretsOf(await (await call(ownerC, 'GET', '/')).text()) &&
+      !/8888|Own kitchen/.test(await (await call(ownerC, 'GET', '/prices')).text()),
+  )
+  const shopC = readAccounts().users.find((u) => u.email === 'anna')!
+  const reset = (
+    (await (
+      await call(admin, 'POST', '/api/admin', {
+        action: 'reset',
+        shopId: shopC.shopId,
+        userId: shopC.id,
+      })
+    ).json()) as Ready
+  ).account
+  check(
+    'a reset ends what is open',
+    (await call(ownerC, 'GET', '/api/scenes')).status === 401 &&
+      (await signInAs('anna', anna.password)) === null,
+  )
+  const ownerC2 = (await signInAs('anna', reset.password))!
+  check('and the new password works', ownerC2 !== null)
+  const boris = (
+    (await (
+      await call(ownerC2, 'POST', '/api/team', { action: 'add', login: 'boris', role: 'staff' })
+    ).json()) as Ready
+  ).account
+  const staffC = (await signInAs('boris', boris.password))!
+  check(
+    'an owner adds staff the same way',
+    staffC !== null &&
+      (await call(staffC, 'GET', '/')).status === 200 &&
+      (await call(staffC, 'GET', '/prices')).status === 307,
+  )
+  const adminUser = readAccounts().users.find((u) => u.email === 'root@x.kz')!
+  const helper = (
+    (await (
+      await call(admin, 'POST', '/api/team', { action: 'add', login: 'helper', role: 'owner' })
+    ).json()) as Ready
+  ).account
+  const helperWho = (await signInAs('helper', helper.password))!
+  for (const action of ['reset', 'disable', 'remove', 'role'] as const)
+    check(
+      `a co-owner cannot ${action} the administrator`,
+      (await call(helperWho, 'POST', '/api/team', { action, userId: adminUser.id, role: 'staff' }))
+        .status === 404,
+    )
+  check(
+    'a co-owner is not an administrator',
+    (await call(helperWho, 'POST', '/api/admin', { action: 'create', name: 'X', login: 'xyz' }))
+      .status === 403,
+  )
+  for (const [shopId, userId] of [
+    [shopC.shopId, adminUser.id],
+    [adminUser.shopId, adminUser.id],
+    [a.id, shopC.id],
+  ])
+    check(
+      'a reset stays inside one shop and off administrators',
+      (await call(admin, 'POST', '/api/admin', { action: 'reset', shopId, userId })).status === 404,
+    )
+  check(
+    'the administrator cannot pause their own shop',
+    (await call(admin, 'POST', '/api/admin', { action: 'suspend', shopId: adminUser.shopId }))
+      .status === 404,
+  )
+  check(
+    'ready passwords are kept only as hashes',
+    ![anna, reset, boris, helper].some((x) =>
+      readFileSync(join(data, 'accounts.json'), 'utf8').includes(x.password),
+    ),
+  )
+  check(
+    'and the shop sees who reset it',
+    /Root/.test(await (await call(ownerC2, 'GET', '/team')).text()),
+  )
+
+  // Team across shops, joining twice, guessing.
+  const memberA = readAccounts().users.find((u) => u.email === 'staff@a.kz')!
+  for (const action of ['reset', 'disable', 'remove'] as const)
+    check(
+      `B ${action}s A's staff`,
+      (await call(ownerB, 'POST', '/api/team', { action, userId: memberA.id })).status === 404,
+    )
+  const again = invite(a.id, 'staff', 'two@a.kz')
+  const both = await Promise.all(
+    [1, 2, 3].map((n) =>
+      call(NOBODY, 'POST', '/api/auth/join', { token: again, name: `T${n}`, password: PASSWORD }),
+    ),
+  )
+  check(
+    'one link, one account',
+    both.filter((r) => r.status === 204).length === 1,
+    both.map((r) => r.status),
+  )
+  let blocked = false
+  for (let i = 0; i < 12; i++)
+    blocked ||=
+      (
+        await call(
+          NOBODY,
+          'POST',
+          '/api/auth/login',
+          { email: 'owner@b.kz', password: `guess number ${i}` },
+          { 'x-forwarded-for': `10.0.0.${i}` },
+        )
+      ).status === 429
+  check('guessing one person from many places is slowed', blocked)
+
+  // Access ends when it should.
+  check(
+    'owner disables staff',
+    (await call(ownerA, 'POST', '/api/team', { action: 'disable', userId: memberA.id })).status ===
+      200,
+  )
+  check(
+    'disabled staff are out at once',
+    (await call(staffA, 'GET', `/api/scenes/${id}`)).status === 401,
+  )
+  setShopSuspended(a.id, true)
+  check(
+    'a suspended shop is out at once',
+    (await call(ownerA, 'GET', '/api/scenes')).status === 401,
+  )
+  check(
+    'and so are its proposals',
+    (await call(NOBODY, 'GET', `${p(two)}/0`)).status === 404 &&
+      !secretsOf(await (await call(NOBODY, 'GET', `/p/${tokenOf(two)}`)).text()),
+  )
+  check(
+    'and so are its AR links',
+    (await call(NOBODY, 'GET', `/api/kitchen/ar/model/${ar}`)).status === 404,
+  )
+  setShopSuspended(a.id, false)
+  check('a resumed shop is back', (await call(ownerA, 'GET', '/api/scenes')).status === 200)
+  const page = await (await call(NOBODY, 'GET', `/ar/${ar}`)).text()
+  check(
+    'the AR page shows the shop, not the customer or prices',
+    page.includes('Company A') && !/Private Customer|7777|Secret kitchen/.test(page),
+  )
+  check('deleting a project', (await call(ownerA, 'DELETE', `/api/scenes/${id}`)).status === 204)
+  check(
+    'takes its proposals and pictures along',
+    (await call(NOBODY, 'GET', `${p(two)}/0`)).status === 404 &&
+      readdirSync(join(data, 'proposals')).length === 0,
+  )
+  check(
+    'logging out clears the cookie',
+    /ks_session=;/.test(
+      (await call(ownerA, 'POST', '/api/auth/logout')).headers.getSetCookie().join(),
+    ),
+  )
+  check(
+    'secrets never reach the log',
+    !/long enough 42|global-token/.test(
+      readFileSync(join(data, 'out.log'), 'utf8') + readFileSync(join(data, 'err.log'), 'utf8'),
+    ),
+  )
+  const errors = readFileSync(join(data, 'err.log'), 'utf8')
+  if (process.env.SHOW_LOG) console.log(errors.slice(0, 3000))
+  const memory = Bun.spawnSync(['ps', '-o', 'rss=', '-p', String(server.pid)])
+    .stdout.toString()
+    .trim()
+  console.log(
+    `${checks} checks, ${failures} failed, server uses ${Math.round(Number(memory) / 1024)} MB`,
+  )
+} finally {
+  server.kill()
+  rmSync(data, { recursive: true, force: true })
+}
+process.exit(failures === 0 ? 0 : 1)

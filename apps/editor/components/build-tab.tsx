@@ -46,7 +46,6 @@ import {
   activateRoofFeatureTool,
   activateRoofType,
   activateTerrainSculptMode,
-  BASE_BUILD_TYPES,
   type BuildType,
   collectBuildTypes,
   collectRoofFeatures,
@@ -102,7 +101,7 @@ export function BuildTab() {
     () => true,
     () => false,
   )
-  const buildTypes = registryReady ? collectBuildTypes(floorplanMode) : BASE_BUILD_TYPES
+  const buildTypes = registryReady ? collectBuildTypes(floorplanMode) : []
 
   const ductContext =
     mode === 'build' && (activeTool === 'duct-segment' || activeTool === 'duct-fitting')
@@ -273,12 +272,6 @@ export function BuildTab() {
                 title={i18n._({ id: 'app.buildTab.addToRooms', message: 'Add to rooms' })}
               >
                 <BuildToolGrid columns={4}>{typesIn('add').map(renderTile)}</BuildToolGrid>
-              </BuildPanelSection>
-              <BuildPanelSection
-                id="outdoor"
-                title={i18n._({ id: 'app.buildTab.outdoor', message: 'Outdoor' })}
-              >
-                <BuildToolGrid columns={4}>{typesIn('outdoor').map(renderTile)}</BuildToolGrid>
               </BuildPanelSection>
               <BuildPanelAdvancedSection
                 containsActiveTool={advancedTypes.some(isTypeActive)}

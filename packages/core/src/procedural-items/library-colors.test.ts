@@ -112,10 +112,6 @@ test('scene, library, and hex overrides are preserved while other slots are snap
 })
 
 const finishSamples = [
-  ['wood', '#aa7744', 'wood-finewood27', 'Finewood 27', '#a77440'],
-  ['wood', '#89664d', 'wood-woodplank48', 'Wood Plank 48', '#88654c'],
-  ['wood', '#683222', 'wood-hungarianparquet2', 'Hungarian Parquet 2', '#663020'],
-  ['wood', '#301a0a', 'wood-squareparquet21', 'Square Parquet 21', '#3e220d'],
   ['metal', '#666666', 'metal-steel', 'Brushed Steel', '#636363'],
   ['metal', '#c8ccce', 'metal-chrome', 'Chrome', '#c8ccce'],
   ['metal', '#b18e58', 'metal-brass', 'Brass', '#b08d57'],

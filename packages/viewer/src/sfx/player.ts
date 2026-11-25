@@ -104,6 +104,8 @@ export function preloadSounds(extraSounds: readonly SoundDefinition[] = []) {
     if (!unsubscribeAudio) unsubscribeAudio = useAudioSettings.subscribe(updateSoundVolumes)
     if (!cacheNeedsRebuild()) return
     unloadCachedSounds(false)
+    // Kitchen Studio ships no sounds: an empty address means silence.
+    if (!getViewerConfig().sfxBaseUrl) return
     const baseUrl = getViewerConfig().sfxBaseUrl.replace(/\/+$/, '')
     cachedBaseUrl = getViewerConfig().sfxBaseUrl
     for (const config of definitions) {

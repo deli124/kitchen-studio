@@ -1,7 +1,32 @@
 import { describe, expect, test } from 'bun:test'
-import { createFrameClock } from './frame-limiter'
+import { createActivity, createFrameClock } from './frame-limiter'
+
+test('a still picture is drawn rarely, and anything that happens wakes it at once', () => {
+  let now = 0
+  const activity = createActivity(() => now)
+  now = 8001
+  expect(activity.active()).toBe(false)
+  activity.touch()
+  expect(activity.active()).toBe(true)
+  now += 2501
+  expect(activity.active()).toBe(false)
+})
 
 describe('createFrameClock', () => {
+  test('a 60 Hz display that runs a hair early is not skipped', () => {
+    const clock = createFrameClock()
+    clock.sample(0, 1000 / 60)
+    let drawn = 0
+    for (let i = 1; i <= 600; i++) if (clock.sample(i * 16.6, 1000 / 60) !== null) drawn++
+    expect(drawn).toBe(600)
+    const fast = createFrameClock()
+    fast.sample(0, 1000 / 60)
+    let half = 0
+    for (let i = 1; i <= 1200; i++) if (fast.sample(i * 8.333, 1000 / 60) !== null) half++
+    expect(half).toBeGreaterThan(590)
+    expect(half).toBeLessThan(610)
+  })
+
   test('uses the first rAF sample only as a wall-time baseline', () => {
     const clock = createFrameClock(12)
 

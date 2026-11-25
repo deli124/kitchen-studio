@@ -1,5 +1,6 @@
 import { timingSafeEqual } from 'node:crypto'
 import { NextResponse } from 'next/server'
+import { accountsEnabled, requestSession } from './accounts'
 import { isLoopbackHostname, resolveAuthMode, sessionPrincipal } from './self-host-auth'
 
 const DEFAULT_RATE_LIMIT_PER_MINUTE = 120
@@ -70,6 +71,12 @@ function validateOrigin(request: Request): NextResponse | null {
  * so a misconfigured deployment is loud rather than open.
  */
 function validateAuth(request: Request): NextResponse | null {
+  if (accountsEnabled()) {
+    // Only a signed-in member of a shop. A shared token would reach every shop at once.
+    return requestSession(request)
+      ? null
+      : sceneApiJson(request, { error: 'unauthorized' }, { status: 401 })
+  }
   if (sessionPrincipal(request)) return null
 
   const token = process.env.PASCAL_SCENE_API_TOKEN
@@ -92,7 +99,8 @@ export function validateRateLimit(request: Request): NextResponse | null {
   if (limit <= 0) return null
 
   const now = Date.now()
-  const key = clientIp(request)
+  // A whole shop can sit behind one address, so signed-in people are counted one by one.
+  const key = (accountsEnabled() && requestSession(request)?.user.id) || clientIp(request)
   const bucket = rateBuckets.get(key)
   if (!bucket || bucket.resetAt <= now) {
     rateBuckets.set(key, { count: 1, resetAt: now + WINDOW_MS })
@@ -158,8 +166,16 @@ function configuredOrigins(): Set<string> {
 function isSameOrigin(request: Request, origin: string): boolean {
   const parsedOrigin = parseUrl(origin)
   if (!parsedOrigin) return false
-  const requestUrl = new URL(request.url)
-  return normalizeOrigin(parsedOrigin) === normalizeOrigin(requestUrl)
+  if (normalizeOrigin(parsedOrigin) === normalizeOrigin(new URL(request.url))) return true
+  // Behind an https proxy the request itself arrives over http. These headers come from the proxy;
+  // a page on another site cannot set them.
+  const first = (name: string) => request.headers.get(name)?.split(',')[0]?.trim()
+  const host = first('x-forwarded-host') ?? first('host')
+  const protocol = first('x-forwarded-proto')
+  if (host && protocol && `${protocol}://${host}`.toLowerCase() === normalizeOrigin(parsedOrigin))
+    return true
+  const configured = parseUrl(process.env.PASCAL_PUBLIC_URL?.trim() ?? '')
+  return configured !== null && normalizeOrigin(configured) === normalizeOrigin(parsedOrigin)
 }
 
 function parseUrl(value: string): URL | null {

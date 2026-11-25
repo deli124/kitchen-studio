@@ -30,6 +30,11 @@
       "types": "./dist/render.d.ts",
       "import": "./dist/render.js",
       "default": "./dist/render.js"
+    },
+    "./kitchen": {
+      "types": "./dist/kitchen.d.ts",
+      "import": "./dist/kitchen.js",
+      "default": "./dist/kitchen.js"
     }
   },
   "files": [

@@ -430,15 +430,15 @@ export function buildCabinetGeometry(
       group.add(cut)
     }
   }
+  // Modules inside a run don't own a countertop (the run draws and cuts it), so faucets and hobs
+  // stand on the run's slab instead.
+  const slabThickness =
+    countertopThickness > 0
+      ? countertopThickness
+      : parentRun?.withCountertop
+        ? parentRun.countertopThickness
+        : 0.02
   if (sinkBowlSpecs && sinkRow) {
-    // Modules inside a run don't own a countertop (the run draws and cuts
-    // it), so the faucet rises above the run's slab thickness instead.
-    const slabThickness =
-      countertopThickness > 0
-        ? countertopThickness
-        : parentRun?.withCountertop
-          ? parentRun.countertopThickness
-          : 0.02
     addSinkCompartment(
       group,
       sinkBowlSpecs,
@@ -453,16 +453,22 @@ export function buildCabinetGeometry(
       Math.max(0.01, carcassHeight - frontGap * 2),
       SINK_FALSE_FRONT_HEIGHT,
     )
-    addSinkFalseFront(
-      group,
-      node,
-      materials,
-      inset ? openingWidth : Math.max(0.01, width - frontGap),
-      falseFrontHeight,
-      topY - falseFrontHeight / 2,
-      frontZ,
-      sinkRow.index,
+    // Kitchen Studio: doors and drawers already cover the full height, and a panel over them
+    // would be on screen but not in the order.
+    const hasOwnFront = rows.some(
+      (row) => row.compartment.type === 'door' || row.compartment.type === 'drawer',
     )
+    if (!hasOwnFront)
+      addSinkFalseFront(
+        group,
+        node,
+        materials,
+        inset ? openingWidth : Math.max(0.01, width - frontGap),
+        falseFrontHeight,
+        topY - falseFrontHeight / 2,
+        frontZ,
+        sinkRow.index,
+      )
   }
   rows.forEach((row, index) => {
     // Sink rows are zero-height; the basin/faucet render against the
@@ -470,13 +476,12 @@ export function buildCabinetGeometry(
     if (row.compartment.type === 'sink') return
     if (row.compartment.type === 'cooktop-gas' || row.compartment.type === 'cooktop-induction') {
       const countertopClearance = 0.001
-      const effectiveCountertopThickness = Math.max(countertopThickness, 0.02)
       addCooktopCompartment(
         group,
         node,
         row.compartment,
         row.compartment.type,
-        topY + effectiveCountertopThickness + countertopClearance,
+        topY + slabThickness + countertopClearance,
         index,
       )
       return

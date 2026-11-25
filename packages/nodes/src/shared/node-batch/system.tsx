@@ -10,6 +10,7 @@ import {
   useScene,
 } from '@pascal-app/core'
 import {
+  cutAwayOpenings,
   familyForNode,
   getPendingWallRebuildCount,
   isIsolationActive,
@@ -185,20 +186,30 @@ function releaseAll() {
 
 let visibilityFamily: string | null | undefined
 let visibilityNodes: unknown
+let visibilityCut: ReadonlySet<string> | undefined
 
 function updateBatchVisibility() {
   const viewer = useViewer.getState()
   const nodes = useScene.getState().nodes
   const family = xrayActive(viewer) ? viewer.xrayFamily : null
-  if (family === visibilityFamily && (family === null || nodes === visibilityNodes)) return
+  const { ids } = cutAwayOpenings
+  if (
+    family === visibilityFamily &&
+    ids === visibilityCut &&
+    (family === null || nodes === visibilityNodes)
+  )
+    return
+  visibilityCut = ids
   visibilityFamily = family
   visibilityNodes = nodes
   store.setVisibility(
-    family !== null
+    family !== null || ids.size > 0
       ? (id) => {
+          if (ids.has(id)) return false
+          if (family === null) return true
           const node = nodes[id as AnyNodeId]
-          const family = node && familyForNode(node)
-          return family === undefined || family === viewer.xrayFamily
+          const own = node && familyForNode(node)
+          return own === undefined || own === viewer.xrayFamily
         }
       : null,
   )

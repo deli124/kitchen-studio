@@ -23,7 +23,13 @@ export function filterCatalogItems({
       if (!search && category && item.category !== category) return false
       if (activePlacementTag && !item.tags?.includes(activePlacementTag)) return false
       if (activeFunctionalTag && !item.tags?.includes(activeFunctionalTag)) return false
-      return !search || item.name.toLowerCase().includes(search.toLowerCase())
+      const wanted = search.toLowerCase()
+      return (
+        !search ||
+        [item.name, ...Object.values(item.names ?? {})].some((name) =>
+          name?.toLowerCase().includes(wanted),
+        )
+      )
     })
   )
 }

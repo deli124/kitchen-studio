@@ -1,0 +1,86 @@
+/* Printed documents: paper-white on screen, A4 on paper. */
+.ks-doc { min-height: 100vh; background: #e9e6e0; color: #1c1a17; padding: 20px 16px 60px; font-size: 13px; line-height: 1.45; color-scheme: light; }
+.ks-toolbar { max-width: 210mm; margin: 0 auto 16px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.ks-toolbar button, .ks-toolbar a { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px; border-radius: 10px; background: #1c1a17; color: #fff; font-weight: 500; }
+.ks-toolbar button:disabled { opacity: .4; }
+.ks-toolbar button:focus-visible { outline: 3px solid #b8863b; outline-offset: 2px; }
+.ks-light { background: #fff !important; color: #1c1a17 !important; border-color: #bbb3a5 !important; height: 36px !important; }
+.ks-page { position: relative; max-width: 210mm; margin: 0 auto; background: #fff; padding: 16mm 15mm; box-shadow: 0 2px 24px rgb(0 0 0 / .12); overflow: hidden; }
+.ks-page header { display: flex; justify-content: space-between; gap: 24px; margin-bottom: 18px; }
+.ks-page h1 { font-size: 22px; font-weight: 600; line-height: 1.2; margin-bottom: 6px; }
+.ks-page h2 { font-size: 14px; font-weight: 600; margin: 22px 0 6px; }
+.ks-company { font-size: 16px; }
+.ks-right { text-align: right; }
+.ks-customer { border-left: 3px solid #b8863b; padding: 2px 0 2px 12px; margin-bottom: 16px; }
+.ks-page table { width: 100%; border-collapse: collapse; }
+.ks-page th { text-align: left; font-weight: 500; color: #6b6459; border-bottom: 1px solid #1c1a17; padding: 4px 6px; }
+.ks-page td { padding: 4px 6px; border-bottom: 1px solid #ece7dd; vertical-align: top; }
+.ks-page .ks-num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ks-page th.ks-num { white-space: normal; }
+.ks-group td { font-weight: 600; background: #f6f3ec; }
+.ks-totals { margin: 14px 0 0 auto; width: min(100%, 92mm); }
+.ks-totals div { display: flex; justify-content: space-between; gap: 16px; padding: 3px 6px; }
+.ks-totals dd { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ks-grand { font-size: 19px; font-weight: 600; border-top: 2px solid #1c1a17; margin-top: 4px; padding-top: 8px !important; }
+.ks-note { margin-top: 12px; white-space: pre-wrap; color: #4a453d; }
+.ks-error { color: #b3261e; }
+.ks-sample { position: absolute; inset: 0 0 auto 0; background: #b3261e; color: #fff; text-align: center; font-weight: 600; padding: 4px; }
+.ks-page footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 20px; margin-top: 34px; }
+.ks-sheets { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 18px; margin: 16px 0 24px; }
+.ks-sheets figure { break-inside: avoid; }
+.ks-sheets figcaption { font-size: 12px; margin-bottom: 4px; color: #4a453d; }
+.ks-sheets svg { width: 100%; height: auto; display: block; }
+.ks-parts { font-size: 12px; }
+.ks-page tr { break-inside: avoid; }
+@media (max-width: 700px) {
+  .ks-page { padding: 34px 16px 24px; }
+  .ks-page header { flex-direction: column; }
+  .ks-right { text-align: left; }
+  .ks-page { overflow-x: auto; }
+}
+@page { size: A4; margin: 12mm; }
+@media print {
+  .ks-doc { background: #fff; padding: 0; min-height: 0; }
+  .ks-toolbar { display: none; }
+  .ks-page { box-shadow: none; padding: 0; max-width: none; overflow: visible; }
+  .ks-sample { position: static; -webkit-print-color-adjust: exact; print-color-adjust: exact; margin-bottom: 10px; }
+  .ks-group td, .ks-sheets rect { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+.ks-labels { display: grid; grid-template-columns: repeat(3, 70mm); justify-content: center; background: #fff; margin: 0 auto; width: 210mm; max-width: 100%; overflow-x: auto; }
+.ks-label { width: 70mm; height: 37.1mm; padding: 3mm; display: flex; gap: 2.5mm; align-items: center; overflow: hidden; outline: 1px dashed #d8d2c6; break-inside: avoid; }
+.ks-label img { width: 22mm; height: 22mm; flex: none; }
+.ks-label div { min-width: 0; display: flex; flex-direction: column; gap: .6mm; font-size: 7.5pt; line-height: 1.25; }
+.ks-label strong { font-size: 9pt; }
+.ks-label-size { font-size: 10.5pt; font-weight: 600; font-variant-numeric: tabular-nums; }
+@media print { .ks-labels { width: auto; } .ks-label { outline: 0; } }
+
+/* Working drawings: one A4 landscape page each. */
+.ks-wide .ks-toolbar { max-width: 297mm; }
+.kd-page { width: 297mm; max-width: 100%; aspect-ratio: 297 / 210; margin: 0 auto 18px; background: #fff; padding: 8mm; display: flex; flex-direction: column; box-shadow: 0 2px 24px rgb(0 0 0 / .12); }
+.kd-area { flex: 1; min-height: 0; display: flex; }
+.kd-svg { width: 100%; height: 100%; }
+.kd-svg * { vector-effect: non-scaling-stroke; }
+.kd-svg rect, .kd-svg polygon { fill: #fff; stroke: #1c1a17; stroke-width: 1; }
+.kd-svg .kd-carcass { fill: #faf7f1; }
+.kd-svg .kd-front { fill: #fff; stroke-width: .8; }
+.kd-svg .kd-appliance { fill: #e6e8ea; }
+.kd-svg .kd-worktop { fill: #cdbd9f; }
+.kd-svg .kd-plinth { fill: #e4ddd0; }
+.kd-svg .kd-wall { fill: #8f8a82; stroke: none; }
+.kd-svg .kd-door { fill: #fff; stroke-dasharray: 5 4; }
+.kd-svg .kd-window { fill: #dcebf2; }
+.kd-svg .kd-upper { fill: none; stroke: #8a6424; stroke-dasharray: 6 4; }
+.kd-face { stroke: #1c1a17; stroke-width: 2.4; }
+.kd-floor { stroke: #1c1a17; stroke-width: 2; }
+.kd-swing { fill: none; stroke: #98907f; stroke-width: .7; stroke-dasharray: 5 4; }
+.kd-dim line { stroke: #1c1a17; stroke-width: .7; }
+.kd-svg text { fill: #1c1a17; font-variant-numeric: tabular-nums; }
+.kd-svg .kd-label { font-weight: 600; fill: #8a3d1f; paint-order: stroke; stroke: #fff; stroke-width: 3px; }
+.kd-stamp { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 18px; border-top: 1px solid #1c1a17; padding-top: 2mm; font-size: 11px; }
+.kd-warn { color: #6b6459; flex-basis: 100%; }
+@page drawing { size: A4 landscape; margin: 8mm; }
+@media print {
+  .kd-page { page: drawing; width: auto; height: 190mm; aspect-ratio: auto; margin: 0; padding: 0; box-shadow: none; break-after: page; break-inside: avoid; }
+  .kd-page:last-child { break-after: auto; }
+  .kd-svg * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

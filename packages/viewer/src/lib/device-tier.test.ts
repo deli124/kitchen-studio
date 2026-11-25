@@ -34,22 +34,19 @@ describe('device quality tier', () => {
     expect(
       classifyDevice(desktop('apple metal-3 ANGLE Metal Renderer: Apple M2 Pro', { mac: true })),
     ).toBe('high')
-    // Safari hides the model: a 10+ core Mac counts as a Pro/Max chip.
-    expect(classifyDevice(desktop('apple gpu', { mac: true, cores: 12 }))).toBe('high')
   })
 
-  test('Medium: tablets, integrated GPUs, base Apple M chips, and the unknown', () => {
-    expect(classifyDevice(desktop('apple gpu', { touch: true, screenShortSide: 820 }))).toBe(
-      'medium',
-    )
-    expect(classifyDevice(desktop('ANGLE (Intel, Intel(R) Iris(R) Xe Graphics)'))).toBe('medium')
-    expect(classifyDevice(desktop('ANGLE (AMD, AMD Radeon(TM) Graphics)'))).toBe('medium')
-    expect(
-      classifyDevice(desktop('ANGLE Metal Renderer: Apple M1, Unspecified Version', { mac: true })),
-    ).toBe('medium')
-    expect(classifyDevice(desktop('apple gpu', { mac: true, cores: 8 }))).toBe('medium')
-    expect(classifyDevice(desktop('qualcomm adreno x1-85'))).toBe('medium')
-    expect(classifyDevice(desktop(''))).toBe('medium')
+  test('Low as well: tablets, integrated GPUs, base Apple M chips, Safari, and the unknown', () => {
+    for (const signals of [
+      desktop('apple gpu', { touch: true, screenShortSide: 820 }),
+      desktop('ANGLE (Intel, Intel(R) Iris(R) Xe Graphics)'),
+      desktop('ANGLE (AMD, AMD Radeon(TM) Graphics)'),
+      desktop('ANGLE Metal Renderer: Apple M1, Unspecified Version', { mac: true }),
+      desktop('apple gpu', { mac: true, cores: 12 }),
+      desktop('qualcomm adreno x1-85'),
+      desktop(''),
+    ])
+      expect(classifyDevice(signals)).toBe('low')
   })
 
   test('software renderers are told apart from GPUs (their frame rate is capped)', () => {
