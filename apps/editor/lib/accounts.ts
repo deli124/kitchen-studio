@@ -18,7 +18,17 @@ import { resolveDefaultDatabasePath } from '@pascal-app/mcp/storage'
  * and the server can both use it. A shop is a handful of people, not a social network.
  */
 export type Role = 'admin' | 'owner' | 'staff'
-export type Shop = { id: string; name: string; createdAt: string; suspended: boolean }
+/** Who an account belongs to: a furniture shop, a renovation crew, or a supplier of materials. */
+export type ShopKind = 'shop' | 'crew' | 'supplier'
+export type Shop = {
+  id: string
+  name: string
+  createdAt: string
+  suspended: boolean
+  /** Left out for a shop, which is what every account was before partners could join. */
+  kind?: ShopKind
+}
+export const kindOf = (shop: Pick<Shop, 'kind'>): ShopKind => shop.kind ?? 'shop'
 export type User = {
   id: string
   email: string
@@ -389,13 +399,14 @@ function ensureAdminShop(accounts: Accounts, user: User) {
   user.shopId = shop.id
 }
 
-export function createShop(name: string, now = Date.now()): Shop {
+export function createShop(name: string, now = Date.now(), kind: ShopKind = 'shop'): Shop {
   return changeAccounts((accounts) => {
     const shop: Shop = {
       id: newId(),
       name: name.trim().slice(0, 120),
       createdAt: new Date(now).toISOString(),
       suspended: false,
+      ...(kind === 'shop' ? {} : { kind }),
     }
     accounts.shops.push(shop)
     return shop
