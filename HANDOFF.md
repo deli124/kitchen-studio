@@ -36,6 +36,15 @@ Kitchen Studio：给哈萨克斯坦/中亚定制家具店用的设计 + 报价�
   5. 720° 全景：`path-trace.ts` 的 `panorama()` 朝六个方向各渲一张 100° 的方图（每张走 OIDN 降噪），`joinViews()` 在 CPU 上拼成 2:1 全景，
      重叠处按离边缘的距离加权混合（直接用 `EquirectCamera` 渲一整张没法降噪，很花）。`pano-viewer.tsx` 是拖动查看器
      （球面贴图，球转 −90° 让图片正中在正前方）。宽高比 2:1 的图一律当全景，客户方案页自动换成查看器。
+  第十四轮（2026-11-26，用户给了一个竞品全景链接当底线，并说"功能上碾压 Coohom，再结合 Snaptrude"）：
+  1. 整套漫游：`render-dialog.tsx` 的 `traceTour()` 逐个房间 `studio.enter()` → `centre()` → `panorama()`，每张带 `?scene=`（房间名、位置、朝向）
+     存到 `renders/<id>/<文件>.json`；冻结时写进方案的 `scenes`，房间和门的位置由 `packages/quote/src/tour.ts` 的 `tourPlan()` 放进 `proposal.plan`。
+     `tour-viewer.tsx` 是查看器（门口标签由 `tourLinks()` 算，小地图、缩略图、全屏、陀螺仪），`pano-viewer.tsx` 只是它的单图包装。
+     `tour.ts` 和 `work-keys.ts` 不能引 `drawings.ts`（会把 nodes/viewer 带进服务端路由，构建失败）。
+     渲染器现在每个房间都有一盏顶灯（以前只有当前房间有，隔壁是黑的）。项目图片上限 8 → 16，方案图片序号放开到两位。
+  2. 装修工程量：`packages/quote/src/works.ts` 的 `renovation(site, rates)`，`buildQuote` 在 `options.works.enabled` 时加一组 `works`
+     （行的 key 是 `w_<工种>`，按填的单价卖、不加毛利）。单价在 `PriceBook.works`。房间地面取 `zone.floor.finish`，没有就取压着它的楼板的 `slots.surface`。
+  3. BIM：报价栏的"导出 BIM（IFC）"直接调 `useEditor.getState().modelExport('ifc')`。
 - **线上还是旧版**（2026-11-25 用 curl 核对过：静态文件和最新包不同，也没有 brotli）。
   网址 https://kitchen.3-65-33-24.sslip.io ，AWS 法兰克福 t3.micro。更新：用户自己运行 `bash deploy/push.sh`。
 
@@ -60,6 +69,10 @@ Kitchen Studio：给哈萨克斯坦/中亚定制家具店用的设计 + 报价�
   没请电工看；DXF 只检查了文件结构，没在 AutoCAD 里打开过。全景只在这台 M1 上跑过 2K；4K、6K 和 4 GB 显存的卡都没测。
   上传的 GLB 如果用了 Draco/KTX2 压缩，浏览器里量不出尺寸，要手填。铺上去的材质面积和价钱还不进报价。
 
+- 第十四轮：漫游只在这台 M1 的 Chrome 上实测过 2K；陀螺仪、iPhone Safari 全屏没有真机测。画质离专业渲染（V-Ray 那种）还有明显差距：
+  模型和材质少、灯光只是每间一盏面光源。装修单价是示例数字；墙面不看每面墙实际刷了什么，只按"地面是不是瓷砖"分刷漆和贴砖。
+  IFC 导出只确认了按钮能调到 Pascal 的导出，没在 Revit 里打开过。
+
 - 服务器上的 Caddy 静态规则（第一次部署时会自检，失败会回滚）。
 - Safari、真实手机（AR、WhatsApp、点柜子）、真实户型图（只用自己画的图试过）。
 - 真实价格、真实厨房对数；价格表还是示例数字。
@@ -71,7 +84,7 @@ Kitchen Studio：给哈萨克斯坦/中亚定制家具店用的设计 + 报价�
 - 命令前先 `export PATH="$PWD/.tools/node_modules/.bin:$PATH"`，git 提交钩子也靠它。
 - 改 `packages/{core,viewer,nodes}` 后要在各自目录 `bun run build`；`editor`、`quote` 直接用源码。
 - 路径有中文：`packages/core` 5 项、`apps/editor` 2 项测试会失败，其他必须全过。
-- 改账号、存储、接口后必须跑 `bun scripts/accounts-e2e.ts <解包后的运行目录> <node>`，上次 964 项全过（其中 206 项是施工队和供应商的越权检查）。
+- 改账号、存储、接口后必须跑 `bun scripts/accounts-e2e.ts <解包后的运行目录> <node>`，最近一次见 HANDOFF 末尾的轮次记录（第十三、十四轮加了门店素材、全景备注、16 张图的检查）。
 - zod 4 里 `.default()` 的字段再 `.partial()` 会带回默认值，曾经清空收款记录。
 - Next 构建不检查类型，`apps/editor` 要自己跑 `bunx tsc --noEmit`（`PageProps` 两条报错是正常的）。
 - WebGPU 截图要用有界面的 Chrome（Playwright + CDP），无头模式是黑的。
