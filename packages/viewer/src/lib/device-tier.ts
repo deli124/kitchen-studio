@@ -18,22 +18,54 @@ export type DeviceSignals = {
 }
 
 const SOFTWARE = /swiftshader|llvmpipe|softpipe|software|basic render/
-const DISCRETE =
-  /nvidia|geforce|quadro|radeon\s*(rx|pro|r9|vii)|intel.*arc\s*a\d|intel.*arc\(tm\)\s*a\d/
 const APPLE_BIG = /apple m\d+\s*(pro|max|ultra)/
 
 /**
+ * How strong a graphics card with its own memory is, from its name. A card being "discrete" says
+ * little: a GTX 1050 Ti is one, and ambient occlusion with temporal anti-aliasing leaves it at a
+ * dozen frames a second. Null when the name is not a card we can place.
+ */
+function discreteTier(gpu: string): RenderQuality | null {
+  const rtx = /rtx\s*(?:a|pro\s*)?(\d{3,4})/.exec(gpu)
+  // The fifties of every RTX generation are the entry cards.
+  if (rtx) return Number(rtx[1]) % 100 === 50 ? 'medium' : 'high'
+  const gtx = /gtx\s*(\d{3,4})/.exec(gpu)
+  if (gtx) {
+    const model = Number(gtx[1])
+    // 1660, 1070 and 1080 hold the middle tier; 1650, 1060 and everything older do not.
+    return model === 1660 || model === 1070 || model === 1080 ? 'medium' : 'low'
+  }
+  if (/geforce\s*(gt|mx)\s*\d|quadro\s*[kmp]\d|nvidia\s*(t|p)\d{3,4}/.test(gpu)) return 'low'
+  const rx = /radeon\s*(?:\(tm\)\s*)?rx\s*(\d{3,4})/.exec(gpu)
+  if (rx) {
+    const model = Number(rx[1])
+    if (model >= 6600) return 'high'
+    return model >= 5600 || (model >= 570 && model < 1000) ? 'medium' : 'low'
+  }
+  if (/radeon\s*(pro|r9|vii)/.test(gpu)) return 'medium'
+  const arc = /intel.*arc(?:\(tm\))?\s*a(\d{3})/.exec(gpu)
+  if (arc) return Number(arc[1]) >= 700 ? 'high' : 'medium'
+  // A GeForce or Quadro we cannot place: newer than this list, so not weak.
+  if (/nvidia|geforce|quadro/.test(gpu)) return 'medium'
+  return null
+}
+
+/**
  * The quality tier a device starts on, from what it is rather than how fast it ran a frame:
- * - High: discrete GPUs and Apple Pro/Max/Ultra.
- * - Low: everything else. Ambient occlusion and temporal anti-aliasing cost an integrated GPU its
- *   smooth 60 frames, and Safari hides the model, so a Mac that does not say is taken as a base one.
+ * - High: strong discrete GPUs and Apple Pro/Max/Ultra.
+ * - Medium: mid-range discrete GPUs.
+ * - Low: everything else. Ambient occlusion and temporal anti-aliasing cost an integrated GPU, or an
+ *   old entry-level card, its smooth 60 frames, and Safari hides the model, so a Mac that does not
+ *   say is taken as a base one.
+ * What the frames then really take can only lower this (see `AdaptiveResolution`).
  */
 export function classifyDevice(signals: DeviceSignals): RenderQuality {
   const gpu = signals.gpu
   if (signals.backend === 'webgl' || signals.fallbackAdapter || SOFTWARE.test(gpu)) return 'low'
   if (signals.memoryGb !== undefined && signals.memoryGb <= 4) return 'low'
   if (signals.touch) return 'low'
-  return DISCRETE.test(gpu) || APPLE_BIG.test(gpu) ? 'high' : 'low'
+  if (APPLE_BIG.test(gpu)) return 'high'
+  return discreteTier(gpu) ?? 'low'
 }
 
 /** Rendering on the CPU (a software adapter or rasterizer): every frame competes with the app. */

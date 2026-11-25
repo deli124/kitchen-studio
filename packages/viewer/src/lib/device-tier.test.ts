@@ -49,6 +49,28 @@ describe('device quality tier', () => {
       expect(classifyDevice(signals)).toBe('low')
   })
 
+  test('a discrete card is placed by how strong it is, not by being discrete', () => {
+    const tier = (gpu: string) => classifyDevice(desktop(gpu))
+    // The card this was written for: 4 GB, 2016, far from the high tier.
+    expect(tier('ANGLE (NVIDIA, NVIDIA GeForce GTX 1050 Ti Direct3D11 vs_5_0 ps_5_0)')).toBe('low')
+    expect(tier('nvidia geforce gtx 1060 6gb')).toBe('low')
+    expect(tier('nvidia geforce gtx 1650')).toBe('low')
+    expect(tier('nvidia geforce gtx 960')).toBe('low')
+    expect(tier('nvidia geforce gt 1030')).toBe('low')
+    expect(tier('nvidia geforce mx450')).toBe('low')
+    expect(tier('nvidia geforce gtx 1660 super')).toBe('medium')
+    expect(tier('nvidia geforce gtx 1080 ti')).toBe('medium')
+    expect(tier('nvidia geforce rtx 3050')).toBe('medium')
+    expect(tier('nvidia geforce rtx 2060')).toBe('high')
+    expect(tier('nvidia geforce rtx 4090')).toBe('high')
+    expect(tier('amd radeon rx 550')).toBe('low')
+    expect(tier('amd radeon rx 580')).toBe('medium')
+    expect(tier('amd radeon rx 6600 xt')).toBe('high')
+    expect(tier('intel(r) arc(tm) a380 graphics')).toBe('medium')
+    // A name newer than this list is not a weak card.
+    expect(tier('nvidia geforce something new')).toBe('medium')
+  })
+
   test('software renderers are told apart from GPUs (their frame rate is capped)', () => {
     expect(isSoftwareRenderer(desktop('ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device))'))).toBe(
       true,

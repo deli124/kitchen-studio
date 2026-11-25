@@ -1,6 +1,6 @@
 // @ts-expect-error — Bun types are not part of the viewer's production declaration build.
 import { expect, test } from 'bun:test'
-import { loweringFailed, nextResolution } from './adaptive-resolution'
+import { loweringFailed, nextResolution, nextStep, steppingFailed } from './adaptive-resolution'
 
 const run = (ms: number, n = 45) => Array(n).fill(ms) as number[]
 
@@ -23,4 +23,22 @@ test('a picture that is no faster when smaller gets its resolution back', () => 
   expect(loweringFailed(1.5, 1, 33, run(16.7))).toBe(false)
   expect(loweringFailed(1.5, 0.75, 50, run(33))).toBe(false)
   expect(loweringFailed(1.5, 1, 33, run(33, 20))).toBe(false)
+})
+
+test('effects are given up before pixels, and a tier the person chose is left alone', () => {
+  expect(nextStep({ tier: 'high', dpr: 1.5 }, true)).toEqual({ tier: 'medium', dpr: 1.5 })
+  expect(nextStep({ tier: 'medium', dpr: 1.25 }, true)).toEqual({ tier: 'low', dpr: 1.25 })
+  expect(nextStep({ tier: 'low', dpr: 1.5 }, true)).toEqual({ tier: 'low', dpr: 1.25 })
+  expect(nextStep({ tier: 'low', dpr: 0.75 }, true)).toBeNull()
+  // Chosen by hand: only the pixels may go.
+  expect(nextStep({ tier: 'high', dpr: 1.5 }, false)).toEqual({ tier: 'high', dpr: 1.25 })
+  expect(nextStep({ tier: 'high', dpr: 0.75 }, false)).toBeNull()
+})
+
+test('steps that bought nothing are undone, once two have been tried or none is left', () => {
+  expect(steppingFailed(1, false, 60, run(60))).toBe(false)
+  expect(steppingFailed(2, false, 60, run(60))).toBe(true)
+  expect(steppingFailed(1, true, 60, run(60))).toBe(true)
+  // An old card that went from 16 to 40 frames a second keeps what it gave up.
+  expect(steppingFailed(2, false, 60, run(25))).toBe(false)
 })
