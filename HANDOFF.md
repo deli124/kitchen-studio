@@ -84,7 +84,7 @@ Kitchen Studio：给哈萨克斯坦/中亚定制家具店用的设计 + 报价�
 - 命令前先 `export PATH="$PWD/.tools/node_modules/.bin:$PATH"`，git 提交钩子也靠它。
 - 改 `packages/{core,viewer,nodes}` 后要在各自目录 `bun run build`；`editor`、`quote` 直接用源码。
 - 路径有中文：`packages/core` 5 项、`apps/editor` 2 项测试会失败，其他必须全过。
-- 改账号、存储、接口后必须跑 `bun scripts/accounts-e2e.ts <解包后的运行目录> <node>`，最近一次见 HANDOFF 末尾的轮次记录（第十三、十四轮加了门店素材、全景备注、16 张图的检查）。
+- 改账号、存储、接口后必须跑 `bun scripts/accounts-e2e.ts <解包后的运行目录> <node>`，2026-11-26 第十四轮后 1056 项全过（含门店素材、全景备注、16 张图的检查）。
 - zod 4 里 `.default()` 的字段再 `.partial()` 会带回默认值，曾经清空收款记录。
 - Next 构建不检查类型，`apps/editor` 要自己跑 `bunx tsc --noEmit`（`PageProps` 两条报错是正常的）。
 - WebGPU 截图要用有界面的 Chrome（Playwright + CDP），无头模式是黑的。
