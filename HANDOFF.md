@@ -33,7 +33,8 @@ Kitchen Studio：给哈萨克斯坦/中亚定制家具店用的设计 + 报价�
   4. 门店上传素材：`lib/shop-assets.ts`（门店数据目录 `kitchen/assets.json` + `kitchen/assets/`），接口 `/api/kitchen/assets`、
      `/file`、`/files/[name]`；前端 `components/market/own-assets.tsx`。形状和供应商产品一样（`CatalogProduct` 加 `own: true`），
      所以铺贴、摆放走的是同一套代码。`useSupplierCatalog` 现在把自家素材和供应商货架合在一起，`reloadCatalog()` 让各面板重新取。
-  5. 720° 全景：`path-trace.ts` 的 `panorama()` 用 three-gpu-pathtracer 的 `EquirectCamera`，`pano-viewer.tsx` 是拖动查看器
+  5. 720° 全景：`path-trace.ts` 的 `panorama()` 朝六个方向各渲一张 100° 的方图（每张走 OIDN 降噪），`joinViews()` 在 CPU 上拼成 2:1 全景，
+     重叠处按离边缘的距离加权混合（直接用 `EquirectCamera` 渲一整张没法降噪，很花）。`pano-viewer.tsx` 是拖动查看器
      （球面贴图，球转 −90° 让图片正中在正前方）。宽高比 2:1 的图一律当全景，客户方案页自动换成查看器。
 - **线上还是旧版**（2026-11-25 用 curl 核对过：静态文件和最新包不同，也没有 brotli）。
   网址 https://kitchen.3-65-33-24.sslip.io ，AWS 法兰克福 t3.micro。更新：用户自己运行 `bash deploy/push.sh`。
@@ -56,7 +57,7 @@ Kitchen Studio：给哈萨克斯坦/中亚定制家具店用的设计 + 报价�
   铺贴类产品能铺到地面墙面看效果，但面积和价钱还不进报价。没有支付、担保和纠纷处理。
 
 - 第十三轮：1050 Ti 的卡顿修复只有单元测试，要等朋友在他的 Windows 电脑上重测。施工图的点位规则（高度、数量、灯距）是按常见做法写的，
-  没请电工看；DXF 只检查了文件结构，没在 AutoCAD 里打开过。全景不走 AI 降噪，6K 在 4 GB 显存的卡上可能爆显存（没测）。
+  没请电工看；DXF 只检查了文件结构，没在 AutoCAD 里打开过。全景只在这台 M1 上跑过 2K；4K、6K 和 4 GB 显存的卡都没测。
   上传的 GLB 如果用了 Draco/KTX2 压缩，浏览器里量不出尺寸，要手填。铺上去的材质面积和价钱还不进报价。
 
 - 服务器上的 Caddy 静态规则（第一次部署时会自检，失败会回滚）。

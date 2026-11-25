@@ -22,10 +22,22 @@ export function ProposalView({
   const [image, setImage] = useState(0)
   /** Which pictures are a full turn of a room, known once each has loaded. */
   const [turns, setTurns] = useState<ReadonlySet<string>>(new Set())
-  const sized = (src: string) => (event: { currentTarget: HTMLImageElement }) => {
-    const { naturalWidth, naturalHeight } = event.currentTarget
-    if (isPanorama(naturalWidth, naturalHeight)) setTurns((known) => new Set(known).add(src))
-  }
+  useEffect(() => {
+    // Measured here and not in the pictures' own load events: a picture the server sent with the
+    // page has often loaded before the page comes alive, and its event is gone by then.
+    let live = true
+    for (const src of proposal.images) {
+      const probe = new Image()
+      probe.onload = () => {
+        if (live && isPanorama(probe.naturalWidth, probe.naturalHeight))
+          setTurns((known) => new Set(known).add(src))
+      }
+      probe.src = src
+    }
+    return () => {
+      live = false
+    }
+  }, [proposal.images])
   const [accepted, setAccepted] = useState(proposal.accepted)
   const p = proposal
 
@@ -63,7 +75,6 @@ export function ProposalView({
             <img
               alt={`${t('yourProject')} ${image + 1}`}
               data-testid="kp-picture"
-              onLoad={sized(p.images[image]!)}
               src={p.images[image]}
             />
           )}
@@ -77,7 +88,7 @@ export function ProposalView({
                   onClick={() => setImage(index)}
                   type="button"
                 >
-                  <img alt="" onLoad={sized(src)} src={src} />
+                  <img alt="" src={src} />
                   {turns.has(src) && <i>360°</i>}
                 </button>
               ))}
