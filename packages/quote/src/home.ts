@@ -629,7 +629,9 @@ class Furnisher {
         const span = fromCorner(reach)
         return (
           room.clearOf(right, span.from, span.to, 'doors') &&
-          room.clearOf(right, span.from, span.to, 'windows')
+          room.clearOf(right, span.from, span.to, 'windows') &&
+          // Nor in the way of a door in the wall it ends at.
+          room.free(room.against(right, (span.from + span.to) / 2, reach, 0.6))
         )
       }
       let leg = 0
@@ -642,7 +644,9 @@ class Furnisher {
       const wallFree = room.clearOf(side, 0, L, 'doors')
       const rowDepth = room.depth(side)
       if (rowDepth < 1.5) continue
-      if (wallFree && uppers && leg > 0 && L >= 2.7 && L <= 5.2 && rowDepth >= 2)
+      // A door close to the corner in the next wall opens onto the end of the row.
+      const rowFree = room.free(room.against(side, L / 2, L, 0.6))
+      if (wallFree && rowFree && uppers && leg > 0 && L >= 2.7 && L <= 5.2 && rowDepth >= 2)
         for (const [bonus, flags] of [
           [3, {}],
           [2, { dishwasher: false }],
@@ -790,7 +794,52 @@ class Furnisher {
         })
         return true
       }
-    return false
+    return this.smallTable()
+  }
+
+  /** A small kitchen: the table stands against a wall, with two chairs on the side that is open. */
+  smallTable() {
+    const { room } = this
+    const w = 0.9
+    const d = 0.7
+    const seat = 0.6
+    let best: { x: number; z: number; turned: boolean; sign: 1 | -1; toWall: number } | null = null
+    for (const turned of [false, true])
+      for (const sign of [-1, 1] as const) {
+        // The table and the chairs beside it, as one block; the chairs are on the `sign` side.
+        const bw = turned ? d + seat : w + 0.1
+        const bd = turned ? w + 0.1 : d + seat
+        for (let x = room.box.x0 + bw / 2; x <= room.box.x1 - bw / 2 + 1e-6; x += 0.05)
+          for (let z = room.box.z0 + bd / 2; z <= room.box.z1 - bd / 2 + 1e-6; z += 0.05) {
+            if (!room.free({ x0: x - bw / 2, x1: x + bw / 2, z0: z - bd / 2, z1: z + bd / 2 }))
+              continue
+            // The table's own back edge, which is what should touch a wall.
+            const back = turned ? x - (sign * bw) / 2 : z - (sign * bd) / 2
+            const toWall = turned
+              ? Math.min(Math.abs(back - room.box.x0), Math.abs(room.box.x1 - back))
+              : Math.min(Math.abs(back - room.box.z0), Math.abs(room.box.z1 - back))
+            if (!best || toWall < best.toWall - 1e-6) best = { x, z, turned, sign, toWall }
+          }
+      }
+    if (!best || best.toWall > 0.06) return false
+    const { x, z, turned, sign } = best
+    const shift = (sign * seat) / 2
+    const tx = turned ? x - shift : x
+    const tz = turned ? z : z - shift
+    this.item('ks-dining-table-90', tx, tz, turned ? Math.PI / 2 : 0)
+    for (const along of [-0.22, 0.22]) {
+      const off = sign * (d / 2 + 0.16)
+      this.item(
+        'ks-chair',
+        tx + (turned ? off : along),
+        tz + (turned ? along : off),
+        turned ? (sign < 0 ? Math.PI / 2 : -Math.PI / 2) : sign < 0 ? 0 : Math.PI,
+      )
+    }
+    const bw = turned ? d + seat : w + 0.1
+    const bd = turned ? w + 0.1 : d + seat
+    room.take({ x0: x - bw / 2, x1: x + bw / 2, z0: z - bd / 2, z1: z + bd / 2 })
+    return true
   }
 
   /** Tries a bath, then a shower, then neither, until the toilet and a washbasin fit as well. */

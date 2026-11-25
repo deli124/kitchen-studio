@@ -1,9 +1,11 @@
 'use client'
 
 import {
-  HOME_IDS,
+  floorArea,
   HOME_PLANS,
   type HomeId,
+  NEW_HOME_IDS,
+  OLD_HOME_IDS,
   ROOM_IDS,
   type SingleRoomId,
   singleRoom,
@@ -53,20 +55,27 @@ export function StartGallery({ nextNumber }: { nextNumber: number }) {
     </button>
   )
   const area = (w: number, d: number) => `${Math.round(w * d)} ${t('m2')}`
+  const NOTE: Partial<Record<HomeId, MessageKey>> = {
+    euro2: 'note_euro',
+    euro3: 'note_euro',
+    old2: 'note_walkThrough',
+  }
+  const home = (id: HomeId) =>
+    card(
+      id,
+      t(`plan_${id}` as MessageKey),
+      // The area a flat is sold by: inside the walls.
+      [`${Math.round(floorArea(HOME_PLANS[id]))} ${t('m2')}`, NOTE[id] && t(NOTE[id])]
+        .filter(Boolean)
+        .join(' · '),
+      <PlanPicture className="h-full w-full" plan={HOME_PLANS[id]} />,
+    )
   return (
     <section>
       <h2 className="font-semibold text-lg">{t('startNew')}</h2>
       <p className="mt-1 max-w-2xl text-muted-foreground text-sm">{t('startHint')}</p>
-      <Group title={t('wholeHome')}>
-        {HOME_IDS.map((id) =>
-          card(
-            id,
-            t(`plan_${id}` as MessageKey),
-            area(HOME_PLANS[id].w, HOME_PLANS[id].d),
-            <PlanPicture className="h-full w-full" plan={HOME_PLANS[id]} />,
-          ),
-        )}
-      </Group>
+      <Group title={`${t('wholeHome')} · ${t('homesNew')}`}>{NEW_HOME_IDS.map(home)}</Group>
+      <Group title={`${t('wholeHome')} · ${t('homesOld')}`}>{OLD_HOME_IDS.map(home)}</Group>
       <Group title={t('singleRooms')}>
         {card(
           'kitchen',
