@@ -16,6 +16,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useT } from '../kitchen/lang'
 import { useMe } from '../kitchen/me'
+import { useNewActivity } from './activity'
 
 type Entry = {
   href: string
@@ -40,6 +41,7 @@ export function WorkNav({ phone = false }: { phone?: boolean }) {
   const { t } = useT()
   const me = useMe()
   const path = usePathname()
+  const fresh = useNewActivity()
   const entries = ENTRIES.filter(
     (e) =>
       (!e.owner || me.role === 'owner') &&
@@ -59,7 +61,12 @@ export function WorkNav({ phone = false }: { phone?: boolean }) {
             href={href}
             key={href}
           >
-            <Icon className="h-5 w-5" />
+            <span className="relative">
+              <Icon className="h-5 w-5" />
+              {href === '/' && fresh > 0 && (
+                <span className="-top-1 -right-1 absolute h-2 w-2 rounded-full bg-amber-400" />
+              )}
+            </span>
             <span className="max-w-full truncate">{t(label)}</span>
           </Link>
         ))}
@@ -76,6 +83,11 @@ export function WorkNav({ phone = false }: { phone?: boolean }) {
         >
           <Icon className="h-4.5 w-4.5 shrink-0" />
           {t(label)}
+          {href === '/' && fresh > 0 && (
+            <span className="ml-auto rounded-full bg-amber-400 px-1.5 font-medium text-black text-xs tabular-nums">
+              {fresh}
+            </span>
+          )}
         </Link>
       ))}
     </nav>

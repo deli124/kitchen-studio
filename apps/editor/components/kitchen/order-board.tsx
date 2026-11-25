@@ -11,11 +11,12 @@ import {
   useSensors,
 } from '@dnd-kit/core'
 import { formatMoney } from '@kitchen/quote/messages'
-import { ORDER_STATUSES, type OrderStatus } from '@kitchen/quote/price-book'
-import { GripVertical } from 'lucide-react'
+import { ORDER_STATUSES, type OrderStatus, type Payment } from '@kitchen/quote/price-book'
+import { Banknote, GripVertical, X } from 'lucide-react'
 import Link from 'next/link'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useT } from './lang'
+import { Payments } from './payments'
 
 export type OrderCard = {
   id: string
@@ -28,6 +29,7 @@ export type OrderCard = {
   paid: number
   currency: string
   due: string
+  payments: Payment[]
 }
 
 export function OrderBoard({ cards: initial, today }: { cards: OrderCard[]; today: string }) {
@@ -53,6 +55,23 @@ export function OrderBoard({ cards: initial, today }: { cards: OrderCard[]; toda
     }).catch(() => null)
     if (!response?.ok) {
       put(before)
+      setFailed(true)
+    }
+  }
+  const [paying, setPaying] = useState<string | null>(null)
+  const payingCard = cards.find((card) => card.id === paying)
+  const pay = async (id: string, payments: Payment[]) => {
+    const before = cards
+    setFailed(false)
+    const paid = payments.reduce((sum, payment) => sum + payment.amount, 0)
+    setCards((all) => all.map((card) => (card.id === id ? { ...card, payments, paid } : card)))
+    const response = await fetch(`/api/kitchen/options/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ payments }),
+    }).catch(() => null)
+    if (!response?.ok) {
+      setCards(before)
       setFailed(true)
     }
   }
@@ -90,7 +109,13 @@ export function OrderBoard({ cards: initial, today }: { cards: OrderCard[]; toda
                 </header>
                 <div className="flex flex-col gap-2">
                   {own.map((card) => (
-                    <Card card={card} key={card.id} onMove={move} today={today} />
+                    <Card
+                      card={card}
+                      key={card.id}
+                      onMove={move}
+                      onPay={() => setPaying(card.id)}
+                      today={today}
+                    />
                   ))}
                 </div>
               </Column>
@@ -98,7 +123,53 @@ export function OrderBoard({ cards: initial, today }: { cards: OrderCard[]; toda
           })}
         </div>
       </DndContext>
+      {payingCard && (
+        <PayDialog
+          card={payingCard}
+          onChange={(payments) => void pay(payingCard.id, payments)}
+          onClose={() => setPaying(null)}
+          today={today}
+        />
+      )}
     </>
+  )
+}
+
+function PayDialog({
+  card,
+  today,
+  onChange,
+  onClose,
+}: {
+  card: OrderCard
+  today: string
+  onChange: (payments: Payment[]) => void
+  onClose: () => void
+}) {
+  const { t } = useT()
+  const dialog = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    dialog.current?.showModal()
+  }, [])
+  return (
+    <dialog
+      className="dark m-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl border border-border bg-background p-5 text-foreground shadow-2xl backdrop:bg-black/60"
+      onClose={onClose}
+      ref={dialog}
+    >
+      <div className="mb-3 flex items-start justify-between gap-3">
+        <h2 className="min-w-0 truncate font-semibold">{card.name}</h2>
+        <button
+          aria-label={t('close')}
+          className="rounded-lg p-1.5 hover:bg-accent"
+          onClick={() => dialog.current?.close()}
+          type="button"
+        >
+          <X className="h-4 w-4" />
+        </button>
+      </div>
+      <Payments onChange={onChange} order={card} today={today} />
+    </dialog>
   )
 }
 
@@ -118,10 +189,12 @@ function Column({ status, children }: { status: OrderStatus; children: React.Rea
 function Card({
   card,
   onMove,
+  onPay,
   today,
 }: {
   card: OrderCard
   onMove: (id: string, status: OrderStatus) => void
+  onPay: () => void
   today: string
 }) {
   const { lang, t } = useT()
@@ -175,18 +248,29 @@ function Card({
           {overdue ? t('overdue') : t('due')}: {card.due.split('-').reverse().join('.')}
         </p>
       )}
-      <select
-        aria-label={`${card.name}: ${t('status')}`}
-        className="mt-2 h-7 w-full rounded-md border border-border bg-background px-1.5 text-xs"
-        onChange={(event) => onMove(card.id, event.target.value as OrderStatus)}
-        value={card.status}
-      >
-        {ORDER_STATUSES.map((status) => (
-          <option key={status} value={status}>
-            {t(`o_${status}`)}
-          </option>
-        ))}
-      </select>
+      <div className="mt-2 flex gap-1.5">
+        <button
+          aria-label={`${card.name}: ${t('payments')}`}
+          className="flex h-7 shrink-0 items-center rounded-md border border-border px-2 hover:bg-accent"
+          onClick={onPay}
+          title={t('payments')}
+          type="button"
+        >
+          <Banknote className="h-4 w-4" />
+        </button>
+        <select
+          aria-label={`${card.name}: ${t('status')}`}
+          className="h-7 w-full min-w-0 rounded-md border border-border bg-background px-1.5 text-xs"
+          onChange={(event) => onMove(card.id, event.target.value as OrderStatus)}
+          value={card.status}
+        >
+          {ORDER_STATUSES.map((status) => (
+            <option key={status} value={status}>
+              {t(`o_${status}`)}
+            </option>
+          ))}
+        </select>
+      </div>
     </article>
   )
 }

@@ -4,7 +4,7 @@
 // `<ClientBootstrap>` in `app/(studio)/layout.tsx` — no per-page side-effect
 // import here.
 import type { SceneGraphLike } from '@kitchen/quote'
-import { type MessageDescriptor, usePascalI18n } from '@pascal-app/core'
+import { type MessageDescriptor, usePascalI18n, useScene } from '@pascal-app/core'
 import {
   applySceneGraphToEditor,
   Editor,
@@ -43,7 +43,7 @@ import { downloadSnapshot } from '@/lib/snapshot-download'
 import { useThumbnailAutosave } from '@/lib/use-thumbnail-autosave'
 import { BuildTab } from './build-tab'
 import { EditorNavbar } from './editor-navbar'
-import { CabinetCard, CabinetRunCard, CabinetsPanel } from './kitchen/cabinet-panel'
+import { CabinetCard, CabinetRunCard, CabinetsPanel, kindLabel } from './kitchen/cabinet-panel'
 import { HousePanel } from './kitchen/house-panel'
 import { interiorView, overviewPose } from './kitchen/interior-camera'
 import { useT } from './kitchen/lang'
@@ -238,6 +238,18 @@ function SceneEditor({ initialScene, meta: initialMeta }: SceneLoaderProps) {
       quote,
     ]
   }, [i18n, catalogVersion, t, simple])
+  // biome-ignore lint/correctness/useExhaustiveDependencies: named again when the language's words arrive
+  useEffect(() => {
+    useSimpleMode.setState({
+      nodeName: (node) =>
+        node.type === 'cabinet'
+          ? t('c_row')
+          : node.type === 'cabinet-module'
+            ? kindLabel(useScene.getState().nodes, node, t, i18n)
+            : null,
+    })
+    return () => useSimpleMode.setState({ nodeName: null })
+  }, [i18n, catalogVersion, t])
   // A tab that the other mode does not have would leave the panel empty.
   useEffect(() => {
     const { activeSidebarPanel, setActiveSidebarPanel } = useEditor.getState()

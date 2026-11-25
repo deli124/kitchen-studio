@@ -33,7 +33,9 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
   return sceneApiJson(request, await writeOptions(id, parsed.data))
 }
 
-const OrderPatch = ProjectOptionsSchema.shape.order.unwrap().partial().strict()
+// A default would come back for a field that was not sent, and empty the list of payments.
+const order = ProjectOptionsSchema.shape.order.unwrap()
+const OrderPatch = order.extend({ payments: order.shape.payments.unwrap() }).partial().strict()
 
 export async function PATCH(request: NextRequest, { params }: RouteParams) {
   const guard = guardSceneApiRequest(request)

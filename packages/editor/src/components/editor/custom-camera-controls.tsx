@@ -17,6 +17,7 @@ import {
 import {
   GRID_LAYER,
   getLevelPresentationY,
+  trackPointerGestures,
   useSceneGroundReplacement,
   useViewer,
   ZONE_LAYER,
@@ -1109,6 +1110,13 @@ export const CustomCameraControls = ({
       tool || movingNode || endpointReshape || activeHandleDrag || isBoxSelectActive,
     ),
   })
+  // One finger turns the camera, so a touch counts as a camera drag from its first moment and a tap
+  // would never select. Tell a tap from a drag by how far the finger went instead.
+  useEffect(() => {
+    if (window.matchMedia('(pointer: coarse)').matches)
+      return trackPointerGestures(gl.domElement, { maxTravelPx: 10, maxDurationMs: 600 })
+  }, [gl])
+
   const touches = useMemo(() => {
     const twoFingerAction =
       cameraMode === 'orthographic'

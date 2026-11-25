@@ -84,3 +84,20 @@
   .kd-page:last-child { break-after: auto; }
   .kd-svg * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+/* Contract: numbered clauses, signatures side by side, the annex on its own page. */
+.ks-contract { font-size: 12.5px; margin-bottom: 18px; }
+.ks-contract h1 { text-align: center; font-size: 17px; }
+.ks-contract p { margin: 6px 0; }
+.ks-between { display: flex; justify-content: space-between; }
+.ks-contract > ol { counter-reset: clause; list-style: none; padding: 0; }
+.ks-contract > ol > li { counter-increment: clause; }
+.ks-contract > ol > li > h2 { margin: 12px 0 3px; }
+.ks-contract > ol > li > h2::before { content: counter(clause) '. '; }
+.ks-contract > ol > li > ol { counter-reset: item; list-style: none; padding: 0; }
+.ks-contract > ol > li > ol > li { counter-increment: item; margin: 2px 0; break-inside: avoid; }
+.ks-contract > ol > li > ol > li::before { content: counter(clause) '.' counter(item) ' '; }
+.ks-sign { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-top: 22px; break-inside: avoid; }
+.ks-sign p { margin: 2px 0; }
+.ks-line { border-top: 1px solid #1c1a17; margin-top: 46px !important; padding-top: 3px; color: #6b6459; }
+@media print { .ks-annex { break-before: page; } }

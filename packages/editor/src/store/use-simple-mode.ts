@@ -1,4 +1,4 @@
-import type { AnyNode } from '@pascal-app/core'
+import { type AnyNode, sceneRegistry } from '@pascal-app/core'
 import { create } from 'zustand'
 
 /**
@@ -6,7 +6,11 @@ import { create } from 'zustand'
  * not selectable, one click selects the thing under the pointer, and the building tools' controls
  * stay out of the way.
  */
-export const useSimpleMode = create<{ simple: boolean }>(() => ({ simple: false }))
+export const useSimpleMode = create<{
+  simple: boolean
+  /** What the host calls a thing; the thing's own name where this says nothing. */
+  nodeName: ((node: AnyNode) => string | null) | null
+}>(() => ({ simple: false, nodeName: null }))
 
 const BACKDROP: ReadonlySet<AnyNode['type']> = new Set([
   'site',
@@ -17,6 +21,17 @@ const BACKDROP: ReadonlySet<AnyNode['type']> = new Set([
   'ceiling',
 ])
 
-/** What a simple-mode click passes over, as if it had hit nothing. */
-export const isBackdrop = (node: Pick<AnyNode, 'type'>) =>
-  useSimpleMode.getState().simple && BACKDROP.has(node.type)
+/** A wall the cutaway hides or fades, or a door or window in one. */
+function isCutAway(node: AnyNode): boolean {
+  const wallId =
+    node.type === 'wall'
+      ? node.id
+      : node.type === 'door' || node.type === 'window'
+        ? node.parentId
+        : null
+  return !!wallId && !!sceneRegistry.nodes.get(wallId)?.userData.wallHidden
+}
+
+/** What the pointer passes through in simple mode, on its way to what is behind. */
+export const isBackdrop = (node: AnyNode) =>
+  useSimpleMode.getState().simple && (BACKDROP.has(node.type) || isCutAway(node))

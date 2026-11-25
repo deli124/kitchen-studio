@@ -1,7 +1,9 @@
-import { formatMoney } from '@kitchen/quote/messages'
+import { formatDate, formatMoney } from '@kitchen/quote/messages'
 import Link from 'next/link'
 import { SceneCard } from '@/components/scene-card'
+import { ActivityFeed } from '@/components/work/activity'
 import { StartGallery } from '@/components/work/start-gallery'
+import { shopActivity } from '@/lib/activity'
 import { serverT } from '@/lib/kitchen-server-lang'
 import { shopProjects } from '@/lib/shop-projects'
 
@@ -10,7 +12,11 @@ export const dynamic = 'force-dynamic'
 const DAY = 86_400_000
 
 export default async function HomePage() {
-  const [{ lang, t }, projects] = await Promise.all([serverT(), shopProjects()])
+  const [{ lang, t }, projects, events] = await Promise.all([
+    serverT(),
+    shopProjects(),
+    shopActivity(6),
+  ])
   const open = projects.filter((p) => !['done', 'lost'].includes(p.order.status))
   const currency = projects.find((p) => p.order.total > 0)?.order.currency ?? 'KZT'
   const unpaid = open
@@ -51,6 +57,11 @@ export default async function HomePage() {
             </li>
           ))}
         </ul>
+      )}
+      {events.length > 0 && (
+        <ActivityFeed
+          events={events.map((event) => ({ ...event, when: formatDate(lang, new Date(event.at)) }))}
+        />
       )}
       <StartGallery nextNumber={projects.length + 1} />
       {projects.length > 0 && (

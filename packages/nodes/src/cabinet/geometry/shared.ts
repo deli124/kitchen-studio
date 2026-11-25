@@ -263,6 +263,11 @@ export const applianceDisplayMaterial = new MeshStandardMaterial({
   emissiveIntensity: 0.85,
   roughness: 0.3,
 })
+export const mirrorMaterial = new MeshStandardMaterial({
+  color: '#dfe6e8',
+  metalness: 0.92,
+  roughness: 0.06,
+})
 export const applianceLampMaterial = new MeshStandardMaterial({
   color: '#2b2417',
   emissive: '#ffd9a0',

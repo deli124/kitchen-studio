@@ -1,5 +1,6 @@
 import { type AnyNode, type MessageDescriptor, type PascalI18n, scriptImages } from '@pascal-app/core'
 import { displayRoomName } from '@pascal-app/viewer/ui'
+import { useSimpleMode } from '../../../store/use-simple-mode'
 
 export type NodeDisplay = {
   icon: string
@@ -55,6 +56,6 @@ export function getNodeDisplay(node: AnyNode | null | undefined, i18n: PascalI18
   }
   return {
     icon: scripted ?? fallback.icon,
-    label: node.name || fallback.label,
+    label: useSimpleMode.getState().nodeName?.(node) || node.name || fallback.label,
   }
 }

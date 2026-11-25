@@ -1,6 +1,4 @@
 import { describe, expect, test } from 'bun:test'
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { z } from 'zod'
 import { viewAssetsTool } from '../agent-tools'
 import { ItemNode } from '../schema'
@@ -11,9 +9,32 @@ import {
   readGlbSurfaces,
 } from './asset-views'
 
-// The editor's own items: real GLBs, whose surfaces are their `slot_<id>` materials.
-const ITEMS = join(import.meta.dir, '../../../../apps/editor/public/items')
-const glb = (id: string) => new Uint8Array(readFileSync(join(ITEMS, id, 'model.glb')))
+const MATERIALS: Record<string, string[]> = {
+  'single-bed': ['slot_sheet', 'slot_pillow', 'slot_matress', 'slot_frame'],
+  'double-bed': ['Material'],
+  barbell: ['slot_weights', 'slot_bar', 'slot_bar.001'],
+}
+
+/** A GLB with those materials and a body nobody should have to download. */
+function glb(id: string): Uint8Array {
+  const text = JSON.stringify({
+    asset: { version: '2.0' },
+    materials: MATERIALS[id]!.map((name) => ({ name })),
+  })
+  const json = new TextEncoder().encode(text.padEnd(Math.ceil(text.length / 4) * 4))
+  const body = 64 * 1024
+  const bytes = new Uint8Array(12 + 8 + json.length + 8 + body)
+  const view = new DataView(bytes.buffer)
+  view.setUint32(0, 0x46546c67, true)
+  view.setUint32(4, 2, true)
+  view.setUint32(8, bytes.length, true)
+  view.setUint32(12, json.length, true)
+  view.setUint32(16, 0x4e4f534a, true)
+  bytes.set(json, 20)
+  view.setUint32(20 + json.length, body, true)
+  view.setUint32(24 + json.length, 0x004e4942, true)
+  return bytes
+}
 
 /** A byte-range reader over a file, counting what it was asked for. */
 function ranges(bytes: Uint8Array) {
@@ -28,8 +49,7 @@ function ranges(bytes: Uint8Array) {
 }
 
 describe('the surfaces of a GLB, from its JSON chunk', () => {
-  // Upstream pictures were replaced by CC0 ones.
-  test.skip('a bed names its slot materials, in two small reads', async () => {
+  test('a bed names its slot materials, in two small reads', async () => {
     const file = glb('single-bed')
     const source = ranges(file)
     expect(await readGlbSurfaces(source.read)).toEqual(['sheet', 'pillow', 'matress', 'frame'])
@@ -39,14 +59,12 @@ describe('the surfaces of a GLB, from its JSON chunk', () => {
     expect(bytes).toBeLessThan(file.byteLength)
   })
 
-  // Upstream pictures were replaced by CC0 ones.
-  test.skip('a model whose materials are not slot_ ones has no surfaces: an empty list, not a failure', async () => {
+  test('a model whose materials are not slot_ ones has no surfaces: an empty list, not a failure', async () => {
     // double-bed's one material is unnamed for painting.
     expect(await readGlbSurfaces(ranges(glb('double-bed')).read)).toEqual([])
   })
 
-  // Upstream pictures were replaced by CC0 ones.
-  test.skip('a Blender numeric suffix is dropped, and a repeated slot is listed once', async () => {
+  test('a Blender numeric suffix is dropped, and a repeated slot is listed once', async () => {
     expect(await readGlbSurfaces(ranges(glb('barbell')).read)).toEqual(['weights', 'bar'])
   })
 

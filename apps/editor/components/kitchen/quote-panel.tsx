@@ -10,13 +10,23 @@ import {
   type Quote,
   roomShares,
 } from '@kitchen/quote'
-import { FileText, Image as ImageIcon, Ruler, Scissors, Smartphone, Tags } from 'lucide-react'
+import {
+  FileSignature,
+  FileText,
+  Image as ImageIcon,
+  Ruler,
+  Scale,
+  Scissors,
+  Smartphone,
+  Tags,
+} from 'lucide-react'
 import { useParams } from 'next/navigation'
 import { type ReactNode, useMemo, useState } from 'react'
 import { ArDialog } from './ar-dialog'
 import { FinishPicker } from './finish-picker'
 import { useT } from './lang'
 import { useMe } from './me'
+import { Payments } from './payments'
 import { Proposals } from './proposals'
 import { RenderDialog } from './render-dialog'
 import { useKitchenData } from './use-kitchen-data'
@@ -35,6 +45,7 @@ export function QuotePanel() {
   const nodes = useSettledNodes()
   const [rendering, setRendering] = useState(false)
   const [sharing, setSharing] = useState(false)
+  const [today] = useState(() => new Date().toISOString().slice(0, 10))
   const result = useMemo<{ quote: Quote | null; error: string | null }>(() => {
     if (!book || !options) return { quote: null, error: null }
     try {
@@ -127,11 +138,17 @@ export function QuotePanel() {
         >
           <FileText className="h-4 w-4" /> {t('printQuote')}
         </button>
+        <button className={ACTION} onClick={() => void open(`/contract/${id}`)} type="button">
+          <FileSignature className="h-4 w-4" /> {t('contract')}
+        </button>
         <button className={ACTION} onClick={() => void open(`/cutlist/${id}`)} type="button">
           <Scissors className="h-4 w-4" /> {t('cutList')}
         </button>
         <button className={ACTION} onClick={() => void open(`/drawings/${id}`)} type="button">
           <Ruler className="h-4 w-4" /> {t('drawings')}
+        </button>
+        <button className={ACTION} onClick={() => void open(`/compare/${id}`)} type="button">
+          <Scale className="h-4 w-4" /> {t('compare')}
         </button>
         <button className={ACTION} onClick={() => setRendering(true)} type="button">
           <ImageIcon className="h-4 w-4" /> {t('render')}
@@ -251,7 +268,11 @@ export function QuotePanel() {
                   <span className="min-w-0">
                     {t(`l_${line.key}` as MessageKey)}
                     <span className="block text-muted-foreground text-xs">
-                      {[materialName(line), `${formatQty(lang, line.qty)} ${t(`u_${line.unit}`)}`]
+                      {[
+                        materialName(line),
+                        book.brands[line.key],
+                        `${formatQty(lang, line.qty)} ${t(`u_${line.unit}`)}`,
+                      ]
                         .filter(Boolean)
                         .join(' · ')}
                     </span>
@@ -324,23 +345,13 @@ export function QuotePanel() {
             value={options.order.due}
           />
         </Field>
-        <Field label={t('paid')}>
-          <input
-            className={FIELD}
-            defaultValue={options.order.paid}
-            inputMode="decimal"
-            key={`paid-${id}`}
-            min={0}
-            onBlur={(e) => {
-              const paid = Number(e.target.value)
-              if (Number.isFinite(paid) && paid >= 0 && paid !== options.order.paid)
-                void setOrder({ paid, total: quote.total, currency: book.currency })
-            }}
-            onKeyDown={(e) => e.stopPropagation()}
-            type="number"
-          />
-        </Field>
-        <Row label={t('left')} value={money(Math.max(0, quote.total - options.order.paid))} />
+        <Payments
+          onChange={(payments) =>
+            void setOrder({ payments, total: quote.total, currency: book.currency })
+          }
+          order={{ ...options.order, total: quote.total, currency: book.currency }}
+          today={today}
+        />
       </Section>
 
       {owner && (

@@ -271,6 +271,7 @@ export {
   type ViewerBreadcrumb,
   type ViewerBreadcrumbHandler,
 } from './lib/pointer-events'
+export { trackPointerGestures } from './lib/pointer-gesture'
 export {
   cloneWithProceduralEmission,
   decorateProceduralEmission,

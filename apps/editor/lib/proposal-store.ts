@@ -180,6 +180,30 @@ export async function createProposal(
   })
 }
 
+export type PromisedProposal = {
+  version: number
+  createdAt: string
+  proposal: Proposal
+  acceptedBy: { name: string; phone: string } | null
+}
+
+/** What a contract is written from: the version the customer accepted, else the latest one sent. */
+export async function promisedProposal(id: string): Promise<PromisedProposal | null> {
+  const open = (await readAll(await ownDir(id))).filter((p) => !p.revoked)
+  const chosen = open.find((p) => p.accepted) ?? open[0]
+  return chosen
+    ? {
+        version: chosen.version,
+        createdAt: chosen.createdAt,
+        proposal: chosen.proposal,
+        acceptedBy: chosen.accepted && {
+          name: chosen.accepted.name,
+          phone: chosen.accepted.phone,
+        },
+      }
+    : null
+}
+
 export async function revokeProposal(id: string, version: number): Promise<ProposalSummary[]> {
   const dir = await ownDir(id)
   await inOrder(dir, async () => {

@@ -6,6 +6,7 @@ import {
   type CabinetModuleNode,
   type CabinetNode,
   emitter,
+  type PascalI18n,
   runAsSingleSceneHistoryStep,
   usePascalI18n,
   useScene,
@@ -72,6 +73,19 @@ function applianceLabel(type: Compartment['type']): MessageKey {
   return `a_${type}` as MessageKey
 }
 
+/** What a person calls the cabinet. */
+export function kindLabel(
+  nodes: Parameters<typeof kitchenPresetForPlacedModule>[0],
+  node: CabinetModuleNode,
+  t: (key: MessageKey) => string,
+  i18n: PascalI18n,
+): string {
+  if (node.stack?.some((c) => c.type.startsWith('hood'))) return t('a_hood')
+  const run = node.parentId ? nodes[node.parentId] : undefined
+  if (run?.type === 'cabinet' && run.name === 'Wardrobe') return t('plan_wardrobe_only')
+  return i18n._(KITCHEN_ITEM_LABELS[kitchenPresetForPlacedModule(nodes, node)])
+}
+
 /** One undo step for whatever the edit does. False when the row has no room for it. */
 function edit(action: () => boolean): boolean {
   let done = false
@@ -101,6 +115,7 @@ function ModuleCard({ node }: { node: CabinetModuleNode }) {
   const filler = node.moduleKind !== 'standard'
   const stack = stackForCabinet(node)
   const preset = useScene((s) => kitchenPresetForPlacedModule(s.nodes, node))
+  const label = useScene((s) => kindLabel(s.nodes, node, t, i18n))
   const accessories = ((node.metadata as { accessories?: Accessory[] } | null)?.accessories ??
     []) as Accessory[]
   useEffect(() => {
@@ -128,7 +143,7 @@ function ModuleCard({ node }: { node: CabinetModuleNode }) {
     <PanelWrapper
       footer={null}
       onClose={close}
-      title={`${i18n._(KITCHEN_ITEM_LABELS[preset])} · ${Math.round(node.width * 1000)} ${t('mm')}`}
+      title={`${label} · ${Math.round(node.width * 1000)} ${t('mm')}`}
       width={300}
     >
       <div className="flex flex-col gap-4 p-3 text-sm" data-testid="cabinet-card">
@@ -181,7 +196,7 @@ function ModuleCard({ node }: { node: CabinetModuleNode }) {
                 <select
                   className={CONTROL}
                   onChange={(event) =>
-                    act(() => applyCabinetPreset(id, event.target.value as CabinetPresetId))
+                    act(() => changeKind(id, node, event.target.value as CabinetPresetId))
                   }
                   value={preset}
                 >
@@ -225,23 +240,24 @@ function ModuleCard({ node }: { node: CabinetModuleNode }) {
                       width={node.width}
                     />
                   ))}
-                {stack.length < 5 && !stack.some((c) => c.type.startsWith('fridge')) && (
-                  <button
-                    className={BUTTON}
-                    onClick={() =>
-                      act(() =>
-                        setCabinetStack(id, [
-                          ...stack.slice(0, firstOnTop(stack)),
-                          { id: newRowId(stack), type: 'drawer', drawerCount: 1 },
-                          ...stack.slice(firstOnTop(stack)),
-                        ]),
-                      )
-                    }
-                    type="button"
-                  >
-                    <Plus className="h-4 w-4" /> {t('c_addRow')}
-                  </button>
-                )}
+                {stack.length < 5 &&
+                  !stack.some((c) => c.type.startsWith('fridge') || c.type === 'dishwasher') && (
+                    <button
+                      className={BUTTON}
+                      onClick={() =>
+                        act(() =>
+                          setCabinetStack(id, [
+                            ...stack.slice(0, firstOnTop(stack)),
+                            { id: newRowId(stack), type: 'drawer', drawerCount: 1 },
+                            ...stack.slice(firstOnTop(stack)),
+                          ]),
+                        )
+                      }
+                      type="button"
+                    >
+                      <Plus className="h-4 w-4" /> {t('c_addRow')}
+                    </button>
+                  )}
               </fieldset>
             )}
 
@@ -333,6 +349,31 @@ function ModuleCard({ node }: { node: CabinetModuleNode }) {
       </div>
     </PanelWrapper>
   )
+}
+
+/** Appliances need this much; everything else keeps the width the cabinet has. */
+const NEEDS: Partial<Record<CabinetPresetId, number>> = {
+  dishwasher: 0.6,
+  'oven-tower': 0.6,
+  'fridge-single': 0.6,
+  'cooktop-gas': 0.6,
+  'cooktop-induction': 0.6,
+  'sink-base': 0.5,
+}
+
+function changeKind(id: AnyNodeId, node: CabinetModuleNode, kind: CabinetPresetId): boolean {
+  const width = Math.max(node.width, NEEDS[kind] ?? 0)
+  if (!applyCabinetPreset(id, kind, width)) return false
+  if (kind === 'base-door')
+    return setCabinetStack(id, [
+      {
+        id: 'row-1',
+        type: 'door',
+        doorType: width > 0.5 ? 'double' : 'single-left',
+        shelfCount: 1,
+      },
+    ])
+  return true
 }
 
 /** A sink or a hob takes the top of its cabinet; a new section goes below it. */
@@ -579,70 +620,64 @@ export function CabinetsPanel() {
   }
   return (
     <div className="flex h-full flex-col gap-4 overflow-y-auto p-3 text-sm">
-      {rows.length === 0 ? (
-        <p className="text-muted-foreground">{t('c_none')}</p>
-      ) : (
-        <>
-          <p className="text-muted-foreground text-xs">{t('c_hint')}</p>
-          {rows.map((room) => (
-            <section className="flex flex-col gap-1" key={room.name ?? ''}>
-              {room.name !== null && <h3 className="mb-1 font-medium">{room.name}</h3>}
-              {room.cabinets.map((cabinet) => {
-                const node = nodes[cabinet.id] as unknown as CabinetModuleNode
-                return (
-                  <button
-                    aria-pressed={selected.includes(cabinet.id as AnyNodeId)}
-                    className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-accent aria-pressed:bg-primary/20"
-                    key={cabinet.id}
-                    onClick={() => pick(cabinet.id)}
-                    type="button"
-                  >
-                    <span className="w-9 shrink-0 text-muted-foreground text-xs tabular-nums">
-                      {cabinet.label}
-                    </span>
-                    <span className="min-w-0 flex-1 truncate">
-                      {i18n._(
-                        KITCHEN_ITEM_LABELS[kitchenPresetForPlacedModule(nodes as never, node)],
-                      )}
-                    </span>
-                    <span className="shrink-0 text-muted-foreground text-xs tabular-nums">
-                      {Math.round(cabinet.width)}
-                    </span>
-                  </button>
-                )
-              })}
-            </section>
-          ))}
-          {first?.type === 'cabinet' && (
-            <section className="flex flex-col gap-3 rounded-xl border border-border p-3">
-              <h3 className="font-medium">{t('c_whole')}</h3>
-              <Style
-                front={first.frontStyle}
-                handle={first.handleStyle}
-                onChange={(value) => edit(() => styleCabinets(rootRuns(), value))}
-              />
-              {reach.length > 0 && (
-                <Check
-                  checked={reach.some((m) => m.topFinish !== 'none')}
-                  label={t('toCeiling')}
-                  onChange={(on) =>
-                    edit(() => {
-                      for (const module of modulesThatReach())
-                        setCabinetToCeiling(module.id as AnyNodeId, on)
-                      return true
-                    })
-                  }
-                />
-              )}
-            </section>
+      <p className="text-muted-foreground text-xs">{t(rows.length === 0 ? 'c_none' : 'c_hint')}</p>
+      {rows.length > 0 && first?.type === 'cabinet' && (
+        <section className="flex flex-col gap-3 rounded-xl border border-border p-3">
+          <h3 className="font-medium">{t('c_whole')}</h3>
+          <Style
+            front={first.frontStyle}
+            handle={first.handleStyle}
+            onChange={(value) => edit(() => styleCabinets(rootRuns(), value))}
+          />
+          {reach.length > 0 && (
+            <Check
+              checked={reach.some((m) => m.topFinish !== 'none')}
+              label={t('toCeiling')}
+              onChange={(on) =>
+                edit(() => {
+                  for (const module of modulesThatReach())
+                    setCabinetToCeiling(module.id as AnyNodeId, on)
+                  return true
+                })
+              }
+            />
           )}
-        </>
+        </section>
       )}
-      <section className="flex flex-col gap-2">
-        <h3 className="font-medium">{t('c_add')}</h3>
-        <p className="text-muted-foreground text-xs">{t('c_addHint')}</p>
+      <details className="group rounded-xl border border-border p-3" open={rows.length === 0}>
+        <summary className="flex cursor-pointer list-none items-center gap-2 font-medium">
+          <Plus className="h-4 w-4 transition-transform group-open:rotate-45" /> {t('c_add')}
+        </summary>
+        <p className="mt-2 mb-3 text-muted-foreground text-xs">{t('c_addHint')}</p>
         <KitchenBrowser heading={false} />
-      </section>
+      </details>
+      {rows.map((room) => (
+        <section className="flex flex-col gap-1" key={room.name ?? ''}>
+          {room.name !== null && <h3 className="mb-1 font-medium">{room.name}</h3>}
+          {room.cabinets.map((cabinet) => {
+            const node = nodes[cabinet.id] as unknown as CabinetModuleNode
+            return (
+              <button
+                aria-pressed={selected.includes(cabinet.id as AnyNodeId)}
+                className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-accent aria-pressed:bg-primary/20"
+                key={cabinet.id}
+                onClick={() => pick(cabinet.id)}
+                type="button"
+              >
+                <span className="w-9 shrink-0 text-muted-foreground text-xs tabular-nums">
+                  {cabinet.label}
+                </span>
+                <span className="min-w-0 flex-1 truncate">
+                  {kindLabel(nodes as never, node, t, i18n)}
+                </span>
+                <span className="shrink-0 text-muted-foreground text-xs tabular-nums">
+                  {Math.round(cabinet.width)}
+                </span>
+              </button>
+            )
+          })}
+        </section>
+      ))}
       <div className="mt-auto border-border border-t pt-3">
         <Check
           checked={!simple}

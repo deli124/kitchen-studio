@@ -4,12 +4,26 @@ import type { SceneGraphLike } from '@kitchen/quote'
 import { useScene } from '@pascal-app/core'
 import { useEditor } from '@pascal-app/editor'
 import { useViewer } from '@pascal-app/viewer'
-import { Download, FolderPlus, Sparkles, Square, X } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
+  ChevronsDown,
+  ChevronsUp,
+  Download,
+  FolderPlus,
+  Moon,
+  Sparkles,
+  Square,
+  Sun,
+  X,
+} from 'lucide-react'
+import { type PointerEvent, useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { roomChoices } from './interior-camera'
 import { useT } from './lang'
-import { type PathTraceJob, startPathTrace } from './path-trace'
+import { type Daylight, openRenderStudio, type RenderStudio } from './path-trace'
 
 const WIDTH = 1600
 const HEIGHT = 900
@@ -17,18 +31,42 @@ const SAMPLES = 24
 const BUTTON =
   'inline-flex h-9 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium transition-colors hover:bg-accent disabled:opacity-50'
 
-type State = 'idle' | 'preparing' | 'running' | 'denoising' | 'done' | 'failed'
+type State = 'preparing' | 'aiming' | 'running' | 'denoising' | 'done' | 'failed'
+
+const STEP = 0.2
+
+const WALK: Record<string, [right: number, up: number, forward: number]> = {
+  arrowup: [0, 0, STEP],
+  w: [0, 0, STEP],
+  arrowdown: [0, 0, -STEP],
+  s: [0, 0, -STEP],
+  arrowleft: [-STEP, 0, 0],
+  a: [-STEP, 0, 0],
+  arrowright: [STEP, 0, 0],
+  d: [STEP, 0, 0],
+}
+
+const STEPS = [
+  ['walkForward', ArrowUp, [0, 0, STEP]],
+  ['walkBack', ArrowDown, [0, 0, -STEP]],
+  ['walkLeft', ArrowLeft, [-STEP, 0, 0]],
+  ['walkRight', ArrowRight, [STEP, 0, 0]],
+  ['eyeUp', ChevronsUp, [0, STEP / 2, 0]],
+  ['eyeDown', ChevronsDown, [0, -STEP / 2, 0]],
+] as const
 
 export function RenderDialog({ projectId, onClose }: { projectId: string; onClose: () => void }) {
   const { t } = useT()
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [saving, setSaving] = useState<'idle' | 'busy' | 'saved' | 'full' | 'failed'>('idle')
-  const jobRef = useRef<PathTraceJob | null>(null)
+  const studioRef = useRef<RenderStudio | null>(null)
   const closedRef = useRef(false)
-  const [state, setState] = useState<State>('idle')
+  const [state, setState] = useState<State>('preparing')
+  const [spots, setSpots] = useState(1)
+  const [spot, setSpot] = useState<number | null>(0)
+  const [daylight, setDaylight] = useState<Daylight>('day')
   const [sample, setSample] = useState(0)
-  const [attempt, setAttempt] = useState(0)
-  const [aiReady, setAiReady] = useState<boolean | null>(null)
+  const [aiReady, setAiReady] = useState(false)
   const [aiState, setAiState] = useState<'idle' | 'running' | 'failed'>('idle')
   const [aiImage, setAiImage] = useState<string | null>(null)
   const [prompt, setPrompt] = useState('')
@@ -37,24 +75,12 @@ export function RenderDialog({ projectId, onClose }: { projectId: string; onClos
   )
   const [room, setRoom] = useState(rooms[0]?.index)
 
-  /** Cleans the picture with the AI denoiser; keeps the plain one where that cannot run. */
-  const finish = useCallback(async () => {
-    if (closedRef.current) return
-    setState('denoising')
-    try {
-      await jobRef.current?.clean()
-    } catch (error) {
-      console.error('[denoise]', error)
-    }
-    if (!closedRef.current) setState('done')
-  }, [])
-
-  const start = useCallback(async () => {
+  /** The room as it stands now, ready to look around in. */
+  const open = useCallback(async () => {
     const canvas = canvasRef.current
     const exportModel = useEditor.getState().modelExport
     if (!canvas || !exportModel) return setState('failed')
     setState('preparing')
-    setSample(0)
     try {
       // Cut-away walls would be missing from the picture, so show them all for the export.
       const viewer = useViewer.getState()
@@ -69,37 +95,70 @@ export function RenderDialog({ projectId, onClose }: { projectId: string; onClos
       }
       if (!artifact) throw new Error('export')
       if (closedRef.current) return
-      const job = await startPathTrace({
+      const studio = await openRenderStudio({
         canvas,
         model: artifact.blob,
         graph: { nodes: useScene.getState().nodes as unknown as SceneGraphLike['nodes'] },
         room,
         width: WIDTH,
         height: HEIGHT,
-        samples: SAMPLES,
-        onSample: setSample,
       })
-      if (closedRef.current) return job.dispose()
-      jobRef.current = job
-      setState('running')
-      await job.done
-      await finish()
+      if (closedRef.current) return studio.dispose()
+      studioRef.current = studio
+      setSpots(studio.spots)
+      setSpot(0)
+      setDaylight('day')
+      setState('aiming')
     } catch (error) {
       console.error('[render]', error)
       if (!closedRef.current) setState('failed')
     }
-  }, [finish, room])
+  }, [room])
+
+  const trace = async () => {
+    const studio = studioRef.current
+    if (!studio) return
+    setSample(0)
+    setState('running')
+    try {
+      await studio.trace(SAMPLES, setSample)
+      if (closedRef.current) return
+      setState('denoising')
+      // Keeps the plain picture where the AI denoiser cannot run.
+      await studio.clean().catch((error) => console.error('[denoise]', error))
+      if (!closedRef.current) setState('done')
+    } catch (error) {
+      console.error('[render]', error)
+      if (!closedRef.current) setState('failed')
+    }
+  }
+
+  const aim = () => {
+    setAiImage(null)
+    setSaving('idle')
+    setState('aiming')
+    studioRef.current?.preview()
+  }
 
   useEffect(() => {
+    // Not in a development double mount: one export is enough, and a canvas keeps its GL context.
+    let left = false
     closedRef.current = false
+    const timer = setTimeout(() => !left && void open(), 0)
+    return () => {
+      left = true
+      clearTimeout(timer)
+      closedRef.current = true
+      studioRef.current?.dispose()
+      studioRef.current = null
+    }
+  }, [open])
+
+  useEffect(() => {
     fetch('/api/kitchen/ai')
       .then((r) => r.json())
       .then((r: { available: boolean }) => setAiReady(r.available))
-      .catch(() => setAiReady(false))
-    return () => {
-      closedRef.current = true
-      jobRef.current?.dispose()
-    }
+      .catch(() => {})
   }, [])
 
   useEffect(() => {
@@ -107,6 +166,12 @@ export function RenderDialog({ projectId, onClose }: { projectId: string; onClos
       // The editor must not see keys typed over it.
       event.stopPropagation()
       if (event.key === 'Escape') onClose()
+      if (event.target instanceof HTMLInputElement) return
+      const walk = WALK[event.key.toLowerCase()]
+      if (!walk) return
+      event.preventDefault()
+      studioRef.current?.move(...walk)
+      setSpot(null)
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
@@ -170,8 +235,21 @@ export function RenderDialog({ projectId, onClose }: { projectId: string; onClos
       setAiState('failed')
     }
   }
+  const aiming = state === 'aiming'
   const hasPicture =
     sample > 0 && (state === 'running' || state === 'denoising' || state === 'done')
+  const drag = useRef<{ x: number; y: number } | null>(null)
+  const turn = (event: PointerEvent<HTMLCanvasElement>) => {
+    if (!drag.current) return
+    const { width } = event.currentTarget.getBoundingClientRect()
+    const perPixel = 1.6 / width
+    studioRef.current?.look(
+      (event.clientX - drag.current.x) * perPixel,
+      (event.clientY - drag.current.y) * perPixel,
+    )
+    drag.current = { x: event.clientX, y: event.clientY }
+    setSpot(null)
+  }
 
   return createPortal(
     <div
@@ -192,9 +270,20 @@ export function RenderDialog({ projectId, onClose }: { projectId: string; onClos
           style={{ aspectRatio: `${WIDTH} / ${HEIGHT}` }}
         >
           <canvas
-            className="h-full w-full"
+            className={`h-full w-full ${aiming ? 'cursor-grab touch-none active:cursor-grabbing' : ''}`}
+            data-testid="render-canvas"
             height={HEIGHT}
-            key={attempt}
+            key={room ?? 0}
+            onPointerDown={(event) => {
+              if (!aiming) return
+              event.currentTarget.setPointerCapture(event.pointerId)
+              drag.current = { x: event.clientX, y: event.clientY }
+            }}
+            onPointerMove={turn}
+            onPointerUp={() => {
+              drag.current = null
+            }}
+            onWheel={(event) => aiming && studioRef.current?.zoom(Math.sign(event.deltaY) * 2)}
             ref={canvasRef}
             width={WIDTH}
           />
@@ -205,23 +294,82 @@ export function RenderDialog({ projectId, onClose }: { projectId: string; onClos
               src={aiImage}
             />
           )}
-          {!hasPicture && (
+          {(state === 'preparing' || state === 'failed') && (
             <div className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-white/80">
-              {state === 'failed'
-                ? t('renderFailed')
-                : state === 'idle'
-                  ? t('renderHint')
-                  : t('renderPreparing')}
+              {t(state === 'failed' ? 'renderFailed' : 'renderPreparing')}
             </div>
           )}
         </div>
+        {aiming && (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2" data-testid="render-aim">
+            {spots > 1 && (
+              <div className="flex items-center gap-1">
+                <span className="mr-1 text-muted-foreground text-xs">{t('renderSpot')}</span>
+                {Array.from({ length: spots }, (_, i) => (
+                  <button
+                    aria-pressed={spot === i}
+                    className={`${BUTTON} aria-pressed:border-primary aria-pressed:bg-primary/20`}
+                    // biome-ignore lint/suspicious/noArrayIndexKey: the number is the identity
+                    key={i}
+                    onClick={() => {
+                      studioRef.current?.stand(i)
+                      setSpot(i)
+                    }}
+                    type="button"
+                  >
+                    {i + 1}
+                  </button>
+                ))}
+              </div>
+            )}
+            <div className="flex items-center gap-1">
+              {STEPS.map(([label, Icon, step]) => (
+                <button
+                  aria-label={t(label)}
+                  className={`${BUTTON} px-2`}
+                  key={label}
+                  onClick={() => {
+                    studioRef.current?.move(step[0], step[1], step[2])
+                    setSpot(null)
+                  }}
+                  title={t(label)}
+                  type="button"
+                >
+                  <Icon className="h-4 w-4" />
+                </button>
+              ))}
+            </div>
+            <div className="flex items-center gap-1">
+              {(['day', 'night'] as const).map((key) => (
+                <button
+                  aria-pressed={daylight === key}
+                  className={`${BUTTON} aria-pressed:border-primary aria-pressed:bg-primary/20`}
+                  key={key}
+                  onClick={() => {
+                    setDaylight(key)
+                    studioRef.current?.light(key)
+                  }}
+                  type="button"
+                >
+                  {key === 'day' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+                  {t(key === 'day' ? 'renderDay' : 'renderNight')}
+                </button>
+              ))}
+            </div>
+            <span className="text-muted-foreground text-xs">{t('renderAim')}</span>
+          </div>
+        )}
         <div className="flex flex-wrap items-center gap-2">
           {rooms.length > 1 && (
             <select
               aria-label={t('byRooms')}
               className="h-9 rounded-lg border border-border bg-background px-2.5 text-sm"
-              disabled={state === 'running' || state === 'preparing' || state === 'denoising'}
-              onChange={(event) => setRoom(Number(event.target.value))}
+              disabled={!aiming && state !== 'done' && state !== 'failed'}
+              onChange={(event) => {
+                setAiImage(null)
+                setSaving('idle')
+                setRoom(Number(event.target.value))
+              }}
               value={room}
             >
               {rooms.map((choice) => (
@@ -232,22 +380,18 @@ export function RenderDialog({ projectId, onClose }: { projectId: string; onClos
             </select>
           )}
           {state === 'running' ? (
-            <button className={BUTTON} onClick={() => jobRef.current?.stop()} type="button">
+            <button className={BUTTON} onClick={() => studioRef.current?.stop()} type="button">
               <Square className="h-4 w-4" /> {t('stop')}
+            </button>
+          ) : state === 'done' ? (
+            <button className={BUTTON} onClick={aim} type="button">
+              {t('renderAgain')}
             </button>
           ) : (
             <button
-              className={BUTTON}
-              disabled={state === 'preparing' || state === 'denoising'}
-              onClick={() => {
-                // A canvas keeps its GL context for life, so every run gets a new one.
-                jobRef.current?.dispose()
-                jobRef.current = null
-                setAiImage(null)
-                setSaving('idle')
-                setAttempt((n) => n + 1)
-                requestAnimationFrame(() => void start())
-              }}
+              className={`${BUTTON} border-primary bg-primary text-primary-foreground hover:bg-primary/90`}
+              disabled={!aiming}
+              onClick={() => void trace()}
               type="button"
             >
               {t('renderStart')}
@@ -287,39 +431,33 @@ export function RenderDialog({ projectId, onClose }: { projectId: string; onClos
             </span>
           )}
         </div>
-        <div className="flex flex-col gap-2 border-border border-t pt-3">
-          <div className="flex items-center gap-2 font-medium text-sm">
-            <Sparkles className="h-4 w-4" /> {t('aiStyle')}
+        {aiReady && (
+          <div className="flex flex-col gap-2 border-border border-t pt-3">
+            <div className="flex items-center gap-2 font-medium text-sm">
+              <Sparkles className="h-4 w-4" /> {t('aiStyle')}
+            </div>
+            <div className="flex gap-2">
+              <input
+                aria-label={t('aiPrompt')}
+                className="h-9 flex-1 rounded-lg border border-border bg-background px-3 text-sm"
+                maxLength={600}
+                onChange={(event) => setPrompt(event.target.value)}
+                placeholder={t('aiPrompt')}
+                value={prompt}
+              />
+              <button
+                className={BUTTON}
+                disabled={state !== 'done' || !prompt.trim() || aiState === 'running'}
+                onClick={() => void restyle()}
+                type="button"
+              >
+                {aiState === 'running' ? t('aiRunning') : t('aiRun')}
+              </button>
+            </div>
+            {aiState === 'failed' && <p className="text-destructive text-xs">{t('aiFailed')}</p>}
+            <p className="text-muted-foreground text-xs">{t('aiNotice')}</p>
           </div>
-          {aiReady ? (
-            <>
-              <div className="flex gap-2">
-                <input
-                  aria-label={t('aiPrompt')}
-                  className="h-9 flex-1 rounded-lg border border-border bg-background px-3 text-sm"
-                  maxLength={600}
-                  onChange={(event) => setPrompt(event.target.value)}
-                  placeholder={t('aiPrompt')}
-                  value={prompt}
-                />
-                <button
-                  className={BUTTON}
-                  disabled={state !== 'done' || !prompt.trim() || aiState === 'running'}
-                  onClick={() => void restyle()}
-                  type="button"
-                >
-                  {aiState === 'running' ? t('aiRunning') : t('aiRun')}
-                </button>
-              </div>
-              {aiState === 'failed' && <p className="text-destructive text-xs">{t('aiFailed')}</p>}
-              <p className="text-muted-foreground text-xs">{t('aiNotice')}</p>
-            </>
-          ) : (
-            <p className="text-muted-foreground text-xs">
-              {aiReady === null ? t('loading') : t('aiOff')}
-            </p>
-          )}
-        </div>
+        )}
       </div>
     </div>,
     document.body,

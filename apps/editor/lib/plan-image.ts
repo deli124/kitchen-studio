@@ -35,16 +35,45 @@ export async function planJpeg(file: Blob): Promise<Blob> {
 
 export type GrayPlan = { gray: Uint8Array; width: number; height: number }
 
-export async function planGray(url: string): Promise<GrayPlan> {
-  const response = await fetch(url)
-  if (!response.ok) throw new Error(`Plan ${response.status}`)
-  const { canvas, context } = await draw(await response.blob(), TRACED_SIDE)
+export async function planGray(picture: Blob): Promise<GrayPlan> {
+  const { canvas, context } = await draw(picture, TRACED_SIDE)
   const { width, height } = canvas
   const { data } = context.getImageData(0, 0, width, height)
   const gray = new Uint8Array(width * height)
   for (let i = 0; i < gray.length; i++)
     gray[i] = data[i * 4]! * 0.299 + data[i * 4 + 1]! * 0.587 + data[i * 4 + 2]! * 0.114
   return { gray, width, height }
+}
+
+/** Where the picture lies and how big it is, once a length on it is known. */
+export function placedPlan({
+  plan,
+  metersPerPixel,
+  mark,
+  length,
+}: {
+  plan: GrayPlan
+  metersPerPixel: number
+  mark: [{ x: number; y: number }, { x: number; y: number }]
+  length: number
+}) {
+  const onFloor = ({ x, y }: { x: number; y: number }): [number, number] => [
+    (x - plan.width / 2) * metersPerPixel,
+    (y - plan.height / 2) * metersPerPixel,
+  ]
+  return {
+    position: [0, 0, 0] as [number, number, number],
+    rotation: [0, 0, 0] as [number, number, number],
+    scale: (plan.width * metersPerPixel) / GUIDE_WIDTH,
+    scaleReference: {
+      start: onFloor(mark[0]),
+      end: onFloor(mark[1]),
+      realLengthMeters: length,
+      measuredLengthUnits: length,
+      metersPerUnit: 1,
+      label: '',
+    },
+  }
 }
 
 /** Walls, doors and windows of a plan picture, where that picture lies on the floor. */

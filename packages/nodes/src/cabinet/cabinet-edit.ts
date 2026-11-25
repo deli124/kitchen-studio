@@ -1,10 +1,16 @@
-import type { AnyNodeId, CabinetModuleNode, CabinetNode } from '@pascal-app/core'
+import type { AnyNode, AnyNodeId, CabinetModuleNode, CabinetNode } from '@pascal-app/core'
 import { createSceneApi, useScene } from '@pascal-app/core'
 import { applyCabinetModuleInsertion, cabinetModuleForRunInsertion } from './insertion'
 import { cabinetModulePanelContext } from './panel-context'
 import { cabinetModuleSupportsPresets } from './panel-visibility'
 import { type CabinetPresetId, cabinetPresetById } from './presets'
-import { moduleMaxX, moduleMinX, planRunModuleInsertion, runWallConstraints } from './run-layout'
+import {
+  moduleMaxX,
+  moduleMinX,
+  planRunModuleInsertion,
+  runWallConstraints,
+  sortRunModules,
+} from './run-layout'
 import {
   addWallChildAbove,
   applyCabinetModuleFrontPatch,
@@ -32,6 +38,7 @@ import {
   clampCabinetCarcassHeightForStack,
   isHoodCompartmentType,
   minCabinetCarcassHeightForStack,
+  stackForCabinet,
 } from './stack'
 import { MIN_PRACTICAL_TOP_CABINET_HEIGHT } from './validation'
 
@@ -177,11 +184,17 @@ export function setCabinetStack(
   return updateCabinet(id, patch)
 }
 
-export function applyCabinetPreset(id: AnyNodeId, presetId: CabinetPresetId): boolean {
+/** `width` keeps the cabinet's own size where the new kind fits it. */
+export function applyCabinetPreset(
+  id: AnyNodeId,
+  presetId: CabinetPresetId,
+  width?: number,
+): boolean {
   const node = cabinetOf(id)
   if (node?.type !== 'cabinet-module' || !cabinetModuleSupportsPresets(node)) return false
   const context = contextOf(node)
-  const patch = cabinetPresetById(presetId).createPatch(context?.parentRun)
+  const preset = cabinetPresetById(presetId).createPatch(context?.parentRun)
+  const patch = width === undefined ? preset : { ...preset, width }
   const reflowModule = context?.reflowModule
   const next: Partial<CabinetModuleNode> = {
     ...patch,
@@ -294,6 +307,13 @@ export function planCabinetBeside({
     }),
     run,
   )
+  const row = sortRunModules(modules)
+  const atEnd = node.id === (side === 'left' ? row[0] : row.at(-1))?.id
+  const wall = runWallConstraints(run, modules, nodes, { widthGrowth: module.width })[side]
+  const pinned = cornerPinnedEndsForRun(modules)
+  // Past the end of the row there may be a wall, or the leg of a corner.
+  if (atEnd && (pinned[side] || (wall.constrained && wall.slack < module.width - 1e-4)))
+    return { module, plan: { ok: false as const, reason: 'no-space' as const } }
   const plan = planRunModuleInsertion({
     modules,
     insertion: module,
@@ -307,7 +327,69 @@ export function planCabinetBeside({
   return { module, plan }
 }
 
-/** Adds a cabinet next to another one. Null when the row has no room for it. */
+const SPLIT_WIDTH = 0.3
+
+/**
+ * A new cabinet in a row without gaps: it takes its width from the one it stands by when that is
+ * a wide storage cabinet, or else from the widest one. Both ends of the row stay where they are.
+ */
+function splitForCabinet(
+  node: CabinetModuleNode,
+  run: CabinetNode,
+  side: 'left' | 'right',
+  module: CabinetModuleNode,
+): AnyNodeId | null {
+  const { nodes } = useScene.getState()
+  const row = sortRunModules(cabinetModulesForRun(run, nodes))
+  const start = moduleMinX(row[0]!)
+  const length = moduleMaxX(row.at(-1)!) - start
+  if (Math.abs(row.reduce((sum, m) => sum + m.width, 0) - length) > 0.002) return null
+  const donor = row
+    .filter(
+      (m) =>
+        m.moduleKind === 'standard' &&
+        m.width >= SPLIT_WIDTH * 2 - 1e-6 &&
+        stackForCabinet(m).every((c) => ['door', 'drawer', 'shelf'].includes(c.type)),
+    )
+    .sort((a, b) => Number(b.id === node.id) - Number(a.id === node.id) || b.width - a.width)[0]
+  if (!donor) return null
+  const pinned = cornerPinnedEndsForRun(row)
+  // Nothing goes between a corner and the cabinet that leads into it.
+  const index = Math.min(
+    Math.max(
+      row.findIndex((m) => m.id === node.id) + (side === 'right' ? 1 : 0),
+      pinned.left ? 1 : 0,
+    ),
+    row.length - (pinned.right ? 1 : 0),
+  )
+  const api = createSceneApi(useScene)
+  let x = start
+  const place = (width: number) => {
+    x += width
+    return Math.round((x - width / 2) * 1e6) / 1e6
+  }
+  for (const m of [...row.slice(0, index), null, ...row.slice(index)]) {
+    if (m === null) {
+      api.upsert(
+        {
+          ...module,
+          width: SPLIT_WIDTH,
+          position: [place(SPLIT_WIDTH), module.position[1], module.position[2]],
+        },
+        run.id as AnyNodeId,
+      )
+      continue
+    }
+    const width = m.id === donor.id ? Math.round((m.width - SPLIT_WIDTH) * 1e6) / 1e6 : m.width
+    const position: CabinetModuleNode['position'] = [place(width), m.position[1], m.position[2]]
+    api.update(m.id as AnyNodeId, { width, position } as Partial<AnyNode>)
+    const above = m.id === donor.id ? wallChildOf(m, api.nodes()) : undefined
+    if (above) api.update(above.id as AnyNodeId, { width } as Partial<AnyNode>)
+  }
+  return module.id as AnyNodeId
+}
+
+/** Adds a cabinet next to another one. Null when the row has no room for it, even after a split. */
 export function addCabinetBeside(
   id: AnyNodeId,
   side: 'left' | 'right',
@@ -318,11 +400,16 @@ export function addCabinetBeside(
   const run = node.parentId ? cabinetOf(node.parentId as AnyNodeId) : undefined
   if (run?.type !== 'cabinet') return null
   const { module, plan } = planCabinetBeside({ node, run, side, presetId })
-  if (!plan.ok) return null
   const api = createSceneApi(useScene)
-  const added = applyCabinetModuleInsertion({ module, plan, run, sceneApi: api })
+  const added = plan.ok
+    ? applyCabinetModuleInsertion({ module, plan, run, sceneApi: api })
+    : splitForCabinet(node, run, side, module)
   if (!added) return null
-  syncCornerRunsFromRunSources({ run: api.get<CabinetNode>(run.id) ?? run, sceneApi: api })
+  syncCornerRunsFromRunSources({
+    run: api.get<CabinetNode>(run.id) ?? run,
+    sceneApi: api,
+    baseLayout: 'width-only',
+  })
   bumpCabinetRunLayoutRevision(api, run)
   return added as AnyNodeId
 }

@@ -24,6 +24,7 @@ import { NodeIconImage } from '../node-icon-image'
 import { resolveActiveExtension, toggleCard } from '../../../lib/inspector-card-mode'
 import { cn } from '../../../lib/utils'
 import { useInspectorExpanded } from '../../../lib/inspector-expanded'
+import { useSimpleMode } from '../../../store/use-simple-mode'
 import { ActionButton, ActionGroup } from '../controls/action-button'
 import { PanelSection } from '../controls/panel-section'
 import { ErrorBoundary } from '../primitives/error-boundary'
@@ -122,6 +123,7 @@ export function PanelWrapper({
   const inStack = useInRightStack()
   const contextFooter = useContext(InspectorFooterContext)
   const inspectedIds = useContext(InspectedNodesContext)
+  const simple = useSimpleMode((s) => s.simple)
   const resolvedFooter = footer ?? contextFooter
 
   const panelRef = useRef<HTMLDivElement>(null)
@@ -432,7 +434,7 @@ export function PanelWrapper({
                 </div>
               )}
               {children}
-              {inspectedIds.length > 0 && (
+              {inspectedIds.length > 0 && !simple && (
                 <PanelSection title={i18n._({ id: 'editor.panels.panelWrapper.collections', message: 'Collections' })}>
                   <ActionGroup>
                     <CollectionsPopover nodeIds={inspectedIds}>

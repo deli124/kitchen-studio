@@ -234,13 +234,20 @@ export function planCabinetPresetReflow({
   const rightCornerAnchored = Boolean(
     sortedModules.at(-1) && hasLinkedCornerRun(sortedModules.at(-1)!),
   )
+  // A leg round the corner stands between the end of the row and the wall behind it.
+  const behindLeg = runWallConstraints(
+    parentRun,
+    modules,
+    scene.nodes as Record<AnyNodeId, AnyNode>,
+    { widthGrowth: parentRun.depth + 0.05 },
+  )
   const effectiveWallConstraints = {
     left:
-      leftCornerAnchored && wallConstraints.left.constrained
+      leftCornerAnchored && behindLeg.left.constrained
         ? { constrained: true, slack: 0 }
         : wallConstraints.left,
     right:
-      rightCornerAnchored && wallConstraints.right.constrained
+      rightCornerAnchored && behindLeg.right.constrained
         ? { constrained: true, slack: 0 }
         : wallConstraints.right,
   }

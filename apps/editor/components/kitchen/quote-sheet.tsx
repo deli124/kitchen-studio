@@ -120,6 +120,7 @@ export function QuoteSheet({ project, today }: { project: KitchenProject; today:
                       {t(`l_${line.key}` as MessageKey)}
                       {line.thickness ? ` ${line.thickness} ${t('mm')}` : ''}
                       {line.materialId ? `: ${material(line.key, line.materialId) ?? ''}` : ''}
+                      {book.brands[line.key] ? ` (${book.brands[line.key]})` : ''}
                     </td>
                     <td className="ks-num">
                       {formatQty(lang, line.qty)} {t(`u_${line.unit}`)}

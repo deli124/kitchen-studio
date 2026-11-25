@@ -440,6 +440,142 @@ try {
       (await call(NOBODY, 'GET', `${p(one)}/0`)).status === 404,
   )
 
+  // Money received, what customers did, the contract and the floor plan pictures.
+  const patchOrder = (body: unknown, by = ownerA) =>
+    call(by, 'PATCH', `/api/kitchen/options/${id}`, body)
+  const readOrder = async () =>
+    (
+      (await (await call(ownerA, 'GET', `/api/kitchen/options/${id}`)).json()) as {
+        order: { paid: number; payments: { id: string }[]; status: string }
+      }
+    ).order
+  const payment = (key: string, amount: number) => ({
+    id: key,
+    date: '2026-12-01',
+    amount,
+    method: 'kaspi',
+    note: '',
+  })
+  await patchOrder({ paid: 500 })
+  check('a bare sum counts while there is no list', (await readOrder()).paid === 500)
+  check(
+    'staff record payments',
+    (await patchOrder({ payments: [payment('a', 1000), payment('b', 250)] }, staffA)).status ===
+      200,
+  )
+  check('payments add up', (await readOrder()).paid === 1250)
+  await patchOrder({ paid: 9 })
+  check('the list is the truth', (await readOrder()).paid === 1250)
+  for (const [name, wrong] of [
+    ['negative', payment('c', -5)],
+    ['endless', { ...payment('c', 5), amount: 1e12 }],
+    ['undated nonsense', { ...payment('c', 5), date: 'soon' }],
+    ['unknown method', { ...payment('c', 5), method: 'crypto' }],
+    ['markup id', { ...payment('c', 5), id: '<b>' }],
+  ] as const)
+    check(
+      `no ${name} payment`,
+      (await patchOrder({ payments: [wrong] })).status === 400 && (await readOrder()).paid === 1250,
+    )
+  const whole = await (await call(ownerA, 'GET', `/api/kitchen/options/${id}`)).json()
+  await call(ownerA, 'PUT', `/api/kitchen/options/${id}`, {
+    ...(whole as object),
+    order: { ...(whole as { order: object }).order, paid: 1, payments: [] },
+    actual: { hinge: 20 },
+  })
+  check('saving a quote does not touch the payments', (await readOrder()).payments.length === 2)
+  const events = async (by: Who) =>
+    (
+      (await (await call(by, 'GET', '/api/kitchen/activity')).json()) as {
+        events?: { kind: string; project: string; customer: string }[]
+      }
+    ).events
+  for (const by of [ownerA, staffA]) {
+    const seen = await events(by)
+    check(
+      'the shop sees that a customer accepted',
+      seen?.[0]?.kind === 'accepted' &&
+        seen[0].project === id &&
+        /^Customer/.test(seen[0].customer),
+      seen,
+    )
+  }
+  check('another shop sees none of it', (await events(ownerB))?.length === 0)
+  check(
+    'a stranger sees no activity',
+    (await call(NOBODY, 'GET', '/api/kitchen/activity')).status === 401,
+  )
+  check(
+    'the customers’ doings are on the home page',
+    /data-testid="activity"/.test(await (await call(ownerA, 'GET', '/')).text()),
+  )
+  const contract = async (by: Who) => {
+    const response = await call(by, 'GET', `/contract/${id}`)
+    return { status: response.status, text: await response.text() }
+  }
+  for (const by of [ownerA, staffA]) {
+    const { status, text } = await contract(by)
+    check(
+      'a contract names the shop, the customer and the accepted price',
+      status === 200 &&
+        text.includes('Company A') &&
+        /Customer \d/.test(text) &&
+        text.includes(String(two.total)),
+      status,
+    )
+    check('a contract holds no purchase price', !/7777|marginPercent/.test(text))
+  }
+  check('no contract for another shop', (await contract(ownerB)).status === 404)
+  check('no contract for a stranger', (await contract(NOBODY)).status >= 300)
+  const planReply = await call(staffA, 'POST', '/api/kitchen/plans', jpeg)
+  check('staff upload a floor plan', planReply.status === 200, planReply.status)
+  const planUrl = ((await planReply.json()) as { url: string }).url
+  check(
+    'one picture is kept once',
+    ((await (await call(ownerA, 'POST', '/api/kitchen/plans', jpeg)).json()) as { url: string })
+      .url === planUrl,
+  )
+  const planRead = await call(ownerA, 'GET', planUrl)
+  check(
+    'the plan opens inside the shop',
+    planRead.headers.get('content-type') === 'image/jpeg' &&
+      planRead.headers.get('x-content-type-options') === 'nosniff',
+  )
+  check('another shop cannot open it', (await call(ownerB, 'GET', planUrl)).status === 404)
+  check('a stranger cannot open it', (await call(NOBODY, 'GET', planUrl)).status === 401)
+  check(
+    'a stranger cannot upload',
+    (await call(NOBODY, 'POST', '/api/kitchen/plans', jpeg)).status === 401,
+  )
+  for (const [name, bytes, status] of [
+    ['markup', new TextEncoder().encode(`<svg onload=alert(1)>${' '.repeat(200)}`), 400],
+    ['nothing', new Uint8Array(0), 400],
+    ['a huge file', new Uint8Array(4 * 1024 * 1024 + 1).fill(0xff), 413],
+  ] as const)
+    check(
+      `no plan from ${name}`,
+      (await call(ownerA, 'POST', '/api/kitchen/plans', bytes)).status === status,
+    )
+  for (const name of [
+    '..%2fprices.json',
+    'x.jpg',
+    `${'0'.repeat(32)}.jpg`,
+    `${'0'.repeat(32)}.svg`,
+  ])
+    check(
+      `no plan ${name}`,
+      (await call(ownerA, 'GET', `/api/kitchen/plans/${name}`)).status === 404,
+    )
+  for (const [name, change] of [
+    ['a brand too long', { brands: { hinge: 'x'.repeat(81) } }],
+    ['a brand under a strange key', { brands: { 'a b': 'x' } }],
+    ['a contract over 100 %', { contract: { ...SAMPLE_PRICE_BOOK.contract, prepayPercent: 101 } }],
+  ] as const)
+    check(
+      `refused: ${name}`,
+      (await call(ownerA, 'PUT', '/api/kitchen/prices', { ...book, ...change })).status === 400,
+    )
+
   // Shop B, the administrator and a stranger get nothing of shop A's.
   const reads = [
     `/api/kitchen/renders/${id}/${picture}`,
@@ -450,12 +586,15 @@ try {
     `/api/scenes/${id}/public`,
     `/api/scenes/${id}/share`,
     `/api/kitchen/ar/${id}`,
+    planUrl,
   ]
   const pages = [
     '/projects',
     '/customers',
     '/materials',
     `/drawings/${id}`,
+    `/contract/${id}`,
+    `/compare/${id}`,
     `/project/${id}`,
     `/quote/${id}`,
     `/cutlist/${id}`,
@@ -497,6 +636,7 @@ try {
       ['DELETE', `/api/scenes/${id}`, undefined],
       ['PUT', `/api/kitchen/options/${id}`, options],
       ['PATCH', `/api/kitchen/options/${id}`, { status: 'lost' }],
+      ['PATCH', `/api/kitchen/options/${id}`, { payments: [] }],
       ['POST', `/api/kitchen/ar/${id}`, glb()],
       ['POST', `/api/kitchen/proposals/${id}`, good],
       ['PATCH', `/api/kitchen/proposals/${id}`, { revoke: 2 }],

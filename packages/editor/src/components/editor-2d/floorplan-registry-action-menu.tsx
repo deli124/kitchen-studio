@@ -39,6 +39,7 @@ import useInteractionScope, {
   useIsCurveReshape,
   useMovingNode,
 } from '../../store/use-interaction-scope'
+import { useSimpleMode } from '../../store/use-simple-mode'
 import { NodeActionMenu } from '../editor/node-action-menu'
 import { startZoneRoomTransform } from '../editor/room-controls'
 import { IconRefGlyph } from '../ui/icon-ref'
@@ -96,7 +97,7 @@ function collectQuickActionNodes(
   if (!selectedId) return null
   const selected = nodes[selectedId as AnyNodeId]
   const def = selected ? nodeRegistry.get(selected.type) : undefined
-  if (!def?.quickActions) return null
+  if (!def?.quickActions || useSimpleMode.getState().simple) return null
   return collectQuickActionNodeScope(nodes, selectedId, def.quickActionNodeScope)
 }
 

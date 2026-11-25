@@ -128,7 +128,11 @@ export async function writeOrder(
   const dir = kitchenDir ?? (await kitchenDataDir())
   return inOrder(join(/*turbopackIgnore: true*/ dir, id), async () => {
     const current = await readOptions(id, dir)
-    const next = ProjectOptionsSchema.parse({ ...current, order: { ...current.order, ...patch } })
+    const order = { ...current.order, ...patch }
+    // The list of payments is the truth; a bare sum counts only where there is no list yet.
+    if (order.payments.length > 0 || patch.payments)
+      order.paid = order.payments.reduce((sum, payment) => sum + payment.amount, 0)
+    const next = ProjectOptionsSchema.parse({ ...current, order })
     await writeJson(join(/*turbopackIgnore: true*/ dir, 'projects', `${id}.json`), next)
     return next
   })

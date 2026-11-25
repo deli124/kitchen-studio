@@ -53,6 +53,7 @@ import useInteractionScope, {
   useEndpointReshape,
   useIsCurveReshape,
 } from '../../store/use-interaction-scope'
+import { useSimpleMode } from '../../store/use-simple-mode'
 import { IconRefGlyph } from '../ui/icon-ref'
 import { duplicateNodeAndPickUp } from './duplicate-node'
 import { formatMeasurement, MeasurementPill } from './measurement-pill'
@@ -205,7 +206,7 @@ function collectQuickActionNodes(
   if (!selectedId) return null
   const selected = nodes[selectedId as AnyNodeId]
   const def = selected ? nodeRegistry.get(selected.type) : undefined
-  if (!def?.quickActions) return null
+  if (!def?.quickActions || useSimpleMode.getState().simple) return null
   return collectQuickActionNodeScope(nodes, selectedId, def.quickActionNodeScope)
 }
 

@@ -1,10 +1,10 @@
 'use client'
 
-import type { MessageKey } from '@kitchen/quote'
 import {
   type AnyNode,
   type AnyNodeId,
   DoorNode,
+  emitter,
   GuideNode,
   runAsSingleSceneHistoryStep,
   useScene,
@@ -16,18 +16,18 @@ import {
   BuildPanelRoomsSection,
   BuildToolGrid,
   BuildToolTile,
-  guideEmitter,
   selectWallDrawVariant,
   useEditor,
   useWallDrawVariant,
 } from '@pascal-app/editor'
 import { useViewer } from '@pascal-app/viewer'
-import { Eye, EyeOff, ImageUp, Ruler, Trash2, Undo2, Wand2 } from 'lucide-react'
+import { Eye, EyeOff, ImageUp, Ruler, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { activateBuildTool } from '@/lib/build-palette'
-import { planGray, planJpeg, tracedNodes } from '@/lib/plan-image'
+import { placedPlan, planJpeg, tracedNodes } from '@/lib/plan-image'
 import { useT } from './lang'
+import { type PlanAnswer, PlanDialog } from './plan-dialog'
 
 const BUTTON =
   'flex min-h-9 items-center justify-center gap-2 rounded-lg border border-border px-3 text-sm transition-colors hover:bg-accent disabled:opacity-40'
@@ -43,34 +43,65 @@ export function HousePanel() {
   const mode = useEditor((s) => s.mode)
   const tool = useEditor((s) => s.tool)
   const variant = useWallDrawVariant()
-  const [busy, setBusy] = useState(false)
-  const [problem, setProblem] = useState<MessageKey | null>(null)
+  const [source, setSource] = useState<{ blob: Blob; name: string } | null>(null)
+  const [problem, setProblem] = useState(false)
   const file = useRef<HTMLInputElement>(null)
 
-  const upload = async (picked: File) => {
-    if (!levelId) return
-    setBusy(true)
-    setProblem(null)
+  const again = async () => {
+    if (!guide) return
+    setProblem(false)
     try {
-      const response = await fetch('/api/kitchen/plans', {
-        method: 'POST',
-        headers: { 'Content-Type': 'image/jpeg' },
-        body: await planJpeg(picked),
-      })
+      const response = await fetch(guide.url)
       if (!response.ok) throw new Error(String(response.status))
-      const { url } = (await response.json()) as { url: string }
-      useScene
-        .getState()
-        .createNode(
-          GuideNode.parse({ name: picked.name.slice(0, 80), url, opacity: 60 }),
-          levelId as AnyNodeId,
-        )
-      useEditor.getState().showView('2d')
+      setSource({ blob: await response.blob(), name: guide.name ?? '' })
     } catch (error) {
       console.error('[plan]', error)
-      setProblem('h_badPicture')
+      setProblem(true)
     }
-    setBusy(false)
+  }
+  const build = async (answer: PlanAnswer) => {
+    if (!levelId || !source) return
+    const url = guide?.url ?? (await upload(source.blob))
+    const placed = placedPlan(answer)
+    const { walls, openings } = answer.walls
+      ? tracedNodes(placed, answer.plan, answer.ceiling, answer.shade)
+      : { walls: [], openings: [] }
+    const scene = useScene.getState()
+    runAsSingleSceneHistoryStep(useScene, () => {
+      if (guide) scene.updateNode(guide.id as AnyNodeId, placed)
+      else {
+        const made = GuideNode.parse({
+          name: source.name.slice(0, 80),
+          url,
+          opacity: 50,
+          ...placed,
+        })
+        scene.createNode(made, levelId as AnyNodeId)
+        // A stray drag must not move the picture away from the walls traced from it.
+        useEditor.getState().setGuideLocked(made.id, true)
+      }
+      if (walls.length === 0) return
+      scene.createNodes(
+        walls.map((wall) => ({
+          node: WallNode.parse(wall) as AnyNode,
+          parentId: levelId as AnyNodeId,
+        })),
+      )
+      scene.createNodes(
+        openings.map(({ kind, ...opening }) => ({
+          node: (kind === 'door' ? DoorNode : WindowNode).parse(opening) as AnyNode,
+          parentId: opening.wallId as AnyNodeId,
+        })),
+      )
+      // Rooms found between the walls come with English names.
+      for (const zone of Object.values(useScene.getState().nodes)) {
+        const number = zone.type === 'zone' && /^Room (\d+)$/.exec(zone.name ?? '')?.[1]
+        if (number) scene.updateNode(zone.id as AnyNodeId, { name: `${t('h_room')} ${number}` })
+      }
+    })
+    setSource(null)
+    look(answer.plan.width * answer.metersPerPixel, answer.plan.height * answer.metersPerPixel)
+    useEditor.getState().showView(walls.length > 0 ? '3d' : '2d')
   }
 
   return (
@@ -83,30 +114,39 @@ export function HousePanel() {
           onChange={(event) => {
             const picked = event.currentTarget.files?.[0]
             event.currentTarget.value = ''
-            if (picked) void upload(picked)
+            setProblem(false)
+            if (picked) setSource({ blob: picked, name: picked.name })
           }}
           ref={file}
           type="file"
         />
         {guide ? (
-          <PlanSteps guide={guide} />
+          <>
+            <button className={BUTTON} onClick={() => void again()} type="button">
+              <Ruler className="h-4 w-4" /> {t('h_rescale')}
+            </button>
+            <Backdrop guide={guide} />
+          </>
         ) : (
           <>
             <p className="text-muted-foreground text-xs">{t('h_fromPlanHint')}</p>
             <button
               className={BUTTON}
-              disabled={busy || !levelId}
+              disabled={!levelId}
               onClick={() => file.current?.click()}
               type="button"
             >
-              <ImageUp className="h-4 w-4" /> {t(busy ? 'loading' : 'h_upload')}
+              <ImageUp className="h-4 w-4" /> {t('h_upload')}
             </button>
           </>
         )}
         {problem && (
           <p className="text-destructive text-xs" role="alert">
-            {t(problem)}
+            {t('h_badPicture')}
           </p>
+        )}
+        {source && (
+          <PlanDialog onClose={() => setSource(null)} onDone={build} source={source.blob} />
         )}
       </section>
       <BuildPanelRoomsSection
@@ -132,191 +172,58 @@ export function HousePanel() {
   )
 }
 
-function PlanSteps({ guide }: { guide: GuideNode }) {
+async function upload(picture: Blob): Promise<string> {
+  const response = await fetch('/api/kitchen/plans', {
+    method: 'POST',
+    headers: { 'Content-Type': 'image/jpeg' },
+    body: await planJpeg(picture),
+  })
+  if (!response.ok) throw new Error(`Plan ${response.status}`)
+  return ((await response.json()) as { url: string }).url
+}
+
+/** The whole plan, from above and square to the paper. */
+function look(width: number, depth: number) {
+  const reach = Math.max(width, depth * 1.3)
+  emitter.emit('camera-controls:apply-pose', {
+    position: [0, reach * 0.95, reach * 0.8],
+    target: [0, 0, 0],
+    projection: 'perspective',
+  })
+}
+
+function Backdrop({ guide }: { guide: GuideNode }) {
   const { t } = useT()
-  const scaling = useEditor((s) => s.referenceScaleActiveGuideId === guide.id)
-  const scaled = guide.scaleReference !== null
   const update = (patch: Partial<GuideNode>) =>
     useScene.getState().updateNode(guide.id as AnyNodeId, patch)
   return (
-    <>
-      <Step done={scaled} n={1} title={t('h_scale')}>
-        <p className="text-muted-foreground text-xs">{t('h_scaleHint')}</p>
-        <button
-          className={BUTTON}
-          onClick={() => {
-            if (scaling) return guideEmitter.emit('guide:cancel-reference-scale')
-            useEditor.getState().showView('2d')
-            guideEmitter.emit('guide:set-reference-scale', { guideId: guide.id })
-          }}
-          type="button"
-        >
-          <Ruler className="h-4 w-4" />
-          {scaling
-            ? t('cancel')
-            : scaled
-              ? `${guide.scaleReference!.realLengthMeters.toFixed(2)} ${t('u_m')} · ${t('h_again')}`
-              : t('h_scale')}
-        </button>
-      </Step>
-      <Step done={false} n={2} title={t('h_walls')}>
-        <Trace disabled={!scaled} guide={guide} />
-      </Step>
-      <label className="flex items-center gap-2 text-xs">
-        <span className="shrink-0 text-muted-foreground">{t('h_opacity')}</span>
-        <input
-          className="min-w-0 flex-1 accent-primary"
-          max={100}
-          min={10}
-          onChange={(event) => update({ opacity: Number(event.target.value) })}
-          type="range"
-          value={guide.opacity}
-        />
-        <button
-          aria-label={t(guide.visible === false ? 'h_show' : 'h_hide')}
-          className="rounded-lg p-2 hover:bg-accent"
-          onClick={() => update({ visible: guide.visible === false })}
-          type="button"
-        >
-          {guide.visible === false ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-        </button>
-        <button
-          aria-label={t('remove')}
-          className="rounded-lg p-2 text-destructive hover:bg-accent"
-          onClick={() => {
-            useEditor.getState().setSelectedReferenceId(null)
-            useScene.getState().deleteNode(guide.id as AnyNodeId)
-          }}
-          type="button"
-        >
-          <Trash2 className="h-4 w-4" />
-        </button>
-      </label>
-    </>
-  )
-}
-
-function Trace({ guide, disabled }: { guide: GuideNode; disabled: boolean }) {
-  const { t } = useT()
-  const [busy, setBusy] = useState(false)
-  const [found, setFound] = useState<number | null>(null)
-  const [ceiling, setCeiling] = useState('2700')
-  /** Darker or lighter than what the picture suggests by itself. */
-  const [shade, setShade] = useState(0)
-  const run = async () => {
-    setBusy(true)
-    try {
-      const { walls, openings } = tracedNodes(
-        guide,
-        await planGray(guide.url),
-        Math.min(4, Math.max(2.2, Number(ceiling) / 1000 || 2.7)),
-        shade,
-      )
-      setFound(walls.length)
-      if (walls.length > 0)
-        runAsSingleSceneHistoryStep(useScene, () => {
-          const scene = useScene.getState()
-          scene.createNodes(
-            walls.map((wall) => ({
-              node: WallNode.parse(wall) as AnyNode,
-              parentId: guide.parentId as AnyNodeId,
-            })),
-          )
-          scene.createNodes(
-            openings.map(({ kind, ...opening }) => ({
-              node: (kind === 'door' ? DoorNode : WindowNode).parse(opening) as AnyNode,
-              parentId: opening.wallId as AnyNodeId,
-            })),
-          )
-        })
-    } catch (error) {
-      console.error('[plan]', error)
-      setFound(0)
-    }
-    setBusy(false)
-  }
-  return (
-    <>
-      <p className="text-muted-foreground text-xs">{t(disabled ? 'h_needScale' : 'h_traceHint')}</p>
-      <div className="flex items-center gap-2 text-xs">
-        <label className="flex min-w-0 flex-1 items-center gap-2">
-          <span className="shrink-0 text-muted-foreground">
-            {t('ceiling')}, {t('mm')}
-          </span>
-          <input
-            className="h-8 w-full min-w-0 rounded-lg border border-border bg-background px-2 tabular-nums"
-            inputMode="numeric"
-            onChange={(event) => setCeiling(event.target.value)}
-            onKeyDown={(event) => event.stopPropagation()}
-            value={ceiling}
-          />
-        </label>
-      </div>
-      <label className="flex items-center gap-2 text-xs">
-        <span className="shrink-0 text-muted-foreground">{t('h_shade')}</span>
-        <input
-          className="min-w-0 flex-1 accent-primary"
-          max={80}
-          min={-80}
-          onChange={(event) => setShade(Number(event.target.value))}
-          step={10}
-          type="range"
-          value={shade}
-        />
-      </label>
+    <div className="flex items-center gap-2 text-xs">
+      <span className="shrink-0 text-muted-foreground">{t('h_opacity')}</span>
+      <input
+        aria-label={t('h_opacity')}
+        className="min-w-0 flex-1 accent-primary"
+        max={100}
+        min={10}
+        onChange={(event) => update({ opacity: Number(event.target.value) })}
+        type="range"
+        value={guide.opacity}
+      />
       <button
-        className={BUTTON}
-        disabled={disabled || busy}
-        onClick={() => void run()}
+        aria-label={t(guide.visible === false ? 'h_show' : 'h_hide')}
+        className="rounded-lg p-2 hover:bg-accent"
+        onClick={() => update({ visible: guide.visible === false })}
         type="button"
       >
-        <Wand2 className="h-4 w-4" /> {t(busy ? 'loading' : 'h_trace')}
+        {guide.visible === false ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
       </button>
-      {found !== null && (
-        <div className="flex items-center justify-between gap-2 text-xs" role="status">
-          <span>{found > 0 ? t('h_found', { n: found }) : t('h_foundNone')}</span>
-          {found > 0 && (
-            <button
-              className="flex items-center gap-1 rounded-lg px-2 py-1 hover:bg-accent"
-              onClick={() => {
-                useScene.temporal.getState().undo()
-                setFound(null)
-              }}
-              type="button"
-            >
-              <Undo2 className="h-3.5 w-3.5" /> {t('h_undo')}
-            </button>
-          )}
-        </div>
-      )}
-    </>
-  )
-}
-
-function Step({
-  n,
-  title,
-  done,
-  children,
-}: {
-  n: number
-  title: string
-  done: boolean
-  children: React.ReactNode
-}) {
-  return (
-    <div className="flex flex-col gap-2">
-      <div className="flex items-center gap-2">
-        <span
-          className={`flex h-5 w-5 items-center justify-center rounded-full text-xs ${
-            done ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'
-          }`}
-        >
-          {done ? '✓' : n}
-        </span>
-        {title}
-      </div>
-      {children}
+      <button
+        aria-label={t('remove')}
+        className="rounded-lg p-2 text-destructive hover:bg-accent"
+        onClick={() => useScene.getState().deleteNode(guide.id as AnyNodeId)}
+        type="button"
+      >
+        <Trash2 className="h-4 w-4" />
+      </button>
     </div>
   )
 }

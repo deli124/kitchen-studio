@@ -4,7 +4,7 @@ import { Group, Mesh } from 'three'
 import { getCabinetCountertopLayout } from '../countertop-layout'
 import { getRunSpans } from '../run-layout'
 import { buildFrontGeometry } from './fronts'
-import { addBox, getCabinetSlotMaterials } from './shared'
+import { addBox, getCabinetSlotMaterials, mirrorMaterial } from './shared'
 import { cutSinkIntoCountertop } from './sink'
 
 export function getRunModules(ctx?: GeometryContext): CabinetModuleNode[] {
@@ -245,9 +245,9 @@ function addSlidingDoors(
       group,
       [doorWidth - SLIDING_FRAME * 2, doorHeight - SLIDING_FRAME * 2, SLIDING_PANEL],
       [x, y, z],
-      fill === 'mirror' ? materials.glass : materials.front,
+      fill === 'mirror' ? mirrorMaterial : materials.front,
       `${name}-${fill}`,
-      fill === 'mirror' ? 'glass' : 'front',
+      fill === 'mirror' ? 'hardware' : 'front',
     )
     for (const side of [-1, 1]) {
       addBox(

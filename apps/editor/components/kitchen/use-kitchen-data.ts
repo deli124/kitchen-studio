@@ -76,7 +76,12 @@ export function useKitchenData(projectId: string) {
 
   const setOrder = useCallback(
     async (patch: Partial<ProjectOptions['order']>) => {
-      setOptionsState((o) => o && { ...o, order: { ...o.order, ...patch } })
+      setOptionsState((o) => {
+        if (!o) return o
+        const order = { ...o.order, ...patch }
+        if (patch.payments) order.paid = patch.payments.reduce((sum, p) => sum + p.amount, 0)
+        return { ...o, order }
+      })
       try {
         const response = await fetch(`/api/kitchen/options/${projectId}`, {
           method: 'PATCH',

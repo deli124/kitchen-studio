@@ -33,6 +33,7 @@ import { shouldShowEditingControls } from '../../../lib/interaction/overlay-poli
 import { captureElementActionOrigin, completeElementAction } from '../../../lib/room-zone-routing'
 import { sfxEmitter } from '../../../lib/sfx-bus'
 import useEditor from '../../../store/use-editor'
+import { useSimpleMode } from '../../../store/use-simple-mode'
 import { duplicateNodeAndPickUp } from '../../editor/duplicate-node'
 import { deleteSelection, duplicateSelectionAndPickUp, startGroupPickUp } from '../../editor/group-actions'
 import { resolveHomogeneousSelection } from './homogeneous-selection'
@@ -225,6 +226,7 @@ export function PanelManager({
   multiSelectionFooter?: React.ReactNode
 }) {
   const isMobile = useIsMobile()
+  const simple = useSimpleMode((s) => s.simple)
   const room = useSelectedRoom()
   const selectedIds = useViewer((s) => s.selection.selectedIds)
   const selectedZoneId = useViewer((s) => s.selection.zoneId)
@@ -313,6 +315,7 @@ export function PanelManager({
 
     if (isMobile) {
       if (selectedReferenceId) {
+        if (simple) return null
         return <MobilePanelLayer isReference={true} node={null} panel={<ReferencePanel />} />
       }
       if (selectedIds.length > 1) {
@@ -341,7 +344,7 @@ export function PanelManager({
 
     // Show reference panel if a reference is selected
     if (selectedReferenceId) {
-      return <ReferencePanel />
+      return simple ? null : <ReferencePanel />
     }
 
     if (selectedZoneId && selectedIds.length === 0) {

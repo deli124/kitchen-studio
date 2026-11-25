@@ -11,6 +11,10 @@
     "./price-book": "./src/price-book.ts",
     "./finishes": "./src/finishes.ts",
     "./home-plans": "./src/home-plans.ts",
+    "./compare": "./src/compare.ts",
+    "./price-sheet": "./src/price-sheet.ts",
+    "./xlsx-read": "./src/xlsx-read.ts",
+    "./contract": "./src/contract.ts",
     "./plan-trace": "./src/plan-trace.ts",
     "./proposal": "./src/proposal.ts",
     "./types": "./src/types.ts"

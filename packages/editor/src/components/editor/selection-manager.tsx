@@ -1585,6 +1585,9 @@ export const SelectionManager = () => {
       )
         return
 
+      // Not handled, so what stands behind gets the click, and bare floor deselects.
+      if (isBackdrop(event.node)) return
+
       if (dispatchSceneAction(event.node, getEventObject(event))) {
         event.stopPropagation()
         clickHandledRef.current = true
@@ -1650,16 +1653,6 @@ export const SelectionManager = () => {
           return
         }
         useEditor.getState().setHoveredRoom(null)
-      }
-
-      if (isBackdrop(node)) {
-        event.stopPropagation()
-        clickHandledRef.current = true
-        setTimeout(() => {
-          clickHandledRef.current = false
-        }, 50)
-        useViewer.getState().setSelection({ selectedIds: [], zoneId: null })
-        return
       }
 
       const selectedIdsBeforeRouting = useViewer.getState().selection.selectedIds
@@ -1912,7 +1905,7 @@ export const SelectionManager = () => {
         return
       }
 
-      if (node.type === 'building' || node.type === 'site') return
+      if (node.type === 'building' || node.type === 'site' || isBackdrop(event.node)) return
       // Rooms hover through their walls and floors; a zone's own volume never does.
       if (node.type === 'zone') return
       if (!isNodeInCurrentLevel(node)) return

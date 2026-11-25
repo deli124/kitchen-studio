@@ -9,6 +9,31 @@ const names = z.object({
   en: z.string().max(120),
 })
 
+/** What a printed contract needs to know about the shop. */
+export const ContractSchema = z.object({
+  /** Business identification number (БИН/ИИН). */
+  bin: z.string().max(20),
+  /** Who signs, and on what grounds. */
+  signer: z.string().max(160),
+  bank: z.string().max(300),
+  city: z.string().max(60),
+  prepayPercent: percent,
+  /** Working days from the prepayment. */
+  days: z.number().int().min(1).max(365),
+  warrantyMonths: z.number().int().min(0).max(120),
+  extra: z.string().max(3000),
+})
+const DEFAULT_CONTRACT: z.infer<typeof ContractSchema> = {
+  bin: '',
+  signer: '',
+  bank: '',
+  city: '',
+  prepayPercent: 70,
+  days: 30,
+  warrantyMonths: 12,
+  extra: '',
+}
+
 export const PriceBookSchema = z.object({
   /** True until somebody at the shop saves real prices. Printed on the quote as a warning. */
   isSample: z.boolean(),
@@ -85,6 +110,9 @@ export const PriceBookSchema = z.object({
     installPercent: percent,
     delivery: money,
   }),
+  /** What the shop actually fits, by line: "hinge" → "Blum CLIP top". */
+  brands: z.record(z.string().regex(/^[A-Za-z0-9]{1,40}$/), z.string().max(80)).default({}),
+  contract: ContractSchema.default(() => ({ ...DEFAULT_CONTRACT })),
   marginPercent: z.number().finite().min(0).max(500),
   /** 0 hides the VAT row. Prices are entered before VAT. */
   vatPercent: percent,
@@ -194,6 +222,8 @@ export const SAMPLE_PRICE_BOOK: PriceBook = {
     installPercent: 10,
     delivery: 15_000,
   },
+  brands: {},
+  contract: DEFAULT_CONTRACT,
   marginPercent: 35,
   vatPercent: 0,
   roundTo: 100,
@@ -240,6 +270,16 @@ export const ORDER_STATUSES = [
 ] as const
 export type OrderStatus = (typeof ORDER_STATUSES)[number]
 
+export const PAYMENT_METHODS = ['cash', 'kaspi', 'card', 'bank'] as const
+export const PaymentSchema = z.object({
+  id: z.string().regex(/^[a-z0-9]{1,20}$/),
+  date: z.string().regex(/^(\d{4}-\d{2}-\d{2})?$/),
+  amount: money,
+  method: z.enum(PAYMENT_METHODS).nullable(),
+  note: z.string().max(200),
+})
+export type Payment = z.infer<typeof PaymentSchema>
+
 export const ProjectOptionsSchema = z.object({
   frontId: z.string().max(60).nullable(),
   worktopId: z.string().max(60).nullable(),
@@ -261,8 +301,12 @@ export const ProjectOptionsSchema = z.object({
       currency: z.string().max(3),
       paid: money,
       due: z.string().max(10),
+      /** When there are any, `paid` is their sum. */
+      payments: z.array(PaymentSchema).max(60).default([]),
     })
-    .default({ status: 'new', total: 0, currency: 'KZT', paid: 0, due: '' }),
+    .default({ status: 'new', total: 0, currency: 'KZT', paid: 0, due: '', payments: [] }),
+  /** What a finished kitchen really took, by quote line, to check the estimate against. */
+  actual: z.record(z.string().max(40), z.number().finite().min(0).max(1e9)).default({}),
 })
 export type ProjectOptions = z.infer<typeof ProjectOptionsSchema>
 
@@ -275,5 +319,6 @@ export const DEFAULT_PROJECT_OPTIONS: ProjectOptions = {
   discountPercent: 0,
   customer: { name: '', phone: '', address: '' },
   note: '',
-  order: { status: 'new', total: 0, currency: 'KZT', paid: 0, due: '' },
+  order: { status: 'new', total: 0, currency: 'KZT', paid: 0, due: '', payments: [] },
+  actual: {},
 }

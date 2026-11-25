@@ -725,7 +725,6 @@ export {
   type GridEventScreenProjection,
   getGridEventScreenProjection,
 } from './lib/grid-event-presentation'
-export { guideEmitter } from './lib/guide-events'
 export {
   getHistoryCommandState,
   type HistoryCommandDelegate,

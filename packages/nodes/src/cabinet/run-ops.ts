@@ -2173,6 +2173,10 @@ function syncDerivedCornerRun({
     (a, b) => a.position[0] - b.position[0],
   )
   if (modules.length === 0) return
+  // A leg somebody made longer has several cabinets of one name; laying it out as the original pair
+  // would give all of them one width.
+  if (baseLayout === 'full' && new Set(modules.map((entry) => entry.name)).size < modules.length)
+    return
 
   const fullSpecs =
     role === 'base-leg'
@@ -2373,15 +2377,27 @@ function syncDerivedCornerRun({
       }
       const wallChild = wallChildOf(entry, sceneApi.nodes())
       if (wallChild) {
-        const offsetX =
-          role === 'base-leg' && entry.name === 'Base Cabinet'
-            ? (side === 'right' ? 1 : -1) * (layout.wallCornerSpan - sourceDepth)
-            : 0
+        const outward = side === 'right' ? 1 : -1
+        const besideFiller =
+          role === 'base-leg' &&
+          entry.name === 'Base Cabinet' &&
+          modules[index - outward]?.name === 'Corner Filler'
+        const offsetX = besideFiller ? outward * (layout.wallCornerSpan - sourceDepth) : 0
+        // A wall unit stretched to the far end of the cabinet below stays stretched.
+        const stretched =
+          besideFiller &&
+          wallChild.width > entry.width + CABINET_EDGE_EPSILON &&
+          Math.abs(wallChild.position[0] * outward + wallChild.width / 2 - entry.width / 2) <=
+            CABINET_EDGE_EPSILON * 10
         sceneApi.update(
           wallChild.id as AnyNodeId,
           {
-            width: spec.width,
-            position: [offsetX, wallChild.position[1], wallChild.position[2]],
+            width: stretched ? spec.width + Math.abs(offsetX) : spec.width,
+            position: [
+              stretched ? offsetX / 2 : offsetX,
+              wallChild.position[1],
+              wallChild.position[2],
+            ],
           } as Partial<AnyNode>,
         )
       }

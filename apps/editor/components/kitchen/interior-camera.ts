@@ -5,12 +5,46 @@ export type InteriorView = {
   home: boolean
   position: [number, number, number]
   target: [number, number, number]
+  /** Good places to stand, the best one first; `position` is the first of them. */
+  spots: [number, number, number][]
   room: { minX: number; maxX: number; minZ: number; maxZ: number; height: number }
   /** All rooms together. */
   whole: { minX: number; maxX: number; minZ: number; maxZ: number }
 }
 
 type Point = [number, number]
+
+/** Where the strips of light under wall units hang: their middle, turn and length. */
+export function ledStrips(
+  graph: SceneGraphLike,
+): { position: [number, number, number]; angle: number; length: number; depth: number }[] {
+  return Object.values(graph.nodes)
+    .filter(
+      (n) =>
+        n.type === 'cabinet-module' &&
+        isUpper(graph.nodes, n) &&
+        (n.metadata as { accessories?: string[] } | null)?.accessories?.includes('ledLight'),
+    )
+    .map((node) => {
+      let y = 0
+      let angle = 0
+      for (
+        let n: SceneNode | undefined = node;
+        n && (n.type === 'cabinet' || n.type === 'cabinet-module');
+        n = n.parentId ? graph.nodes[n.parentId] : undefined
+      ) {
+        y += (n.position as number[] | undefined)?.[1] ?? 0
+        angle += Number(n.rotation ?? 0)
+      }
+      const [x, z] = toWorld(graph.nodes, node, [0, 0])
+      return {
+        position: [x, y - 0.01, z],
+        angle,
+        length: Number(node.width ?? 0.6) * 0.9,
+        depth: Number(node.depth ?? 0.32),
+      }
+    })
+}
 
 /** World x/z of a point given in a node's own frame (cabinet parents only move and turn in plan). */
 function toWorld(nodes: SceneGraphLike['nodes'], node: SceneNode, local: Point): Point {
@@ -28,6 +62,8 @@ function toWorld(nodes: SceneGraphLike['nodes'], node: SceneNode, local: Point):
 
 /** Half of the picture's horizontal field of view (62° vertical at 16:9), a little inside the edge. */
 const HALF_VIEW = 0.75
+
+const MAX_SPOTS = 4
 
 type Corners = [Point, Point, Point, Point]
 
@@ -253,11 +289,28 @@ export function interiorView(graph: SceneGraphLike, roomIndex?: number): Interio
       0.06 * Math.hypot(center[0] - spot[0], center[1] - spot[1])
     )
   }
-  const best = spots.reduce((a, b) => (score(b) > score(a) + 1e-9 ? b : a))
+  const ranked = spots
+    .map((spot) => ({ spot, score: score(spot) }))
+    .sort((a, b) => b.score - a.score || spots.indexOf(a.spot) - spots.indexOf(b.spot))
+  const picked: Point[] = []
+  for (const { spot, score: value } of ranked)
+    if (
+      picked.length === 0 ||
+      (picked.length < MAX_SPOTS &&
+        value > 0.2 &&
+        picked.every((p) => Math.hypot(p[0] - spot[0], p[1] - spot[1]) > 1))
+    )
+      picked.push(spot)
+  const standing = picked.map(([x, z]): [number, number, number] => [
+    x,
+    Math.min(1.6, room.height - 0.4),
+    z,
+  ])
   return {
     home,
     whole,
-    position: [best[0], Math.min(1.6, room.height - 0.4), best[1]],
+    position: standing[0]!,
+    spots: standing,
     target: [center[0], 1.05, center[1]],
     room,
   }
