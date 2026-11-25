@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react'
 import type { CustomerProposal } from '@/lib/proposal-store'
 import { CrewSection } from '../market/crew-section'
 import { LangPicker, useT } from './lang'
+import { isPanorama, PanoViewer } from './pano-viewer'
 
 /** What a customer sees on a phone: no account, nothing to install. */
 export function ProposalView({
@@ -19,6 +20,12 @@ export function ProposalView({
 }) {
   const { lang, t } = useT()
   const [image, setImage] = useState(0)
+  /** Which pictures are a full turn of a room, known once each has loaded. */
+  const [turns, setTurns] = useState<ReadonlySet<string>>(new Set())
+  const sized = (src: string) => (event: { currentTarget: HTMLImageElement }) => {
+    const { naturalWidth, naturalHeight } = event.currentTarget
+    if (isPanorama(naturalWidth, naturalHeight)) setTurns((known) => new Set(known).add(src))
+  }
   const [accepted, setAccepted] = useState(proposal.accepted)
   const p = proposal
 
@@ -43,11 +50,23 @@ export function ProposalView({
       </header>
       {p.images.length > 0 && (
         <section aria-label={t('pictures')} className="kp-gallery">
-          <img
-            alt={`${t('yourProject')} ${image + 1}`}
-            data-testid="kp-picture"
-            src={p.images[image]}
-          />
+          {turns.has(p.images[image]!) ? (
+            <div className="kp-turn">
+              <PanoViewer
+                className="kp-turn-view"
+                label={`${t('yourProject')} ${image + 1}`}
+                src={p.images[image]!}
+              />
+              <span>360° · {t('panoLook')}</span>
+            </div>
+          ) : (
+            <img
+              alt={`${t('yourProject')} ${image + 1}`}
+              data-testid="kp-picture"
+              onLoad={sized(p.images[image]!)}
+              src={p.images[image]}
+            />
+          )}
           {p.images.length > 1 && (
             <div className="kp-thumbs">
               {p.images.map((src, index) => (
@@ -58,7 +77,8 @@ export function ProposalView({
                   onClick={() => setImage(index)}
                   type="button"
                 >
-                  <img alt="" src={src} />
+                  <img alt="" onLoad={sized(src)} src={src} />
+                  {turns.has(src) && <i>360°</i>}
                 </button>
               ))}
             </div>

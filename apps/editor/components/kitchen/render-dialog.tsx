@@ -23,11 +23,20 @@ import { type PointerEvent, useCallback, useEffect, useRef, useState } from 'rea
 import { createPortal } from 'react-dom'
 import { roomChoices } from './interior-camera'
 import { useT } from './lang'
+import { PanoViewer } from './pano-viewer'
 import { type Daylight, openRenderStudio, type RenderStudio } from './path-trace'
 
 const WIDTH = 1600
 const HEIGHT = 900
 const SAMPLES = 24
+/** A full turn of the room: how wide the picture is, and how many passes make it clean enough. */
+const PANORAMAS = [
+  { name: '2K', width: 2048, samples: 24 },
+  { name: '4K', width: 4096, samples: 32 },
+  { name: '6K', width: 6144, samples: 40 },
+] as const
+/** What the server keeps of one picture. */
+const MAX_KEPT_BYTES = 6 * 1024 * 1024
 const BUTTON =
   'inline-flex h-9 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium transition-colors hover:bg-accent disabled:opacity-50'
 
@@ -74,6 +83,11 @@ export function RenderDialog({ projectId, onClose }: { projectId: string; onClos
     roomChoices({ nodes: useScene.getState().nodes as unknown as SceneGraphLike['nodes'] }),
   )
   const [room, setRoom] = useState(rooms[0]?.index)
+  const [mode, setMode] = useState<'still' | 'pano'>('still')
+  const [panorama, setPanorama] = useState<(typeof PANORAMAS)[number]>(PANORAMAS[1])
+  /** The finished full turn, to look round in. */
+  const [turn360, setTurn360] = useState<string | null>(null)
+  const passes = mode === 'pano' ? panorama.samples : SAMPLES
 
   /** The room as it stands now, ready to look around in. */
   const open = useCallback(async () => {
@@ -133,8 +147,25 @@ export function RenderDialog({ projectId, onClose }: { projectId: string; onClos
     }
   }
 
+  const tracePanorama = async () => {
+    const studio = studioRef.current
+    if (!studio) return
+    setSample(0)
+    setState('running')
+    try {
+      await studio.panorama(panorama.width, panorama.samples, setSample)
+      if (closedRef.current) return
+      setTurn360(URL.createObjectURL(await picture('image/jpeg')))
+      setState('done')
+    } catch (error) {
+      console.error('[render]', error)
+      if (!closedRef.current) setState('failed')
+    }
+  }
+
   const aim = () => {
     setAiImage(null)
+    setTurn360(null)
     setSaving('idle')
     setState('aiming')
     studioRef.current?.preview()
@@ -178,13 +209,14 @@ export function RenderDialog({ projectId, onClose }: { projectId: string; onClos
   }, [onClose])
 
   useEffect(() => () => void (aiImage && URL.revokeObjectURL(aiImage)), [aiImage])
+  useEffect(() => () => void (turn360 && URL.revokeObjectURL(turn360)), [turn360])
 
-  const picture = (type: 'image/png' | 'image/jpeg') =>
+  const picture = (type: 'image/png' | 'image/jpeg', quality = 0.92) =>
     new Promise<Blob>((resolve, reject) =>
       canvasRef.current?.toBlob(
         (blob) => (blob ? resolve(blob) : reject(new Error(type))),
         type,
-        0.92,
+        quality,
       ),
     )
   const keep = async () => {
@@ -197,6 +229,9 @@ export function RenderDialog({ projectId, onClose }: { projectId: string; onClos
         canvas.getContext('2d')!.drawImage(bitmap, 0, 0)
         body = await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.92 })
       } else body = await picture('image/jpeg')
+      // A large panorama is pressed harder until it fits what the project keeps.
+      for (const quality of [0.85, 0.75, 0.6])
+        if (!aiImage && body.size > MAX_KEPT_BYTES) body = await picture('image/jpeg', quality)
       const response = await fetch(`/api/kitchen/renders/${projectId}`, {
         method: 'POST',
         headers: { 'Content-Type': body.type },
@@ -210,10 +245,15 @@ export function RenderDialog({ projectId, onClose }: { projectId: string; onClos
     }
   }
   const save = async () => {
-    const url = aiImage ?? URL.createObjectURL(await picture('image/png'))
+    const whole = mode === 'pano' && !aiImage
+    const url =
+      aiImage ??
+      URL.createObjectURL(await (whole ? picture('image/jpeg', 0.95) : picture('image/png')))
     const link = document.createElement('a')
     link.href = url
-    link.download = `kitchen-${projectId}${aiImage ? '-ai' : ''}.png`
+    link.download = whole
+      ? `kitchen-${projectId}-360.jpg`
+      : `kitchen-${projectId}${aiImage ? '-ai' : ''}.png`
     link.click()
     if (!aiImage) setTimeout(() => URL.revokeObjectURL(url), 5_000)
   }
@@ -261,13 +301,36 @@ export function RenderDialog({ projectId, onClose }: { projectId: string; onClos
       <div className="flex max-h-full w-full max-w-5xl flex-col gap-3 overflow-y-auto rounded-2xl border border-border bg-background p-4">
         <div className="flex items-center justify-between gap-3">
           <h2 className="font-semibold">{t('render')}</h2>
+          <div className="mr-auto flex gap-1 rounded-lg bg-muted p-1" data-testid="render-mode">
+            {(['still', 'pano'] as const).map((kind) => (
+              <button
+                aria-pressed={mode === kind}
+                className={`h-8 rounded-md px-3 text-sm ${
+                  mode === kind ? 'bg-background font-medium shadow-sm' : 'text-muted-foreground'
+                }`}
+                data-mode={kind}
+                disabled={state === 'running' || state === 'denoising' || state === 'preparing'}
+                key={kind}
+                onClick={() => {
+                  if (mode === kind) return
+                  setMode(kind)
+                  if (state === 'done') aim()
+                }}
+                type="button"
+              >
+                {t(kind === 'still' ? 'renderStill' : 'renderPano')}
+              </button>
+            ))}
+          </div>
           <button aria-label={t('close')} className={BUTTON} onClick={onClose} type="button">
             <X className="h-4 w-4" />
           </button>
         </div>
         <div
           className="relative overflow-hidden rounded-xl bg-black"
-          style={{ aspectRatio: `${WIDTH} / ${HEIGHT}` }}
+          style={{
+            aspectRatio: mode === 'pano' && state === 'running' ? '2 / 1' : `${WIDTH} / ${HEIGHT}`,
+          }}
         >
           <canvas
             className={`h-full w-full ${aiming ? 'cursor-grab touch-none active:cursor-grabbing' : ''}`}
@@ -293,6 +356,9 @@ export function RenderDialog({ projectId, onClose }: { projectId: string; onClos
               className="absolute inset-0 h-full w-full object-cover"
               src={aiImage}
             />
+          )}
+          {turn360 && (
+            <PanoViewer className="absolute inset-0" label={t('renderPano')} src={turn360} />
           )}
           {(state === 'preparing' || state === 'failed') && (
             <div className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-white/80">
@@ -356,7 +422,9 @@ export function RenderDialog({ projectId, onClose }: { projectId: string; onClos
                 </button>
               ))}
             </div>
-            <span className="text-muted-foreground text-xs">{t('renderAim')}</span>
+            <span className="text-muted-foreground text-xs">
+              {t(mode === 'pano' ? 'panoHint' : 'renderAim')}
+            </span>
           </div>
         )}
         <div className="flex flex-wrap items-center gap-2">
@@ -391,11 +459,29 @@ export function RenderDialog({ projectId, onClose }: { projectId: string; onClos
             <button
               className={`${BUTTON} border-primary bg-primary text-primary-foreground hover:bg-primary/90`}
               disabled={!aiming}
-              onClick={() => void trace()}
+              onClick={() => void (mode === 'pano' ? tracePanorama() : trace())}
               type="button"
             >
-              {t('renderStart')}
+              {t(mode === 'pano' ? 'panoStart' : 'renderStart')}
             </button>
+          )}
+          {mode === 'pano' && (
+            <select
+              aria-label={t('panoSize')}
+              className="h-9 rounded-lg border border-border bg-background px-2.5 text-sm"
+              data-testid="pano-size"
+              disabled={!aiming}
+              onChange={(event) =>
+                setPanorama(PANORAMAS.find((p) => p.name === event.target.value) ?? PANORAMAS[1])
+              }
+              value={panorama.name}
+            >
+              {PANORAMAS.map((p) => (
+                <option key={p.name} value={p.name}>
+                  {p.name} · {p.width} × {p.width / 2}
+                </option>
+              ))}
+            </select>
           )}
           <button
             className={BUTTON}
@@ -403,7 +489,7 @@ export function RenderDialog({ projectId, onClose }: { projectId: string; onClos
             onClick={() => void save()}
             type="button"
           >
-            <Download className="h-4 w-4" /> {t('savePng')}
+            <Download className="h-4 w-4" /> {t(mode === 'pano' ? 'panoSave' : 'savePng')}
           </button>
           <button
             className={BUTTON}
@@ -427,11 +513,13 @@ export function RenderDialog({ projectId, onClose }: { projectId: string; onClos
             >
               {state === 'denoising'
                 ? t('aiDenoise')
-                : t('renderProgress', { n: sample, m: SAMPLES })}
+                : state === 'done' && turn360
+                  ? t('panoLook')
+                  : t('renderProgress', { n: Math.min(sample, passes), m: passes })}
             </span>
           )}
         </div>
-        {aiReady && (
+        {aiReady && mode === 'still' && (
           <div className="flex flex-col gap-2 border-border border-t pt-3">
             <div className="flex items-center gap-2 font-medium text-sm">
               <Sparkles className="h-4 w-4" /> {t('aiStyle')}

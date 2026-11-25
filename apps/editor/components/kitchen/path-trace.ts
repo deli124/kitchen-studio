@@ -27,6 +27,11 @@ export type RenderStudio = {
   /** Leaves the finished picture and shows the quick preview again. */
   preview: () => void
   trace: (samples: number, onSample: (sample: number) => void) => Promise<void>
+  /**
+   * The whole room from where the camera stands, all the way round and from floor to ceiling, as a
+   * picture `width` wide and half as high. Its middle is where the camera was looking.
+   */
+  panorama: (width: number, samples: number, onSample: (sample: number) => void) => Promise<void>
   /** Ends after the current pass; the picture stays. */
   stop: () => void
   /** Cleans the finished picture with the AI denoiser. False where that cannot run. */
@@ -79,7 +84,7 @@ export async function openRenderStudio(options: Options): Promise<RenderStudio> 
   const view = interiorView(options.graph, options.room)
   if (!view) throw new Error('no-room')
   const THREE = await import('three')
-  const [{ GLTFLoader }, { DenoiseMaterial, WebGLPathTracer }, { FullScreenQuad }] =
+  const [{ GLTFLoader }, { DenoiseMaterial, EquirectCamera, WebGLPathTracer }, { FullScreenQuad }] =
     await Promise.all([
       import('three/examples/jsm/loaders/GLTFLoader.js'),
       import('three-gpu-pathtracer'),
@@ -193,6 +198,9 @@ export async function openRenderStudio(options: Options): Promise<RenderStudio> 
       queued = requestAnimationFrame(() => {
         queued = 0
         if (!stopped || disposed) return
+        // A panorama leaves the canvas twice as wide as it is high.
+        if (options.canvas.width !== options.width || options.canvas.height !== options.height)
+          renderer.setSize(options.width, options.height, false)
         scene.environment = null
         scene.add(...previewOnly)
         renderer.setRenderTarget(null)
@@ -284,13 +292,18 @@ export async function openRenderStudio(options: Options): Promise<RenderStudio> 
       }
     }
 
-    const trace = (samples: number, onSample: (sample: number) => void) => {
+    const all = new EquirectCamera()
+    const run = (
+      through: typeof camera | typeof all,
+      samples: number,
+      onSample: (sample: number) => void,
+    ) => {
       stopped = false
       cancelAnimationFrame(queued)
       queued = 0
       scene.environment = sky
-      camera.updateMatrixWorld()
-      tracer.setScene(scene, camera)
+      through.updateMatrixWorld()
+      tracer.setScene(scene, through)
       tracer.reset()
       tracing = new Promise<void>((resolve, reject) => {
         const tick = () => {
@@ -309,6 +322,21 @@ export async function openRenderStudio(options: Options): Promise<RenderStudio> 
         requestAnimationFrame(tick)
       })
       return tracing
+    }
+    const trace = (samples: number, onSample: (sample: number) => void) => {
+      tracer.tiles.set(2, 2)
+      return run(camera, samples, onSample)
+    }
+    const panorama = (width: number, samples: number, onSample: (sample: number) => void) => {
+      const most = renderer.capabilities.maxTextureSize
+      const wide = Math.min(width, most)
+      renderer.setSize(wide, wide / 2, false)
+      // Many small pieces a pass, so the page stays alive while a picture this large is made.
+      tracer.tiles.set(4, 4)
+      all.position.copy(camera.position)
+      // The tracer puts +X in the middle of the picture; the camera looks along -Z.
+      all.rotation.set(0, camera.rotation.y + Math.PI / 2, 0)
+      return run(all, samples, onSample)
     }
     const moved = () => {
       camera.position.x = inside(camera.position.x, room.minX + reach, room.maxX - reach)
@@ -348,6 +376,7 @@ export async function openRenderStudio(options: Options): Promise<RenderStudio> 
         void tracing.catch(() => {}).then(preview)
       },
       trace,
+      panorama,
       stop: () => {
         stopped = true
       },

@@ -17,6 +17,7 @@ import { getCatalogMaterialById, getMaterialSwatch } from '@pascal-app/core'
 import { Copy, ExternalLink, MessageCircle, Send, Undo2 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { useT } from './lang'
+import { isPanorama } from './pano-viewer'
 
 type Row = {
   version: number
@@ -158,8 +159,15 @@ export function Proposals(props: {
                 alt={t('pictures')}
                 className="aspect-video w-full rounded-md object-cover"
                 loading="lazy"
+                onLoad={(event) => {
+                  const { naturalWidth, naturalHeight, parentElement } = event.currentTarget
+                  if (isPanorama(naturalWidth, naturalHeight)) parentElement!.dataset.turn = '1'
+                }}
                 src={`/api/kitchen/renders/${projectId}/${name}`}
               />
+              <span className="pointer-events-none absolute bottom-0.5 left-0.5 hidden rounded bg-black/70 px-1 text-[10px] text-white leading-4 group-data-[turn]:block">
+                360°
+              </span>
               <button
                 aria-label={`${t('remove')}: ${t('pictures')}`}
                 className="absolute top-0.5 right-0.5 rounded bg-black/70 px-1.5 text-white text-xs leading-5 focus-visible:outline-2 focus-visible:outline-white"
