@@ -45,6 +45,13 @@ Kitchen Studio：给哈萨克斯坦/中亚定制家具店用的设计 + 报价�
   2. 装修工程量：`packages/quote/src/works.ts` 的 `renovation(site, rates)`，`buildQuote` 在 `options.works.enabled` 时加一组 `works`
      （行的 key 是 `w_<工种>`，按填的单价卖、不加毛利）。单价在 `PriceBook.works`。房间地面取 `zone.floor.finish`，没有就取压着它的楼板的 `slots.surface`。
   3. BIM：报价栏的"导出 BIM（IFC）"直接调 `useEditor.getState().modelExport('ifc')`。
+  第十五轮（2026-11-26，画质）：`path-trace.ts` 的灯光重做。白天：每扇窗内侧一块朝室内的面光源当天光（`LIGHTS.day.window`），
+  一束平行光当太阳（方向由 `sunward()` 按当前房间最宽的窗定，穿过玻璃在地上落光斑）；晚上：当前房间按 1.5 m 间距一排排筒灯
+  （`PhysicalSpotLight` + 看得见的发光小圆片），每个房间另有一块弱的顶面光补漫反射。没窗的房间白天也开灯（`INNER_ROOM`）。
+  为此改了三处模型材质：不透明材质一律双面（导出的天花板是单面的，天光会从背面直接穿进屋）；`transmission` 的玻璃改成 8% 不透明的薄玻璃
+  （原来整块玻璃挡住太阳的阴影光线）；跟踪器只在换了贴图对象时才重读天空，所以每次换光都新建一张天空贴图。
+  方向光的方向是从 `matrixWorld` 读的，`run()` 里要先 `scene.updateMatrixWorld(true)`。
+  调画质用开发服务器最快：把仓库 `cp -Rc` 到临时目录，在那里 `bash start.sh dev`，改完 rsync 过去，一次出图约 75 秒，不用每次打包。
 - **线上还是旧版**（2026-11-25 用 curl 核对过：静态文件和最新包不同，也没有 brotli）。
   网址 https://kitchen.3-65-33-24.sslip.io ，AWS 法兰克福 t3.micro。更新：用户自己运行 `bash deploy/push.sh`。
 
