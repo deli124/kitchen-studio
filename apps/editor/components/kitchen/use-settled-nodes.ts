@@ -2,7 +2,8 @@
 
 import type { SceneGraphLike } from '@kitchen/quote'
 import { useScene } from '@pascal-app/core'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { quoteChanged, quoteReads } from '@/lib/quote-nodes'
 
 /** Follows the scene once the pointer rests: a drag fires dozens of updates a second. */
 export function useSettledNodes(delay = 350) {
@@ -13,4 +14,18 @@ export function useSettledNodes(delay = 350) {
     return () => clearTimeout(id)
   }, [nodes, delay])
   return settled as unknown as SceneGraphLike['nodes']
+}
+
+/**
+ * The settled scene, handed out anew only when something a quote reads has changed. Moving a sofa
+ * or drawing a wall keeps the same object, so the price is not worked out again.
+ */
+export function useQuoteNodes() {
+  const settled = useSettledNodes()
+  const kept = useRef({ nodes: settled, reads: quoteReads(settled) })
+  if (kept.current.nodes !== settled) {
+    const reads = quoteReads(settled)
+    if (quoteChanged(kept.current.reads, reads)) kept.current = { nodes: settled, reads }
+  }
+  return kept.current.nodes
 }

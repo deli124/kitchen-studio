@@ -1,7 +1,7 @@
 'use client'
 
 import type { PriceBook, ProjectOptions } from '@kitchen/quote'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 async function getJson<T>(url: string): Promise<T> {
   const response = await fetch(url, { cache: 'no-store' })
@@ -100,5 +100,8 @@ export function useKitchenData(projectId: string) {
 
   useEffect(() => () => void flush(), [flush])
 
-  return { hiddenFinishes, book, options, setOptions, setOrder, flush, failed }
+  return useMemo(
+    () => ({ hiddenFinishes, book, options, setOptions, setOrder, flush, failed }),
+    [hiddenFinishes, book, options, setOptions, setOrder, flush, failed],
+  )
 }

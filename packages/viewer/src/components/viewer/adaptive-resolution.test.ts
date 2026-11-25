@@ -1,6 +1,6 @@
 // @ts-expect-error — Bun types are not part of the viewer's production declaration build.
 import { expect, test } from 'bun:test'
-import { nextResolution } from './adaptive-resolution'
+import { loweringFailed, nextResolution } from './adaptive-resolution'
 
 const run = (ms: number, n = 45) => Array(n).fill(ms) as number[]
 
@@ -12,4 +12,15 @@ test('resolution only goes down, one step at a time, and never below the floor',
   // Too few frames, or a few hitches among good ones, decide nothing.
   expect(nextResolution(1.5, run(33, 20))).toBeNull()
   expect(nextResolution(1.5, [...run(16.7, 35), ...run(90, 10)])).toBeNull()
+})
+
+test('a picture that is no faster when smaller gets its resolution back', () => {
+  // A browser saving battery: 33 ms a frame at any size.
+  expect(loweringFailed(1.5, 1.25, 33, run(33))).toBe(false) // one step is too early to tell
+  expect(loweringFailed(1.5, 1, 33, run(33))).toBe(true)
+  expect(loweringFailed(1, 0.75, 33, run(33))).toBe(true) // the floor is as far as it goes
+  // A weak GPU: fewer pixels really are faster, so it stays low.
+  expect(loweringFailed(1.5, 1, 33, run(16.7))).toBe(false)
+  expect(loweringFailed(1.5, 0.75, 50, run(33))).toBe(false)
+  expect(loweringFailed(1.5, 1, 33, run(33, 20))).toBe(false)
 })

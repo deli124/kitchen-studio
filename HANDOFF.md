@@ -8,6 +8,7 @@ Kitchen Studio：给哈萨克斯坦/中亚定制家具店用的设计 + 报价�
 - 代码：分支 `kitchen-studio`，工作区干净。`origin` 是别人的公开仓库，**绝不 push**，只本地提交。
 - 已做完：橱柜/衣柜/全屋设计、实时报价、冻结方案和客户在线确认、图纸、AR、效果图（选角度、白天夜晚）、多店账号、
   简洁编辑器、户型图自动找墙、合同、收款、客户动态、Excel 价格、对数页、备份下载脚本。
+  第七轮：顶栏常驻总价和涨跌（`quote-chip.tsx`，价格统一由 `live-quote.tsx` 算一次）、报价栏分三段。
 - **线上还是旧版**（2026-11-25 用 curl 核对过：静态文件和最新包不同，也没有 brotli）。
   网址 https://kitchen.3-65-33-24.sslip.io ，AWS 法兰克福 t3.micro。更新：用户自己运行 `bash deploy/push.sh`。
 
@@ -28,6 +29,9 @@ Kitchen Studio：给哈萨克斯坦/中亚定制家具店用的设计 + 报价�
 - zod 4 里 `.default()` 的字段再 `.partial()` 会带回默认值，曾经清空收款记录。
 - Next 构建不检查类型，`apps/editor` 要自己跑 `bunx tsc --noEmit`（`PageProps` 两条报错是正常的）。
 - WebGPU 截图要用有界面的 Chrome（Playwright + CDP），无头模式是黑的。
+- 量帧率前先看电量：这台 Mac 电量低时连首页也只有 30 帧，量不出真实帧率。
+  浏览器被限到 30 帧时，`adaptive-resolution.tsx` 降两档不见快就恢复清晰度，不再一路降到 0.75。
+- `packages/viewer` 的 `live-walkthrough-controller.test.tsx` 有 1 项失败，和我们的改动无关（没查原因）。
 - 预览浏览器读不了 ~/Desktop：先 `cp -Rc` 到临时目录再跑。临时目录重启会清空。
 
 ## 用户的规矩

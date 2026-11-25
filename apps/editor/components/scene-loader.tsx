@@ -47,6 +47,7 @@ import { CabinetCard, CabinetRunCard, CabinetsPanel, kindLabel } from './kitchen
 import { HousePanel } from './kitchen/house-panel'
 import { interiorView, overviewPose } from './kitchen/interior-camera'
 import { useT } from './kitchen/lang'
+import { LiveQuoteProvider } from './kitchen/live-quote'
 import { QuotePanel } from './kitchen/quote-panel'
 import { KitchenCommands } from './kitchen-browser'
 import { PaintPanel } from './paint-panel'
@@ -502,20 +503,22 @@ function SceneEditor({ initialScene, meta: initialMeta }: SceneLoaderProps) {
         </div>
       )}
       <KitchenCommands />
-      <Editor
-        disablePostFx={lightPreview}
-        layoutVersion="v2"
-        nodePanels={simple ? SIMPLE_PANELS : undefined}
-        navbarSlot={<EditorNavbar name={meta.name} onRename={handleRename} sceneId={meta.id} />}
-        onLoad={handleLoad}
-        onSave={handleSave}
-        onThumbnailCapture={handleThumb}
-        projectId={meta.projectId ?? 'default'}
-        projectName={meta.name}
-        sidebarTabs={sidebarTabs}
-        viewerToolbarLeft={<EditorViewerToolbarLeft />}
-        viewerToolbarRight={<EditorViewerToolbarRight />}
-      />
+      <LiveQuoteProvider projectId={meta.id}>
+        <Editor
+          disablePostFx={lightPreview}
+          layoutVersion="v2"
+          nodePanels={simple ? SIMPLE_PANELS : undefined}
+          navbarSlot={<EditorNavbar name={meta.name} onRename={handleRename} sceneId={meta.id} />}
+          onLoad={handleLoad}
+          onSave={handleSave}
+          onThumbnailCapture={handleThumb}
+          projectId={meta.projectId ?? 'default'}
+          projectName={meta.name}
+          sidebarTabs={sidebarTabs}
+          viewerToolbarLeft={<EditorViewerToolbarLeft />}
+          viewerToolbarRight={<EditorViewerToolbarRight />}
+        />
+      </LiveQuoteProvider>
     </div>
   )
 }

@@ -7,6 +7,7 @@ import Link from 'next/link'
 import { type KeyboardEvent, useCallback, useEffect, useRef, useState } from 'react'
 import { PascalMark } from './app-shell'
 import { useMe } from './kitchen/me'
+import { QuoteChip } from './kitchen/quote-chip'
 import { SharePanel } from './share-panel'
 
 interface EditorNavbarProps {
@@ -101,6 +102,8 @@ export function EditorNavbar({ sceneId, name, onRename }: EditorNavbarProps) {
       </div>
 
       <div className="flex-1" />
+
+      <QuoteChip />
 
       <button
         aria-label={i18n._({ id: 'app.editorNavbar.preview', message: 'Preview' })}
