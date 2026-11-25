@@ -195,6 +195,13 @@ const ROWS = {
     '这是转角柜，尺寸自动计算。',
     'This one closes the corner. Its size is worked out for you.',
   ],
+  c_strip: [
+    'Доборная планка у стены. Подрезается по месту при монтаже.',
+    'Қабырға жанындағы толықтырғыш тақтай. Орнату кезінде орнында кесіледі.',
+    '靠墙封板，安装时按墙面现场修边。',
+    'Filler strip at the wall, trimmed to fit on site.',
+  ],
+  c_stripName: ['Доборная планка', 'Толықтырғыш тақтай', '封板', 'Filler strip'],
   c_doorsCount: ['Дверей', 'Есік саны', '门扇数', 'Doors'],
   c_fillPanel: ['Панель', 'Қалқан', '板芯', 'Panel'],
   c_fillMirror: ['Зеркало', 'Айна', '镜面', 'Mirror'],

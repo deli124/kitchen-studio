@@ -9,10 +9,11 @@ import { FINISHES, finishesInUse, finishUpdates } from './finishes'
 import {
   buildKitchen,
   DEFAULT_BRIEF,
-  fillWidths,
+  fillRow,
   type KitchenBrief,
   KitchenBriefSchema,
   LayoutError,
+  STANDARD_WIDTHS,
 } from './layout'
 import { createMemoryScene } from './memory-scene'
 import {
@@ -263,15 +264,43 @@ describe('quote arithmetic', () => {
 })
 
 describe('layout', () => {
-  test('widths always add up to the gap', () => {
+  test('a row is filled with standard widths and always adds up to the gap', () => {
+    const standard = new Set(STANDARD_WIDTHS.map((mm) => mm / 1000))
     for (let mm = 300; mm <= 6000; mm += 7) {
-      const widths = fillWidths(mm / 1000)
-      expect(widths.reduce((a, b) => a + b, 0)).toBeCloseTo(mm / 1000, 6)
-      for (const w of widths) {
-        expect(w).toBeGreaterThanOrEqual(0.299)
-        expect(w).toBeLessThanOrEqual(0.62)
+      const gap = mm / 1000
+      const wall = fillRow(gap, 'wall')
+      expect(wall.widths.reduce((a, b) => a + b, 0) + wall.strip).toBeCloseTo(gap, 6)
+      // A strip is wide enough to cut and narrow enough to pass for one.
+      if (wall.strip > 0) {
+        expect(wall.strip).toBeGreaterThanOrEqual(0.05)
+        expect(wall.strip).toBeLessThan(0.15)
+        for (const w of wall.widths) expect(standard.has(w)).toBe(true)
       }
+      // At most one cabinet is made to measure, and only by under 50 mm.
+      const odd = wall.widths.filter((w) => !standard.has(w))
+      expect(odd.length).toBeLessThanOrEqual(1)
+      for (const w of odd) expect(standard.has(Math.floor(w * 20 + 1e-6) / 20)).toBe(true)
+
+      const free = fillRow(gap, 'free')
+      expect(free.strip).toBe(0)
+      for (const w of free.widths) expect(standard.has(w)).toBe(true)
+      const length = free.widths.reduce((a, b) => a + b, 0)
+      expect(length).toBeLessThanOrEqual(gap + 1e-9)
+      expect(gap - length).toBeLessThan(0.15)
+
+      const held = fillRow(gap, 'held')
+      expect(held.strip).toBe(0)
+      expect(held.widths.reduce((a, b) => a + b, 0)).toBeCloseTo(gap, 6)
     }
+  })
+
+  test('a row uses as few cabinets as will do, and wide ones before narrow ones', () => {
+    expect(fillRow(1.4, 'wall')).toEqual({ widths: [0.8, 0.6], strip: 0 })
+    expect(fillRow(1.2, 'wall')).toEqual({ widths: [0.6, 0.6], strip: 0 })
+    expect(fillRow(1.26, 'wall')).toEqual({ widths: [0.6, 0.6], strip: 0.06 })
+    expect(fillRow(1.24, 'wall')).toEqual({ widths: [0.6, 0.64], strip: 0 })
+    expect(fillRow(0.6, 'wall', 2)).toEqual({ widths: [0.3, 0.3], strip: 0 })
+    expect(fillRow(0.29, 'wall')).toEqual({ widths: [], strip: 0 })
   })
 
   test('every shape and option builds, fits the wall, has one sink and one hob, and prices without errors', () => {
@@ -334,6 +363,38 @@ describe('layout', () => {
     expect(built).toBeGreaterThan(90)
   })
 
+  test('a row that meets a wall ends in a strip of board, below and above', () => {
+    const q = buildQuote(
+      buildKitchen({ ...DEFAULT_BRIEF, shape: 'I', roomWidth: 3470 }),
+      SAMPLE_PRICE_BOOK,
+      DEFAULT_PROJECT_OPTIONS,
+    )
+    expect(q.hasErrors).toBe(false)
+    const strips = q.takeoff.modules.filter((m) => m.role === 'filler')
+    expect(strips.map((m) => m.width)).toEqual([70, 70])
+    expect(strips.every((m) => !m.hasCarcass)).toBe(true)
+    // Cut from the front material, with no legs, hangers or fixings of their own.
+    expect(q.takeoff.parts.filter((p) => p.kind === 'filler').map((p) => p.width)).toEqual([70, 70])
+    expect(q.takeoff.hardware.fastenerKit).toBe(
+      q.takeoff.modules.filter((m) => m.hasCarcass).length,
+    )
+    // The worktop and the plinth still run to the wall.
+    expect(q.takeoff.plinths.map((p) => Math.round(p.length))).toEqual([3470])
+    expect(q.takeoff.slabs.map((s) => Math.round(s.length))).toEqual([2870])
+    const widths = q.takeoff.modules.filter((m) => m.role === 'base').map((m) => m.width)
+    for (const width of widths) expect(STANDARD_WIDTHS).toContain(width as never)
+
+    // To the ceiling, the strip above grows with its neighbours.
+    const tall = buildQuote(
+      buildKitchen({ ...DEFAULT_BRIEF, shape: 'I', roomWidth: 3470, toCeiling: true }),
+      SAMPLE_PRICE_BOOK,
+      DEFAULT_PROJECT_OPTIONS,
+    )
+    expect(tall.takeoff.modules.filter((m) => m.role === 'filler').map((m) => m.height)).toEqual([
+      720, 1310,
+    ])
+  })
+
   test('refuses a wall that is too short and says what it needs', () => {
     expect(() => buildKitchen({ ...DEFAULT_BRIEF, shape: 'I', roomWidth: 2000 })).toThrow(
       LayoutError,
@@ -364,8 +425,16 @@ describe('U shape', () => {
             q.takeoff.appliances.sink,
             q.takeoff.appliances.cooktopInduction,
           ]).toEqual([Number(fridge), 1, 1])
-          const plinths = q.takeoff.plinths.map((p) => Math.round(p.length)).sort((a, b) => a - b)
-          expect(plinths).toEqual([2600, 2600, roomWidth - 1200].sort((a, b) => a - b))
+          const plinths = q.takeoff.plinths.map((p) => Math.round(p.length))
+          expect(plinths).toContain(roomWidth - 1200)
+          // The side runs stop short of the far wall, so they end with a standard cabinet: never
+          // longer than asked, and less than one narrow cabinet shorter.
+          const legs = plinths.filter((p) => p !== roomWidth - 1200)
+          expect(legs.length).toBe(2)
+          for (const leg of legs) {
+            expect(leg).toBeLessThanOrEqual(2600)
+            expect(leg).toBeGreaterThan(2450)
+          }
           expect(q.takeoff.modules.some((m) => m.role === 'wall')).toBe(uppers)
         }
   })

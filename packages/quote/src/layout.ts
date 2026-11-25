@@ -83,13 +83,14 @@ const LEG_FIRST = 0.5
 /** Wall units hang this far above the floor. */
 const UPPER_HEIGHT = 0.72
 const MIN_FILL = 0.3
-const MAX_FILL = 0.6
 
 type Unit = {
   preset: CabinetPresetId
   width: number
   patch?: Partial<CabinetModuleNode>
   upper: 'cabinet' | 'hood' | null
+  /** A strip of board against a wall instead of a cabinet. It copies the cabinet beside it. */
+  strip?: true
 }
 
 export class LayoutError extends Error {
@@ -104,23 +105,96 @@ export class LayoutError extends Error {
 
 const round = (n: number) => Math.round(n * 1000) / 1000
 
+/** Widths a workshop has fronts, drawers and jigs for, in millimetres. */
+export const STANDARD_WIDTHS = [300, 400, 450, 500, 600, 800] as const
+/** The narrowest strip the cabinet model draws. Less than this is taken up by the last cabinet. */
+const MIN_STRIP = 50
+const MAX_STRIP = 100
+/** How much a width is liked. 600 is the everyday cabinet; 300 holds little for its two sides. */
+const WIDTH_COST: Record<number, number> = { 300: 300, 400: 60, 450: 40, 500: 20, 600: 0, 800: 30 }
+const CABINET_COST = 1000
+
+export type RowEnd =
+  /** The row runs into a wall: a strip of board closes what the cabinets leave. */
+  | 'wall'
+  /** Nothing to close: the row ends with its last cabinet. */
+  | 'free'
+  /** Both ends are held, as between two corners: the last cabinet takes up the rest. */
+  | 'held'
+
+export type RowFill = { widths: number[]; strip: number }
+
 /**
- * Splits a gap into cabinets between 300 and 600 mm on a 10 mm grid. The last one takes the odd
- * millimetres, so the row always ends exactly at the wall.
+ * Standard cabinets for a gap, as few as will do, and what is left over. Walls are never square, so
+ * a row that meets one ends in a strip cut on site rather than in a cabinet made to the millimetre.
+ * Lengths are in metres, as everywhere in this file.
  */
-export function fillWidths(gap: number): number[] {
-  if (gap < MIN_FILL - 1e-9) return []
-  const count = Math.ceil(round(gap) / MAX_FILL)
-  const width = Math.floor(round(gap / count) * 100 + 1e-6) / 100
-  const widths = Array(count).fill(round(width)) as number[]
-  let rest = round(gap - width * count)
-  for (let i = 0; i < count && rest >= 0.01 - 1e-9; i++) {
-    widths[i] = round(widths[i]! + 0.01)
-    rest = round(rest - 0.01)
+export function fillRow(gap: number, end: RowEnd, atLeast = 1): RowFill {
+  const total = Math.round(gap * 1000)
+  if (total < MIN_FILL * 1000 * atLeast) return { widths: [], strip: 0 }
+  const step = 50
+  const top = Math.floor(total / step)
+  const most = Math.floor(total / STANDARD_WIDTHS[0])
+  // best[n][k]: the best-liked n cabinets that add up to k steps, as a cost and the last width.
+  const best: ({ cost: number; last: number } | null)[][] = Array.from({ length: most + 1 }, () =>
+    Array<{ cost: number; last: number } | null>(top + 1).fill(null),
+  )
+  best[0]![0] = { cost: 0, last: 0 }
+  for (let n = 1; n <= most; n++)
+    for (let k = 0; k <= top; k++)
+      for (const width of STANDARD_WIDTHS) {
+        const before = k - width / step
+        const from = before >= 0 ? best[n - 1]![before] : null
+        if (!from) continue
+        const cost = from.cost + CABINET_COST + WIDTH_COST[width]!
+        if (!best[n]![k] || cost < best[n]![k]!.cost) best[n]![k] = { cost, last: width }
+      }
+  const leftOver = (rest: number) =>
+    end === 'free'
+      ? // The length was asked for: 50 mm short saves a cabinet, 100 mm short does not.
+        rest * 15
+      : end === 'held'
+        ? rest * 3
+        : rest === 0
+          ? 0
+          : rest < MIN_STRIP
+            ? 400
+            : rest <= MAX_STRIP
+              ? 150
+              : 600
+  let pick: { n: number; k: number; cost: number } | null = null
+  for (let n = atLeast; n <= most; n++)
+    for (let k = 0; k <= top; k++) {
+      const entry = best[n]![k]
+      const rest = total - k * step
+      // Every length from 300 mm up is within 150 mm of a sum of standard widths.
+      if (!entry || rest >= 150) continue
+      const cost = entry.cost + leftOver(rest)
+      if (!pick || cost < pick.cost) pick = { n, k, cost }
+    }
+  if (!pick) return { widths: [round(gap)], strip: 0 }
+  const widths: number[] = []
+  for (let { n, k } = pick; n > 0; n--) {
+    const width = best[n]![k]!.last
+    widths.push(width)
+    k -= width / step
   }
-  widths[count - 1] = round(widths[count - 1]! + rest)
-  return widths
+  widths.sort((a, b) => b - a)
+  let rest = total - pick.k * step
+  if (end === 'free') rest = 0
+  else if (end === 'held' || rest < MIN_STRIP) {
+    widths[widths.length - 1]! += rest
+    rest = 0
+  }
+  return { widths: widths.map((width) => width / 1000), strip: rest / 1000 }
 }
+
+const stripUnit = (width: number): Unit => ({
+  preset: 'base-door',
+  width,
+  upper: 'cabinet',
+  strip: true,
+})
 
 const doorStack = (width: number): Partial<CabinetModuleNode> => ({
   stack: [
@@ -147,7 +221,11 @@ const OVEN_TOWER: Unit = {
   },
 }
 
-function mainUnits(brief: KitchenBrief, length: number, corner: boolean): Unit[] {
+/**
+ * `end` says what the row meets where it does not meet a corner: with a corner at its right end the
+ * strip stands at the left wall, beside the fridge, and otherwise at the right wall.
+ */
+function mainUnits(brief: KitchenBrief, length: number, corner: boolean, end: RowEnd): Unit[] {
   const fridge: Unit[] = brief.fridge ? [{ preset: 'fridge-single', width: 0.6, upper: null }] : []
   const tower: Unit[] = brief.oven && brief.ovenTower ? [OVEN_TOWER] : []
   const sink: Unit = { preset: 'sink-base', width: 0.6, upper: 'cabinet' }
@@ -172,17 +250,17 @@ function mainUnits(brief: KitchenBrief, length: number, corner: boolean): Unit[]
   const used = fixed.reduce((sum, u) => sum + u.width, 0)
   // A prep cabinet between sink and hob is not optional.
   if (length - used < MIN_FILL - 1e-9) throw new LayoutError('tooNarrow', 0)
-  const widths = fillWidths(round(length - used))
-  // The unit next to a corner must be a plain cabinet, so a lone prep cabinet is split in two
-  // when it can be, and otherwise goes to the corner side.
-  if (corner && widths.length === 1 && widths[0]! >= MIN_FILL * 2 - 1e-9) {
-    const halfWidth = Math.floor((widths[0]! / 2) * 100 + 1e-6) / 100
-    widths.splice(0, 1, halfWidth, round(widths[0]! - halfWidth))
-  }
+  const gap = round(length - used)
+  // The unit next to a corner must be a plain cabinet, so there are two prep cabinets when both
+  // fit, and otherwise the only one goes to the corner side.
+  const { widths, strip } = fillRow(gap, end, corner && gap >= MIN_FILL * 2 - 1e-9 ? 2 : 1)
   const fills = widths.map(baseUnit)
-  if (corner && fills.length === 1) return [...fridge, ...tower, sink, ...dishwasher, hob, ...fills]
+  const atWall = strip > 0 ? [stripUnit(strip)] : []
+  if (corner && fills.length === 1)
+    return [...atWall, ...fridge, ...tower, sink, ...dishwasher, hob, ...fills]
   const between = Math.max(1, Math.ceil(fills.length / 2))
   return [
+    ...(corner ? atWall : []),
     ...fridge,
     ...tower,
     sink,
@@ -190,6 +268,7 @@ function mainUnits(brief: KitchenBrief, length: number, corner: boolean): Unit[]
     ...fills.slice(0, between),
     hob,
     ...fills.slice(between),
+    ...(corner ? [] : atWall),
   ]
 }
 
@@ -302,7 +381,9 @@ export function addKitchen(scene: MemoryScene, level: string, brief: KitchenBrie
   if (isL && legLength < legMin) throw new LayoutError('tooShallow', Math.ceil(legMin * 1000))
 
   const island = brief.island ? islandAt(W, D, isL, isU) : null
-  const units = isU ? uUnits(brief, mainLength) : mainUnits(brief, mainLength, isL)
+  const units = isU ? uUnits(brief, mainLength) : mainUnits(brief, mainLength, isL, 'wall')
+  // A side run that stops short of the far wall has nothing to close.
+  const legEnd: RowEnd = legLength >= D - 1e-6 ? 'wall' : 'free'
   const run = CabinetNode.parse({
     name: 'Kitchen run',
     runTier: 'base',
@@ -319,14 +400,22 @@ export function addKitchen(scene: MemoryScene, level: string, brief: KitchenBrie
   scene.createNode(run as unknown as AnyNode, level as AnyNodeId)
   const modules = placeUnits(scene.api, run, units, isU ? CORNER : 0)
 
-  if (isL) addLeg(scene.api, run, modules.at(-1)!, 'right', legLength, [])
+  if (isL) addLeg(scene.api, run, modules.at(-1)!, 'right', legLength, [], legEnd)
   if (isU)
-    addLeg(scene.api, run, modules[0]!, 'left', legLength, [
-      ...(brief.oven && brief.ovenTower ? [OVEN_TOWER] : []),
-      ...(brief.fridge
-        ? [{ preset: 'fridge-single', width: 0.6, upper: null } satisfies Unit]
-        : []),
-    ])
+    addLeg(
+      scene.api,
+      run,
+      modules[0]!,
+      'left',
+      legLength,
+      [
+        ...(brief.oven && brief.ovenTower ? [OVEN_TOWER] : []),
+        ...(brief.fridge
+          ? [{ preset: 'fridge-single', width: 0.6, upper: null } satisfies Unit]
+          : []),
+      ],
+      legEnd,
+    )
   if (brief.uppers || brief.hood) addUppers(scene.api, brief, modules)
   if (!brief.uppers) removeUppers(scene.api)
   finish(scene.api, brief)
@@ -363,11 +452,13 @@ function addIsland(
   brief: KitchenBrief,
   { x, z, length }: { x: number; z: number; length: number },
 ) {
+  const { widths } = fillRow(length, 'free')
+  const own = round(widths.reduce((sum, width) => sum + width, 0))
   const run = CabinetNode.parse({
     name: 'Island',
     runTier: 'base',
     // Turned round, so the run starts at its right end.
-    position: [round(x + length / 2), 0, z],
+    position: [round(x + own / 2), 0, z],
     rotation: Math.PI,
     depth: DEPTH,
     carcassHeight: CARCASS,
@@ -382,7 +473,7 @@ function addIsland(
     withFinishedEnds: true,
   })
   scene.createNode(run as unknown as AnyNode, level as AnyNodeId)
-  for (const module of placeUnits(scene.api, run, fillWidths(length).map(baseUnit), 0))
+  for (const module of placeUnits(scene.api, run, widths.map(baseUnit), 0))
     scene.api.update(
       module.id as AnyNodeId,
       {
@@ -413,6 +504,13 @@ function reachCeiling(api: SceneApi, ceiling: number) {
     }
     const gap = round(ceiling - bottom - node.carcassHeight - CEILING_GAP)
     if (gap < 0.03) continue
+    if (node.moduleKind === 'wall-filler') {
+      api.update(
+        node.id as AnyNodeId,
+        { carcassHeight: round(node.carcassHeight + gap) } as Partial<AnyNode>,
+      )
+      continue
+    }
     api.update(
       node.id as AnyNodeId,
       {
@@ -435,20 +533,77 @@ function placeUnits(
   direction: 1 | -1 = 1,
 ): CabinetModuleNode[] {
   let x = startX
-  return units.map((unit) => {
+  const placed = units.map((unit) => {
+    // Not rounded to millimetres: a half-millimetre gap would split the worktop in two.
+    const at = Math.round((x + (direction * unit.width) / 2) * 1e6) / 1e6
+    x += direction * unit.width
+    if (unit.strip) return { unit, at, module: null }
     const patch = { ...cabinetPresetById(unit.preset).createPatch(run), ...unit.patch }
     const module = CabinetModuleNode.parse({
       ...patch,
       width: unit.width,
       depth: DEPTH,
-      // Not rounded to millimetres: a half-millimetre gap would split the worktop in two.
-      position: [Math.round((x + (direction * unit.width) / 2) * 1e6) / 1e6, run.plinthHeight, 0],
+      position: [at, run.plinthHeight, 0],
       parentId: run.id,
     })
-    x += direction * unit.width
-    api.upsert(module as AnyNode, run.id as AnyNodeId)
-    unitByModule.set(module, unit)
-    return module
+    return { unit, at, module }
+  })
+  return placed.map(({ unit, at, module }, i) => {
+    // A strip is as tall and as deep as the cabinet it stands beside.
+    const beside = placed[i - 1]?.module ?? placed[i + 1]?.module
+    const own =
+      module ??
+      CabinetModuleNode.parse({
+        ...beside,
+        id: undefined,
+        children: [],
+        name: 'Wall filler',
+        moduleKind: 'wall-filler',
+        width: unit.width,
+        stack: [],
+        handleStyle: 'none',
+        topFinish: 'none',
+        metadata: {},
+        position: [at, beside?.position[1] ?? run.plinthHeight, beside?.position[2] ?? 0],
+        parentId: run.id,
+      })
+    api.upsert(own as AnyNode, run.id as AnyNodeId)
+    unitByModule.set(own, unit)
+    return own
+  })
+}
+
+/** Hangs what belongs above each unit. Strips go last: theirs copies the wall unit beside them. */
+function hangAbove(api: SceneApi, run: CabinetNode, modules: CabinetModuleNode[], uppers: boolean) {
+  for (const module of modules) {
+    const unit = unitByModule.get(module)
+    if (!unit?.upper || unit.strip) continue
+    if (unit.upper === 'cabinet' && !uppers) continue
+    addWallChildAbove({ kind: unit.upper, module, run, sceneApi: api })
+  }
+  if (!uppers) return
+  modules.forEach((module, i) => {
+    if (!unitByModule.get(module)?.strip) return
+    const beside = modules[i - 1] ?? modules[i + 1]
+    // The live node: the one from `placeUnits` was made before anything hung above it.
+    const live = beside && api.get<CabinetModuleNode>(beside.id as AnyNodeId)
+    const above = live && wallChildOf(live, api.nodes())
+    if (!above || isHood(above)) return
+    const strip = CabinetModuleNode.parse({
+      ...above,
+      id: undefined,
+      children: [],
+      name: 'Wall filler',
+      moduleKind: 'wall-filler',
+      width: module.width,
+      stack: [],
+      handleStyle: 'none',
+      topFinish: 'none',
+      metadata: {},
+      position: [0, above.position[1], above.position[2]],
+      parentId: module.id,
+    })
+    api.upsert(strip as AnyNode, module.id as AnyNodeId)
   })
 }
 
@@ -459,6 +614,7 @@ function addLeg(
   side: 'left' | 'right',
   length: number,
   tall: Unit[],
+  end: RowEnd,
 ) {
   const firstId = addCornerRun({ module: corner, run, sceneApi: api, side })
   const first = firstId ? api.get<CabinetModuleNode>(firstId) : undefined
@@ -470,18 +626,20 @@ function addLeg(
     { name: 'Base Cabinet', ...doorStack(first.width) } as Partial<AnyNode>,
   )
   const direction = side === 'right' ? 1 : -1
-  const end = first.position[0] + (direction * first.width) / 2
+  const start = first.position[0] + (direction * first.width) / 2
   const room = round(length - CORNER - first.width - tall.reduce((sum, u) => sum + u.width, 0))
-  const units: Unit[] = fillWidths(room).map((width, i) => ({
+  const fill = fillRow(room, end)
+  const units: Unit[] = fill.widths.map((width, i) => ({
     ...baseUnit(width, i + 1),
     upper: 'cabinet',
   }))
   units.push(...tall)
-  for (const module of placeUnits(api, leg, units, round(end), direction)) {
-    api.update(module.id as AnyNodeId, { metadata: first.metadata } as Partial<AnyNode>)
-    if (unitByModule.get(module)?.upper)
-      addWallChildAbove({ kind: 'cabinet', module, run: leg, sceneApi: api })
-  }
+  if (fill.strip > 0) units.push(stripUnit(fill.strip))
+  const modules = placeUnits(api, leg, units, round(start), direction)
+  for (const module of modules)
+    if (module.moduleKind === 'standard')
+      api.update(module.id as AnyNodeId, { metadata: first.metadata } as Partial<AnyNode>)
+  hangAbove(api, leg, modules, true)
   widenCornerUpper(api, first, direction)
 }
 
@@ -512,6 +670,7 @@ function uUnits(brief: KitchenBrief, length: number): Unit[] {
     { ...brief, fridge: false, oven: brief.oven && !brief.ovenTower },
     round(length - MIN_FILL),
     true,
+    'held',
   )
   const last = units.at(-1)!
   if (last.preset !== 'base-door' && last.preset !== 'drawer-base')
@@ -635,7 +794,7 @@ export function addDrawers(
     countertopThickness: BOARD,
   })
   scene.createNode(run as unknown as AnyNode, level as AnyNodeId)
-  const widths = fillWidths(width)
+  const { widths } = fillRow(width, 'held')
   let x = 0
   for (const own of widths) {
     const preset = cabinetPresetById('drawer-base').createPatch(run)
@@ -711,13 +870,8 @@ function wardrobeStack(index: number, width: number): CabinetModuleNode['stack']
 }
 
 function addUppers(api: SceneApi, brief: KitchenBrief, modules: CabinetModuleNode[]) {
-  for (const module of modules) {
-    const unit = unitByModule.get(module)
-    if (!unit?.upper) continue
-    if (unit.upper === 'cabinet' && !brief.uppers) continue
-    const run = api.get<CabinetNode>(module.parentId as AnyNodeId)
-    if (run) addWallChildAbove({ kind: unit.upper, module, run, sceneApi: api })
-  }
+  const run = modules[0] && api.get<CabinetNode>(modules[0].parentId as AnyNodeId)
+  if (run) hangAbove(api, run, modules, brief.uppers)
 }
 
 function isHood(module: CabinetModuleNode) {
@@ -747,11 +901,12 @@ function finish(api: SceneApi, brief: KitchenBrief) {
       (node.type === 'cabinet' && node.runTier === 'wall') ||
       parent?.type === 'cabinet-module' ||
       (parent?.type === 'cabinet' && parent.runTier === 'wall')
+    const strip = node.type === 'cabinet-module' && node.moduleKind === 'wall-filler'
     const patch: Partial<CabinetModuleNode> = {
       boardThickness: BOARD,
       frontThickness: FRONT,
       frontStyle: brief.frontStyle,
-      handleStyle: brief.handle,
+      handleStyle: strip ? 'none' : brief.handle,
     }
     if (onWall && !(node.type === 'cabinet-module' && isHood(node)))
       patch.carcassHeight = UPPER_HEIGHT

@@ -80,6 +80,7 @@ export function kindLabel(
   t: (key: MessageKey) => string,
   i18n: PascalI18n,
 ): string {
+  if (node.moduleKind === 'wall-filler') return t('c_stripName')
   if (node.stack?.some((c) => c.type.startsWith('hood'))) return t('a_hood')
   const run = node.parentId ? nodes[node.parentId] : undefined
   if (run?.type === 'cabinet' && run.name === 'Wardrobe') return t('plan_wardrobe_only')
@@ -153,7 +154,9 @@ function ModuleCard({ node }: { node: CabinetModuleNode }) {
           </p>
         )}
         {filler ? (
-          <p className="text-muted-foreground text-xs">{t('c_filler')}</p>
+          <p className="text-muted-foreground text-xs">
+            {t(node.moduleKind === 'wall-filler' ? 'c_strip' : 'c_filler')}
+          </p>
         ) : (
           <>
             <div className="grid grid-cols-2 gap-2">
