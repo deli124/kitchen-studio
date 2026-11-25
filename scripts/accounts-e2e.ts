@@ -1353,6 +1353,126 @@ try {
     ).status === 404,
   )
 
+  // ── A shop's own tiles and models: kept by the shop, seen by nobody else ──
+  const board = {
+    name: 'Our own oak board',
+    category: 'flooring',
+    shape: 'surface',
+    unit: 'm2',
+    price: 0,
+    width: 1200,
+    height: 200,
+    depth: 0,
+    note: '',
+  }
+  type Own = { products: { id: string; name: string; own?: boolean; photoUrl: string | null }[] }
+  const ownOf = async (who: Who) =>
+    (await (await call(who, 'GET', '/api/kitchen/assets')).json()) as Own
+  check(
+    'nobody keeps assets without a shop',
+    (await call(NOBODY, 'POST', '/api/kitchen/assets', board)).status === 401 &&
+      (await call(NOBODY, 'GET', '/api/kitchen/assets')).status === 401 &&
+      (await call(tilesTwo, 'POST', '/api/kitchen/assets', board)).status === 403 &&
+      (await call(tilesTwo, 'GET', '/api/kitchen/assets')).status === 403,
+  )
+  for (const [name, wrong] of [
+    ['a name of one letter', { ...board, name: 'x' }],
+    ['a size of nothing', { ...board, width: 0 }],
+    ['a size of a kilometre', { ...board, height: 1_000_000 }],
+    ['a made-up kind', { ...board, category: 'weapons' }],
+    ['no body at all', null],
+  ] as const)
+    check(
+      `an asset with ${name} is refused`,
+      (await call(ownerA, 'POST', '/api/kitchen/assets', wrong)).status === 400,
+    )
+  const madeAsset = await call(ownerA, 'POST', '/api/kitchen/assets', board)
+  const assetId = ((await madeAsset.json()) as { id: string }).id
+  check('a shop adds its own board', madeAsset.status === 200 && /^[\w-]{12}$/.test(assetId))
+  const assetFile = (what: string, id = assetId) =>
+    `/api/kitchen/assets/file?asset=${id}&what=${what}`
+  for (const [name, bytes] of [
+    ['a web page', new TextEncoder().encode('<!doctype html><script>alert(1)</script>'.repeat(3))],
+    [
+      'a drawing with a script',
+      new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"><script/></svg>'),
+    ],
+    ['a model', glb()],
+  ] as const)
+    check(
+      `${name} is not kept as its picture`,
+      (await call(ownerA, 'POST', assetFile('photo'), bytes)).status === 400,
+    )
+  check(
+    'a picture is not kept as its model, nor anything as something else',
+    (await call(ownerA, 'POST', assetFile('model'), webp)).status === 400 &&
+      (await call(ownerA, 'POST', assetFile('script'), webp)).status === 400,
+  )
+  check(
+    'another shop cannot give it a picture, nor a supplier, nor a stranger',
+    (await call(ownerB, 'POST', assetFile('photo'), webp)).status === 404 &&
+      (await call(tilesTwo, 'POST', assetFile('photo'), webp)).status === 403 &&
+      (await call(NOBODY, 'POST', assetFile('photo'), webp)).status === 401,
+  )
+  check(
+    'its picture is kept',
+    (await call(ownerA, 'POST', assetFile('photo'), webp)).status === 200,
+  )
+  const mine = (await ownOf(ownerA)).products
+  check(
+    'the shop sees its board, marked as its own',
+    mine.length === 1 &&
+      mine[0]!.own === true &&
+      mine[0]!.name === board.name &&
+      !!mine[0]!.photoUrl,
+  )
+  const ownPhoto = mine[0]!.photoUrl!
+  const served = await call(ownerA, 'GET', ownPhoto)
+  check(
+    'its picture is served as a picture, for this browser only',
+    served.status === 200 &&
+      served.headers.get('content-type') === 'image/webp' &&
+      served.headers.get('x-content-type-options') === 'nosniff' &&
+      /private/.test(served.headers.get('cache-control') ?? ''),
+  )
+  check('another shop has none of it', (await ownOf(ownerB)).products.length === 0)
+  check(
+    'and cannot fetch the picture by its address',
+    (await call(ownerB, 'GET', ownPhoto)).status === 404 &&
+      (await call(NOBODY, 'GET', ownPhoto)).status === 401 &&
+      (await call(tilesTwo, 'GET', ownPhoto)).status === 403,
+  )
+  for (const path of [
+    '/api/kitchen/assets/files/..%2f..%2faccounts.json',
+    '/api/kitchen/assets/files/..%2fprices.json',
+    '/api/kitchen/assets/files/assets.json',
+    `/api/kitchen/assets/files/${ownPhoto.split('/').pop()}%00.html`,
+  ])
+    check(`no file but an asset: ${path}`, (await call(ownerA, 'GET', path)).status === 404)
+  check(
+    "the suppliers shelf does not carry a shop's own things",
+    !(await shelf(ownerB)).products.some((product) => product.name === board.name) &&
+      !(await shelf(ownerA)).products.some((product) => product.name === board.name),
+  )
+  check(
+    'another shop cannot change or remove it',
+    (await call(ownerB, 'POST', '/api/kitchen/assets', { ...board, id: assetId, name: 'Taken' }))
+      .status === 404 &&
+      (await call(ownerB, 'DELETE', `/api/kitchen/assets?id=${assetId}`)).status === 404 &&
+      (await ownOf(ownerA)).products[0]!.name === board.name,
+  )
+  check(
+    'the shop renames it',
+    (await call(ownerA, 'POST', '/api/kitchen/assets', { ...board, id: assetId, name: 'Oak 1200' }))
+      .status === 200 && (await ownOf(ownerA)).products[0]!.name === 'Oak 1200',
+  )
+  check(
+    'and removes it, picture and all',
+    (await call(ownerA, 'DELETE', `/api/kitchen/assets?id=${assetId}`)).status === 200 &&
+      (await ownOf(ownerA)).products.length === 0 &&
+      (await call(ownerA, 'GET', ownPhoto)).status === 404,
+  )
+
   setShopSuspended(a.id, true)
   check(
     'a suspended shop is out at once',

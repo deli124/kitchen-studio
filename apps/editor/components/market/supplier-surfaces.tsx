@@ -13,6 +13,7 @@ import { useEditor } from '@pascal-app/editor'
 import { useEffect, useMemo, useState } from 'react'
 import type { CatalogProduct } from '@/lib/market'
 import { useT } from '../kitchen/lang'
+import { OwnAssets } from './own-assets'
 
 const CURRENCY = 'KZT'
 
@@ -38,7 +39,7 @@ const KIND: Partial<Record<CatalogProduct['category'], MaterialCatalogItem['cate
 export function surfaceMaterial(product: CatalogProduct): MaterialCatalogItem {
   return {
     id: surfaceMaterialId(product),
-    label: `${product.name} · ${product.supplier.name}`,
+    label: product.own ? product.name : `${product.name} · ${product.supplier.name}`,
     category: KIND[product.category] ?? 'tile',
     source: 'workspace',
     surfaces: ['floor', 'wall'],
@@ -145,14 +146,14 @@ const BUILT_IN = {
   },
 } as const
 
-type Tab = 'floor' | 'wall' | 'suppliers'
+type Tab = 'floor' | 'wall' | 'suppliers' | 'mine'
 
 /** Pick a finish, then click the floors and walls it goes on. */
 export function SurfacePicker({ products }: { products: CatalogProduct[] }) {
   const { lang, t } = useT()
   const painting = useEditor((s) => s.mode === 'material-paint')
   const active = useEditor((s) => s.activePaintMaterial?.materialPreset)
-  const surfaces = products.filter(isSurface)
+  const surfaces = products.filter((product) => isSurface(product) && !product.own)
   const [tab, setTab] = useState<Tab>('floor')
   const stop = () => useEditor.getState().setMode('select')
   const arm = (ref: string) => {
@@ -160,7 +161,8 @@ export function SurfacePicker({ products }: { products: CatalogProduct[] }) {
     editor.setPhase('building')
     editor.armMaterialPaint({ materialPreset: ref, sourceTarget: 'slab' })
   }
-  const tabs: Tab[] = surfaces.length > 0 ? ['floor', 'wall', 'suppliers'] : ['floor', 'wall']
+  const tabs: Tab[] =
+    surfaces.length > 0 ? ['floor', 'wall', 'suppliers', 'mine'] : ['floor', 'wall', 'mine']
   return (
     <section
       className="flex flex-col gap-3 rounded-xl border border-border p-3"
@@ -185,7 +187,14 @@ export function SurfacePicker({ products }: { products: CatalogProduct[] }) {
           </button>
         ))}
       </div>
-      {tab !== 'suppliers' &&
+      {tab === 'mine' && (
+        <OwnAssets
+          active={painting ? active : undefined}
+          arm={arm}
+          products={products.filter((product) => product.own)}
+        />
+      )}
+      {(tab === 'floor' || tab === 'wall') &&
         Object.entries(BUILT_IN[tab]).map(([group, ids]) => (
           <div className="flex flex-col gap-1.5" key={group}>
             <h4 className="text-muted-foreground text-xs">{t(group as MessageKey)}</h4>

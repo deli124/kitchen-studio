@@ -92,11 +92,11 @@ function EditorItemsPanel() {
                       : product.category === 'hardware' || product.category === 'worktop'
                         ? 'kitchen'
                         : 'furniture',
-                  name: `${product.name} · ${product.supplier.name}`,
+                  name: product.own ? product.name : `${product.name} · ${product.supplier.name}`,
                   thumbnail: product.photoUrl ?? '/icons/couch.webp',
                   src: product.modelUrl!,
                   dimensions: [product.width / 1000, product.height / 1000, product.depth / 1000],
-                  tags: ['supplier'],
+                  tags: [product.own ? 'mine' : 'supplier'],
                 }),
               ),
           ],

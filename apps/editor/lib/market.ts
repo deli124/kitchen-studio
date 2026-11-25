@@ -521,6 +521,8 @@ export async function readOwnProductFile(
 }
 
 export type CatalogProduct = Product & {
+  /** The shop's own upload, seen by that shop only, rather than something a supplier sells. */
+  own?: boolean
   supplier: PublicPartner
   photoUrl: string | null
   modelUrl: string | null

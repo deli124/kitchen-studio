@@ -8,34 +8,55 @@ import { useT } from '../kitchen/lang'
 
 const CURRENCY = 'KZT'
 
+const shelfOf = (address: string) =>
+  fetch(address, { cache: 'no-store' })
+    .then((response) => (response.ok ? response.json() : { products: [] }))
+    .then((data: { products: CatalogProduct[] }) => data.products)
+    .catch(() => [] as CatalogProduct[])
+
 /** Asked for by several panels at once; one answer serves them all for half a minute. */
 let shelf: { at: number; products: Promise<CatalogProduct[]> } | null = null
 function loadCatalog(): Promise<CatalogProduct[]> {
   if (shelf && Date.now() - shelf.at < 30_000) return shelf.products
-  const products = fetch('/api/market/catalog', { cache: 'no-store' })
-    .then((response) => (response.ok ? response.json() : { products: [] }))
-    .then((data: { products: CatalogProduct[] }) => data.products)
-    .catch(() => [] as CatalogProduct[])
+  // The shop's own uploads first, then what suppliers sell.
+  const products = Promise.all([
+    shelfOf('/api/kitchen/assets'),
+    shelfOf('/api/market/catalog'),
+  ]).then(([own, market]) => [...own, ...market])
   shelf = { at: Date.now(), products }
   return products
 }
 
-/** What suppliers on the platform sell. Hook for the pages that list it and the editor that uses it. */
+const watchers = new Set<() => void>()
+/** After the shop adds or removes something of its own: every open list asks again. */
+export function reloadCatalog() {
+  shelf = null
+  for (const watcher of [...watchers]) watcher()
+}
+
+/**
+ * What the shop uploaded for itself and what suppliers on the platform sell. Hook for the pages
+ * that list it and the editor that uses it.
+ */
 export function useSupplierCatalog(): CatalogProduct[] {
   const [products, setProducts] = useState<CatalogProduct[]>([])
   useEffect(() => {
     let live = true
-    void loadCatalog().then((list) => live && setProducts(list))
+    const load = () => void loadCatalog().then((list) => live && setProducts(list))
+    load()
+    watchers.add(load)
     return () => {
       live = false
+      watchers.delete(load)
     }
   }, [])
   return products
 }
 
 /** For a shop: the suppliers' shelf, with prices, sizes and a phone to call. */
-export function SupplierCatalog({ products }: { products: CatalogProduct[] }) {
+export function SupplierCatalog({ products: all }: { products: CatalogProduct[] }) {
   const { lang, t } = useT()
+  const products = all.filter((product) => !product.own)
   if (products.length === 0)
     return <p className="text-muted-foreground text-sm">{t('m_noProducts')}</p>
   const categories = [...new Set(products.map((p) => p.category))]
