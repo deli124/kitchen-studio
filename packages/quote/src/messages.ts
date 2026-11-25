@@ -1076,6 +1076,13 @@ const ROWS = {
     'Quote with three options',
   ],
   tierChosen: ['в смете выше', 'жоғарыдағы сметада', '即上面的报价', 'as quoted above'],
+  roomMaterials: [
+    'Свой материал для комнаты',
+    'Бөлмеге өз материалы',
+    '按房间选材料',
+    'A material of its own per room',
+  ],
+  asProject: ['как во всём проекте', 'бүкіл жобадағыдай', '跟整套一样', 'as the rest'],
   estimate: ['Предварительно', 'Алдын ала', '预估总价', 'Estimate'],
   q_secPrice: ['Материалы и цена', 'Материалдар мен баға', '材料和价格', 'Materials and price'],
   q_secDocs: [

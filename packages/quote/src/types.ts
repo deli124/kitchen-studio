@@ -98,6 +98,7 @@ export type HardwareKind =
   | 'fastenerKit'
 
 export type Slab = {
+  /** The cabinet or the row it lies on. */
   runId: string
   kind: 'worktop' | 'bar' | 'waterfall'
   length: number
@@ -139,6 +140,8 @@ export type Takeoff = {
   lifts: number
   /** Sliding door systems: one entry for every run that has them. */
   sliding: {
+    /** The row the doors run along. */
+    runId: string
     doors: number
     width: number
     height: number

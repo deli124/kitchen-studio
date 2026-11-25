@@ -5,9 +5,10 @@ import { elevations, plan as floorPlan } from './drawings'
 import { buildHome, type HomeBrief, homePlan, wallSegments } from './home'
 import { HOME_IDS, HOME_PLANS, ROOM_IDS, type RoomKind, singleRoomSize } from './home-plans'
 import { LayoutError } from './layout'
-import { DEFAULT_PROJECT_OPTIONS, SAMPLE_PRICE_BOOK } from './price-book'
+import { DEFAULT_PROJECT_OPTIONS, ProjectOptionsSchema, SAMPLE_PRICE_BOOK } from './price-book'
 import { buildQuote } from './quote'
 import { roomShares } from './rooms'
+import { tierOf, tierQuotes } from './tiers'
 
 const list = JSON.parse(
   readFileSync(
@@ -280,5 +281,65 @@ describe('furnishing', () => {
         expect(
           readFileSync(new URL(`../../../apps/editor/public${path}`, import.meta.url)).byteLength,
         ).toBeGreaterThan(300)
+  })
+})
+
+describe('a room of its own material', () => {
+  const graph = buildHome(brief('euro3'), assets, names)
+  const zone = (kind: RoomKind) => nodesOf(graph).find((n) => n.type === 'zone' && n.name === kind)!
+  const plain = buildQuote(graph, SAMPLE_PRICE_BOOK, DEFAULT_PROJECT_OPTIONS)
+  const line = (quote: typeof plain, id: string) => quote.lines.find((l) => l.id === id)
+
+  test('a project of several rooms lists them, with what each has to choose', () => {
+    const kitchen = plain.rooms.find((room) => room.name === 'kitchenLiving')!
+    const bedroom = plain.rooms.find((room) => room.name === 'bedroom')!
+    expect(kitchen).toMatchObject({ id: zone('kitchenLiving').id, fronts: true, worktop: true })
+    expect(bedroom).toMatchObject({ id: zone('bedroom').id, fronts: true })
+    // Nothing chosen yet: one line of fronts, and it names no rooms.
+    expect(plain.lines.filter((l) => l.key === 'front').length).toBe(1)
+    expect(line(plain, 'front')!.rooms).toBeUndefined()
+  })
+
+  test('its fronts and worktop are priced apart, and nothing is counted twice', () => {
+    const own = buildQuote(graph, SAMPLE_PRICE_BOOK, {
+      ...DEFAULT_PROJECT_OPTIONS,
+      rooms: {
+        [zone('kitchenLiving').id]: { frontId: 'mdf-paint', worktopId: 'quartz' },
+        // Naming the project's own material changes nothing.
+        [zone('bedroom').id]: { frontId: 'ldsp' },
+      },
+    })
+    expect(own.hasErrors).toBe(false)
+    expect(own.total).toBeGreaterThan(plain.total)
+    const painted = line(own, 'front@mdf-paint')!
+    expect(painted.rooms).toEqual(['kitchenLiving'])
+    expect(painted.materialId).toBe('mdf-paint')
+    expect(line(own, 'front')!.rooms).not.toContain('kitchenLiving')
+    expect(line(own, 'front')!.qty + painted.qty).toBeCloseTo(line(plain, 'front')!.qty, 1)
+    // Washbasins and chests of drawers elsewhere keep the project's own top.
+    const stone = line(own, 'worktop@quartz')!
+    expect(stone.rooms).toEqual(['kitchenLiving'])
+    expect(line(own, 'worktop')!.rooms).not.toContain('kitchenLiving')
+    expect(line(own, 'worktop')!.qty + stone.qty).toBeCloseTo(line(plain, 'worktop')!.qty, 1)
+    // Everything else is the same kitchen.
+    for (const l of plain.lines.filter((l) => l.group === 'boards' || l.group === 'hardware'))
+      expect(line(own, l.id)).toEqual(l)
+    const shares = roomShares(graph, own, SAMPLE_PRICE_BOOK, {
+      ...DEFAULT_PROJECT_OPTIONS,
+      rooms: { [zone('kitchenLiving').id]: { frontId: 'mdf-paint', worktopId: 'quartz' } },
+    })
+    expect(shares.reduce((sum, room) => sum + room.total, 0)).toBe(own.total)
+  })
+
+  test('a project saved before rooms could choose still opens, and a tier covers every room', () => {
+    const { rooms: _rooms, ...old } = DEFAULT_PROJECT_OPTIONS
+    expect(ProjectOptionsSchema.parse(old).rooms).toEqual({})
+    const options = {
+      ...DEFAULT_PROJECT_OPTIONS,
+      rooms: { [zone('bedroom').id]: { frontId: 'mdf-paint' } },
+    }
+    expect(tierOf(SAMPLE_PRICE_BOOK, options)).toBeNull()
+    const [economy] = tierQuotes(graph, SAMPLE_PRICE_BOOK, options)
+    expect(economy!.quote.total).toBe(plain.total)
   })
 })

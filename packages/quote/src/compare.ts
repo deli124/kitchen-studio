@@ -19,8 +19,7 @@ export type Comparison = {
   worst: CompareRow | null
 }
 
-export const compareKey = (line: Pick<QuoteLine, 'key' | 'thickness'>) =>
-  line.thickness ? `${line.key}.${line.thickness}` : line.key
+export const compareKey = (line: Pick<QuoteLine, 'id'>) => line.id
 
 /** A share of the whole says nothing about quantities, and is never counted at the workshop. */
 const COUNTED = (line: QuoteLine) => line.unit !== 'percent'

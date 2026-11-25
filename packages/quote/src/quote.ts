@@ -14,6 +14,8 @@ import {
 export type QuoteGroup = 'boards' | 'fronts' | 'worktop' | 'hardware' | 'services'
 
 export type QuoteLine = {
+  /** Tells apart lines of one kind: two thicknesses of board, or a second front material. */
+  id: string
   key: string
   group: QuoteGroup
   qty: number
@@ -25,10 +27,17 @@ export type QuoteLine = {
   /** Priced material, when the line names one. */
   materialId?: string
   thickness?: number
+  /** The rooms a material is for, when the home is made of more than one. */
+  rooms?: string[]
 }
+
+/** A room with cabinets in it, and what there is in it to choose a material for. */
+export type QuoteRoom = { id: string; name: string; fronts: boolean; worktop: boolean }
 
 export type Quote = {
   takeoff: Takeoff
+  /** Empty for a project of one room. */
+  rooms: QuoteRoom[]
   lines: QuoteLine[]
   nests: { group: 'carcass' | 'back'; thickness: number; nest: NestingResult }[]
   cost: number
@@ -65,6 +74,25 @@ export function buildQuote(
 ): Quote {
   const front = book.fronts.find((f) => f.id === options.frontId) ?? book.fronts[0]!
   const worktop = book.worktops.find((w) => w.id === options.worktopId) ?? book.worktops[0]!
+  // Which room a board, a worktop or a set of sliding doors belongs to, and what that room is of.
+  const rooms = roomsOf(graph)
+  const roomAt = (nodeId: string): number | undefined => {
+    const node = graph.nodes[nodeId]
+    if (node?.type !== 'cabinet') return rooms.byModule.get(nodeId)
+    for (const id of node.children ?? []) {
+      const index = rooms.byModule.get(id)
+      if (index !== undefined) return index
+    }
+    return undefined
+  }
+  const choiceAt = (nodeId: string) => {
+    const index = roomAt(nodeId)
+    return index === undefined ? undefined : options.rooms[rooms.ids[index]!]
+  }
+  const frontAt = (nodeId: string) =>
+    book.fronts.find((f) => f.id === choiceAt(nodeId)?.frontId) ?? front
+  const worktopAt = (nodeId: string) =>
+    book.worktops.find((w) => w.id === choiceAt(nodeId)?.worktopId) ?? worktop
   const warnings: Quote['warnings'] = [...bom.warnings]
   const lines: QuoteLine[] = []
   const margin = 1 + book.marginPercent / 100
@@ -74,7 +102,7 @@ export function buildQuote(
     unit: QuoteLine['unit'],
     qty: number,
     cost: number,
-    extra?: Pick<QuoteLine, 'materialId' | 'thickness'>,
+    extra?: Pick<QuoteLine, 'materialId' | 'thickness' | 'rooms'> & { id?: string },
   ) => {
     if (qty <= 0) return
     lines.push({
@@ -85,6 +113,7 @@ export function buildQuote(
       cost: whole(cost),
       price: whole(cost * margin),
       ...extra,
+      id: extra?.id ?? (extra?.thickness ? `${key}.${extra.thickness}` : key),
     })
   }
 
@@ -135,21 +164,63 @@ export function buildQuote(
   const edge = sum(sheetParts.map(edgeMeters)) * (1 + book.edgeWastePercent / 100)
   add('boards', 'edge', 'm', edge, edge * book.edgeThinPerM)
 
+  /**
+   * One line for each material a quantity is made of: the project's own first, under the plain
+   * key, then the ones rooms have chosen for themselves, named by the rooms they are for.
+   */
+  const byMaterial = <M extends { id: string }>(
+    group: QuoteGroup,
+    key: string,
+    unit: QuoteLine['unit'],
+    own: M,
+    list: readonly M[],
+    amounts: { nodeId: string; material: M; qty: number }[],
+    price: (material: M) => number,
+  ) => {
+    for (const material of [own, ...list.filter((m) => m.id !== own.id)]) {
+      const mine = amounts.filter((a) => a.material.id === material.id)
+      const qty = sum(mine.map((a) => a.qty))
+      const names = [
+        ...new Set(mine.map((a) => roomAt(a.nodeId)).filter((i) => i !== undefined)),
+      ].map((i) => rooms.names[i]!)
+      const several = amounts.some((a) => a.material.id !== own.id)
+      add(group, key, unit, qty, qty * price(material), {
+        materialId: material.id,
+        ...(material.id === own.id ? {} : { id: `${key}@${material.id}` }),
+        ...(several && names.length > 0 ? { rooms: names } : {}),
+      })
+    }
+  }
+
   // Fronts are ordered to size, by area.
-  const frontArea = sum(
-    bom.parts.filter((p) => p.group === 'front' && p.kind !== 'glassDoor').map(m2),
+  byMaterial(
+    'fronts',
+    'front',
+    'm2',
+    front,
+    book.fronts,
+    bom.parts
+      .filter((p) => p.group === 'front' && p.kind !== 'glassDoor')
+      .map((p) => ({ nodeId: p.moduleId, material: frontAt(p.moduleId), qty: m2(p) })),
+    (material) => material.perM2,
   )
   const glassArea = sum(bom.parts.filter((p) => p.kind === 'glassDoor').map(m2))
-  add('fronts', 'front', 'm2', frontArea, frontArea * front.perM2, { materialId: front.id })
   add('fronts', 'glassDoor', 'm2', glassArea, glassArea * book.glassDoorPerM2)
 
-  const worktopMeters = sum(bom.slabs.map((s) => s.length)) / 1000
-  add('worktop', 'worktop', 'm', worktopMeters, worktopMeters * worktop.perM, {
-    materialId: worktop.id,
-  })
-  for (const slab of bom.slabs)
-    if (slab.depth > worktop.maxDepth + 25)
-      warnings.push({ code: 'worktopTooDeep', detail: `${slab.depth} > ${worktop.maxDepth} mm` })
+  byMaterial(
+    'worktop',
+    'worktop',
+    'm',
+    worktop,
+    book.worktops,
+    bom.slabs.map((s) => ({ nodeId: s.runId, material: worktopAt(s.runId), qty: s.length / 1000 })),
+    (material) => material.perM,
+  )
+  for (const slab of bom.slabs) {
+    const { maxDepth } = worktopAt(slab.runId)
+    if (slab.depth > maxDepth + 25)
+      warnings.push({ code: 'worktopTooDeep', detail: `${slab.depth} > ${maxDepth} mm` })
+  }
   const plinth = sum(bom.plinths.map((p) => p.length)) / 1000
   add('worktop', 'plinth', 'm', plinth, plinth * book.plinthPerM)
   add(
@@ -211,19 +282,46 @@ export function buildQuote(
     sum(bom.sliding.filter((s) => s.fill === fill).map((s) => (s.doors * s.width * s.height) / 1e6))
   const mirror = leafArea('mirror')
   add('fronts', 'slidingMirror', 'm2', mirror, mirror * book.hardware.slidingMirrorPerM2)
-  const panel = leafArea('panel')
-  add('fronts', 'slidingPanel', 'm2', panel, panel * front.perM2, { materialId: front.id })
+  byMaterial(
+    'fronts',
+    'slidingPanel',
+    'm2',
+    front,
+    book.fronts,
+    bom.sliding
+      .filter((s) => s.fill === 'panel')
+      .map((s) => ({
+        nodeId: s.runId,
+        material: frontAt(s.runId),
+        qty: (s.doors * s.width * s.height) / 1e6,
+      })),
+    (material) => material.perM2,
+  )
   for (const accessory of ACCESSORIES) {
     const count = bom.accessories[accessory] ?? 0
     add('hardware', accessory, 'pcs', count, count * book.accessories[accessory])
   }
 
-  const rooms = roomsOf(graph)
   if (rooms.names.length > 1)
     for (const module of bom.modules) {
       const index = rooms.byModule.get(module.id)
       if (index !== undefined) module.room = rooms.names[index]
     }
+  const inRoom = (index: number, ids: string[]) => ids.some((id) => roomAt(id) === index)
+  const roomList: QuoteRoom[] = [...new Set(rooms.byModule.values())]
+    .sort((a, b) => a - b)
+    .map((index) => ({
+      id: rooms.ids[index]!,
+      name: rooms.names[index]!,
+      fronts: inRoom(index, [
+        ...bom.parts.filter((p) => p.group === 'front').map((p) => p.moduleId),
+        ...bom.sliding.map((s) => s.runId),
+      ]),
+      worktop: inRoom(
+        index,
+        bom.slabs.map((s) => s.runId),
+      ),
+    }))
   const boxes = bom.modules.filter((m) => m.hasCarcass).length
   add('services', 'cutting', 'sheet', sheets, sheets * book.services.cuttingPerSheet)
   add('services', 'assembly', 'pcs', boxes, boxes * book.services.assemblyPerModule)
@@ -235,6 +333,7 @@ export function buildQuote(
     const price = Math.round((goods * book.services.installPercent) / 100)
     if (price > 0)
       lines.push({
+        id: 'install',
         group: 'services',
         key: 'install',
         unit: 'percent',
@@ -245,6 +344,7 @@ export function buildQuote(
   }
   if (options.delivery && boxes > 0 && book.services.delivery > 0)
     lines.push({
+      id: 'delivery',
       group: 'services',
       key: 'delivery',
       unit: 'pcs',
@@ -266,6 +366,7 @@ export function buildQuote(
 
   return {
     takeoff: bom,
+    rooms: roomList.length > 1 ? roomList : [],
     lines,
     nests,
     cost: sum(lines.map((l) => l.cost)),

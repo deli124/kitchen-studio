@@ -38,6 +38,8 @@ export function tiersOf(book: PriceBook): Tier[] {
 
 /** The tier the project's own choices amount to, if any. */
 export function tierOf(book: PriceBook, options: ProjectOptions): TierId | null {
+  // A room of its own material is no longer any one tier.
+  if (Object.values(options.rooms).some((room) => room.frontId || room.worktopId)) return null
   const frontId = options.frontId ?? book.fronts[0]!.id
   const worktopId = options.worktopId ?? book.worktops[0]!.id
   return (
@@ -69,6 +71,7 @@ export function tierQuotes(
       bom = takeoff(graph, { drawerSystem: tier.drawerSystem })
       boards.set(tier.drawerSystem, bom)
     }
-    return { tier, quote: buildQuote(graph, book, { ...options, ...choice }, bom) }
+    // A tier is the whole home in one set of materials.
+    return { tier, quote: buildQuote(graph, book, { ...options, ...choice, rooms: {} }, bom) }
   })
 }

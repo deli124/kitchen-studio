@@ -305,6 +305,19 @@ export const ProjectOptionsSchema = z.object({
       payments: z.array(PaymentSchema).max(60).default([]),
     })
     .default({ status: 'new', total: 0, currency: 'KZT', paid: 0, due: '', payments: [] }),
+  /**
+   * Rooms made of something else than the rest of the home, by the id of the room's zone. A choice
+   * left out or null follows the project's own.
+   */
+  rooms: z
+    .record(
+      z.string().max(80),
+      z.object({
+        frontId: z.string().max(60).nullable().optional(),
+        worktopId: z.string().max(60).nullable().optional(),
+      }),
+    )
+    .default({}),
   /** What a finished kitchen really took, by quote line, to check the estimate against. */
   actual: z.record(z.string().max(40), z.number().finite().min(0).max(1e9)).default({}),
 })
@@ -320,5 +333,6 @@ export const DEFAULT_PROJECT_OPTIONS: ProjectOptions = {
   customer: { name: '', phone: '', address: '' },
   note: '',
   order: { status: 'new', total: 0, currency: 'KZT', paid: 0, due: '', payments: [] },
+  rooms: {},
   actual: {},
 }

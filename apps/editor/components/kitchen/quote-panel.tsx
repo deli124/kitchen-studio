@@ -108,6 +108,7 @@ export function QuotePanel() {
   }
 
   const paid = options.order.paid
+  const ownRooms = Object.values(options.rooms).filter((r) => r.frontId || r.worktopId).length
   return (
     <div
       className="flex h-full flex-col gap-4 overflow-y-auto p-3 text-sm"
@@ -153,6 +154,8 @@ export function QuotePanel() {
                       frontId: tier.frontId,
                       worktopId: tier.worktopId,
                       drawerSystem: tier.drawerSystem,
+                      // A tier is the whole home in one set of materials.
+                      rooms: {},
                     })
                   }
                   title={[
@@ -249,6 +252,69 @@ export function QuotePanel() {
               ))}
             </select>
           </Field>
+          {quote.rooms.length > 0 && (
+            <details data-testid="room-materials">
+              <summary className="cursor-pointer text-muted-foreground text-xs">
+                {t('roomMaterials')}
+                {ownRooms > 0 && ` · ${ownRooms}`}
+              </summary>
+              <div className="mt-2 flex flex-col gap-3">
+                {quote.rooms.map((room) => {
+                  const own = options.rooms[room.id] ?? {}
+                  const choose = (value: {
+                    frontId?: string | null
+                    worktopId?: string | null
+                  }) => {
+                    const next = { ...own, ...value }
+                    const { [room.id]: _old, ...others } = options.rooms
+                    patch({
+                      rooms:
+                        next.frontId || next.worktopId ? { ...others, [room.id]: next } : others,
+                    })
+                  }
+                  return (
+                    <fieldset className="flex flex-col gap-1.5" data-room={room.name} key={room.id}>
+                      <legend className="mb-1 text-xs">{room.name}</legend>
+                      {room.fronts && (
+                        <select
+                          aria-label={`${room.name}: ${t('fronts')}`}
+                          className={FIELD}
+                          onChange={(e) => choose({ frontId: e.target.value || null })}
+                          value={own.frontId ?? ''}
+                        >
+                          <option value="">
+                            {t('fronts')}: {t('asProject')}
+                          </option>
+                          {book.fronts.map((front) => (
+                            <option key={front.id} value={front.id}>
+                              {front.names[lang]}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                      {room.worktop && (
+                        <select
+                          aria-label={`${room.name}: ${t('worktop')}`}
+                          className={FIELD}
+                          onChange={(e) => choose({ worktopId: e.target.value || null })}
+                          value={own.worktopId ?? ''}
+                        >
+                          <option value="">
+                            {t('worktop')}: {t('asProject')}
+                          </option>
+                          {book.worktops.map((worktop) => (
+                            <option key={worktop.id} value={worktop.id}>
+                              {worktop.names[lang]}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                    </fieldset>
+                  )
+                })}
+              </div>
+            </details>
+          )}
           <Field label={t('drawers')}>
             <select
               className={FIELD}
@@ -298,15 +364,13 @@ export function QuotePanel() {
             <Section key={group} title={t(`g_${group}`)}>
               <ul className="flex flex-col gap-1.5">
                 {lines.map((line) => (
-                  <li
-                    className="flex items-baseline justify-between gap-3"
-                    key={`${line.key}${line.thickness ?? ''}`}
-                  >
+                  <li className="flex items-baseline justify-between gap-3" key={line.id}>
                     <span className="min-w-0">
                       {t(`l_${line.key}` as MessageKey)}
                       <span className="block text-muted-foreground text-xs">
                         {[
                           materialName(line),
+                          line.rooms?.join(', '),
                           book.brands[line.key],
                           `${formatQty(lang, line.qty)} ${t(`u_${line.unit}`)}`,
                         ]

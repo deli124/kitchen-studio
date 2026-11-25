@@ -611,6 +611,7 @@ function readRun(graph: SceneGraphLike, raw: SceneNode, out: Takeoff) {
   if (node.slidingDoors && leaves.length > 0) {
     const fillOf = panels.find((p) => /^cabinet-sliding-door-0-(panel|mirror)$/.test(p.name))!
     out.sliding.push({
+      runId: raw.id,
       doors: leaves.length,
       width: Math.round(mm(fillOf.size.x) + mm(leaves[0]!.size.x) * 2),
       height: Math.round(mm(leaves[0]!.size.y)),

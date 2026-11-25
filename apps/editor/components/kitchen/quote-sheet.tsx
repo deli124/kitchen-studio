@@ -125,11 +125,12 @@ export function QuoteSheet({ project, today }: { project: KitchenProject; today:
                   <td className="ks-num">{money(lines.reduce((s, l) => s + l.price, 0))}</td>
                 </tr>
                 {lines.map((line) => (
-                  <tr key={`${line.key}${line.thickness ?? ''}`}>
+                  <tr key={line.id}>
                     <td>
                       {t(`l_${line.key}` as MessageKey)}
                       {line.thickness ? ` ${line.thickness} ${t('mm')}` : ''}
                       {line.materialId ? `: ${material(line.key, line.materialId) ?? ''}` : ''}
+                      {line.rooms ? ` (${line.rooms.join(', ')})` : ''}
                       {book.brands[line.key] ? ` (${book.brands[line.key]})` : ''}
                     </td>
                     <td className="ks-num">

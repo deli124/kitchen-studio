@@ -34,7 +34,12 @@ export function planPosition(nodes: SceneGraphLike['nodes'], node: SceneNode): P
 }
 
 /** Which room each cabinet is in, by the room's name in the project. Two rooms of one name are told apart by number. */
-export function roomsOf(graph: SceneGraphLike): { names: string[]; byModule: Map<string, number> } {
+export function roomsOf(graph: SceneGraphLike): {
+  /** The zones' ids, in the order of `names`. */
+  ids: string[]
+  names: string[]
+  byModule: Map<string, number>
+} {
   const zones = Object.values(graph.nodes).filter((n) => n.type === 'zone' && n.visible !== false)
   const seen = new Map<string, number>()
   const total = new Map<string, number>()
@@ -52,7 +57,7 @@ export function roomsOf(graph: SceneGraphLike): { names: string[]; byModule: Map
     const index = zones.findIndex((zone) => inPolygon(at, zone.polygon as Point[]))
     if (index >= 0) byModule.set(node.id, index)
   }
-  return { names, byModule }
+  return { ids: zones.map((zone) => zone.id), names, byModule }
 }
 
 export type RoomShare = { name: string; cabinets: number; total: number }
