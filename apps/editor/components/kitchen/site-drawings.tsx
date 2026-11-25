@@ -156,8 +156,9 @@ export function CeilingPlan({ site, title }: { site: SitePlan; title: string }) 
                       to={second[0]}
                     />
                   )}
+                  {/* Down from the wall at the far end of the row, clear of the sizes along it. */}
                   <Dimension
-                    at={first[0] - size * 1.3}
+                    at={Math.max(...room.lights.map((light) => light[0])) + size * 1.3}
                     from={room.min[1]}
                     size={Math.min(size * 0.8, (first[1] - room.min[1]) / 4)}
                     to={first[1]}
@@ -230,7 +231,7 @@ export function ElectricPlan({ site, title }: { site: SitePlan; title: string })
             <text
               fontSize={size * 0.62}
               style={{ fill: ELECTRIC, paintOrder: 'stroke', stroke: '#fff', strokeWidth: 2.5 }}
-              x={point.at[0] + size * 0.7}
+              x={point.at[0] + size * 1.05}
               // Points close together, or one above another, are written on separate lines.
               y={
                 point.at[1] +

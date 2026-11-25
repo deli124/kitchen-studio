@@ -158,7 +158,7 @@ export function PanoViewer({
   return (
     <div
       aria-label={label}
-      className={`relative overflow-hidden bg-black ${className}`}
+      className={`overflow-hidden bg-black ${className}`}
       data-testid="pano-viewer"
       ref={holder}
       role="application"

@@ -31,9 +31,9 @@ const HEIGHT = 900
 const SAMPLES = 24
 /** A full turn of the room: how wide the picture is, and how many passes make it clean enough. */
 const PANORAMAS = [
-  { name: '2K', width: 2048, samples: 24 },
-  { name: '4K', width: 4096, samples: 32 },
-  { name: '6K', width: 6144, samples: 40 },
+  { name: '2K', width: 2048, samples: 16 },
+  { name: '4K', width: 4096, samples: 16 },
+  { name: '6K', width: 6144, samples: 20 },
 ] as const
 /** What the server keeps of one picture. */
 const MAX_KEPT_BYTES = 6 * 1024 * 1024
@@ -87,7 +87,9 @@ export function RenderDialog({ projectId, onClose }: { projectId: string; onClos
   const [panorama, setPanorama] = useState<(typeof PANORAMAS)[number]>(PANORAMAS[1])
   /** The finished full turn, to look round in. */
   const [turn360, setTurn360] = useState<string | null>(null)
-  const passes = mode === 'pano' ? panorama.samples : SAMPLES
+  /** A panorama is six views, each traced in turn. */
+  const passes = mode === 'pano' ? panorama.samples * 6 : SAMPLES
+  const whole = useRef<HTMLCanvasElement | null>(null)
 
   /** The room as it stands now, ready to look around in. */
   const open = useCallback(async () => {
@@ -147,28 +149,32 @@ export function RenderDialog({ projectId, onClose }: { projectId: string; onClos
     }
   }
 
+  const aim = () => {
+    setAiImage(null)
+    setTurn360(null)
+    whole.current = null
+    setSaving('idle')
+    setState('aiming')
+    studioRef.current?.preview()
+  }
+
   const tracePanorama = async () => {
     const studio = studioRef.current
     if (!studio) return
     setSample(0)
     setState('running')
     try {
-      await studio.panorama(panorama.width, panorama.samples, setSample)
+      const joined = await studio.panorama(panorama.width, panorama.samples, setSample)
       if (closedRef.current) return
+      // Stopped part of the way round: there is no picture to show, so back to choosing the spot.
+      if (!joined) return aim()
+      whole.current = joined
       setTurn360(URL.createObjectURL(await picture('image/jpeg')))
       setState('done')
     } catch (error) {
       console.error('[render]', error)
       if (!closedRef.current) setState('failed')
     }
-  }
-
-  const aim = () => {
-    setAiImage(null)
-    setTurn360(null)
-    setSaving('idle')
-    setState('aiming')
-    studioRef.current?.preview()
   }
 
   useEffect(() => {
@@ -213,7 +219,7 @@ export function RenderDialog({ projectId, onClose }: { projectId: string; onClos
 
   const picture = (type: 'image/png' | 'image/jpeg', quality = 0.92) =>
     new Promise<Blob>((resolve, reject) =>
-      canvasRef.current?.toBlob(
+      (whole.current ?? canvasRef.current)?.toBlob(
         (blob) => (blob ? resolve(blob) : reject(new Error(type))),
         type,
         quality,
@@ -328,12 +334,10 @@ export function RenderDialog({ projectId, onClose }: { projectId: string; onClos
         </div>
         <div
           className="relative overflow-hidden rounded-xl bg-black"
-          style={{
-            aspectRatio: mode === 'pano' && state === 'running' ? '2 / 1' : `${WIDTH} / ${HEIGHT}`,
-          }}
+          style={{ aspectRatio: `${WIDTH} / ${HEIGHT}` }}
         >
           <canvas
-            className={`h-full w-full ${aiming ? 'cursor-grab touch-none active:cursor-grabbing' : ''}`}
+            className={`h-full w-full ${mode === 'pano' && !aiming ? 'object-contain' : ''} ${aiming ? 'cursor-grab touch-none active:cursor-grabbing' : ''}`}
             data-testid="render-canvas"
             height={HEIGHT}
             key={room ?? 0}

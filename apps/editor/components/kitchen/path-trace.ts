@@ -5,7 +5,9 @@ import {
   type Material,
   type Mesh,
   type MeshStandardMaterial,
+  type PerspectiveCamera,
   type Texture,
+  type Vector3,
   type WebGLRenderer,
   type WebGLRenderTarget,
 } from 'three'
@@ -29,9 +31,15 @@ export type RenderStudio = {
   trace: (samples: number, onSample: (sample: number) => void) => Promise<void>
   /**
    * The whole room from where the camera stands, all the way round and from floor to ceiling, as a
-   * picture `width` wide and half as high. Its middle is where the camera was looking.
+   * picture `width` wide and half as high. Its middle is where the camera was looking. Six views
+   * are traced and cleaned one after another, `samples` passes each, then joined; `onSample` counts
+   * passes over all six. Null when it was stopped before the last one was done.
    */
-  panorama: (width: number, samples: number, onSample: (sample: number) => void) => Promise<void>
+  panorama: (
+    width: number,
+    samples: number,
+    onSample: (sample: number) => void,
+  ) => Promise<HTMLCanvasElement | null>
   /** Ends after the current pass; the picture stays. */
   stop: () => void
   /** Cleans the finished picture with the AI denoiser. False where that cannot run. */
@@ -76,6 +84,96 @@ function readFloats(renderer: WebGLRenderer, target: WebGLRenderTarget): Float32
   return pixels
 }
 
+/** How wide each of a panorama's six views is, in degrees. */
+const VIEW_ANGLE = 100
+
+type View = { data: Uint8ClampedArray; right: Vector3; up: Vector3; ahead: Vector3 }
+
+/**
+ * Six square views from one spot, each a little over a quarter turn wide (`reach` is the tangent
+ * of half that angle), joined into one picture of the whole turn: `width` wide, half as high, the
+ * first view in its middle, right of it what is to the right.
+ */
+function joinViews(views: View[], side: number, width: number, reach: number): HTMLCanvasElement {
+  const height = width / 2
+  const canvas = document.createElement('canvas')
+  canvas.width = width
+  canvas.height = height
+  const context = canvas.getContext('2d')!
+  const picture = context.createImageData(width, height)
+  const out = picture.data
+  const [front] = views
+  const basis = views.map((v) => [...v.right.toArray(), ...v.up.toArray(), ...v.ahead.toArray()])
+  const [rx, ry, rz] = front!.right.toArray()
+  const [fx, fy, fz] = front!.ahead.toArray()
+  const turns = new Float64Array(width * 2)
+  for (let x = 0; x < width; x++) {
+    const turn = ((x + 0.5) / width) * 2 * Math.PI - Math.PI
+    turns[x * 2] = Math.sin(turn)
+    turns[x * 2 + 1] = Math.cos(turn)
+  }
+  const last = side - 1
+  for (let y = 0; y < height; y++) {
+    const rise = Math.PI / 2 - ((y + 0.5) / height) * Math.PI
+    const level = Math.cos(rise)
+    const dy = Math.sin(rise)
+    for (let x = 0; x < width; x++) {
+      const s = turns[x * 2]! * level
+      const c = turns[x * 2 + 1]! * level
+      // Level directions are spread between the first view's right and ahead; up is straight up.
+      const dx = s * rx + c * fx
+      const dz = s * rz + c * fz
+      const dh = dy + s * ry + c * fy
+      let red = 0
+      let green = 0
+      let blue = 0
+      let total = 0
+      for (let i = 0; i < 6; i++) {
+        const b = basis[i]!
+        const along = dx * b[6]! + dh * b[7]! + dz * b[8]!
+        if (along <= 1e-6) continue
+        const u = (dx * b[0]! + dh * b[1]! + dz * b[2]!) / along
+        const v = (dx * b[3]! + dh * b[4]! + dz * b[5]!) / along
+        // Each view sees a little past its quarter turn. Where two overlap they are mixed, each
+        // counting for less towards its own edge, so no line shows where one ends.
+        const inside = reach - Math.max(Math.abs(u), Math.abs(v))
+        if (inside <= 0) continue
+        const weight = inside * inside
+        const px = Math.min(last, Math.max(0, ((u / reach + 1) / 2) * side - 0.5))
+        const py = Math.min(last, Math.max(0, ((1 - v / reach) / 2) * side - 0.5))
+        const x0 = Math.floor(px)
+        const y0 = Math.floor(py)
+        const x1 = Math.min(last, x0 + 1)
+        const y1 = Math.min(last, y0 + 1)
+        const ax = px - x0
+        const ay = py - y0
+        const data = views[i]!.data
+        const p00 = (y0 * side + x0) * 4
+        const p10 = (y0 * side + x1) * 4
+        const p01 = (y1 * side + x0) * 4
+        const p11 = (y1 * side + x1) * 4
+        const w00 = (1 - ax) * (1 - ay) * weight
+        const w10 = ax * (1 - ay) * weight
+        const w01 = (1 - ax) * ay * weight
+        const w11 = ax * ay * weight
+        red += data[p00]! * w00 + data[p10]! * w10 + data[p01]! * w01 + data[p11]! * w11
+        green +=
+          data[p00 + 1]! * w00 + data[p10 + 1]! * w10 + data[p01 + 1]! * w01 + data[p11 + 1]! * w11
+        blue +=
+          data[p00 + 2]! * w00 + data[p10 + 2]! * w10 + data[p01 + 2]! * w01 + data[p11 + 2]! * w11
+        total += weight
+      }
+      const o = (y * width + x) * 4
+      out[o] = red / total
+      out[o + 1] = green / total
+      out[o + 2] = blue / total
+      out[o + 3] = 255
+    }
+  }
+  context.putImageData(picture, 0, 0)
+  return canvas
+}
+
 /**
  * Photoreal stills of a room: choose where to stand with a quick preview, then trace.
  * three-gpu-pathtracer (MIT) runs on the viewer's own GPU; the model comes from Pascal's GLB export.
@@ -84,7 +182,7 @@ export async function openRenderStudio(options: Options): Promise<RenderStudio> 
   const view = interiorView(options.graph, options.room)
   if (!view) throw new Error('no-room')
   const THREE = await import('three')
-  const [{ GLTFLoader }, { DenoiseMaterial, EquirectCamera, WebGLPathTracer }, { FullScreenQuad }] =
+  const [{ GLTFLoader }, { DenoiseMaterial, WebGLPathTracer }, { FullScreenQuad }] =
     await Promise.all([
       import('three/examples/jsm/loaders/GLTFLoader.js'),
       import('three-gpu-pathtracer'),
@@ -238,8 +336,8 @@ export async function openRenderStudio(options: Options): Promise<RenderStudio> 
       denoise.dispose()
     })
     /** Base colour and direction of what each pixel sees, drawn the ordinary way. */
-    const surfaces = () => {
-      const target = new THREE.WebGLRenderTarget(options.width, options.height, {
+    const surfaces = (through: PerspectiveCamera, width: number, height: number) => {
+      const target = new THREE.WebGLRenderTarget(width, height, {
         type: THREE.HalfFloatType,
         samples: 4,
       })
@@ -261,7 +359,7 @@ export async function openRenderStudio(options: Options): Promise<RenderStudio> 
         scene.background = new THREE.Color().setRGB(background, background, background)
         renderer.setRenderTarget(target)
         renderer.clear()
-        renderer.render(scene, camera)
+        renderer.render(scene, through)
         return readFloats(renderer, target)
       }
       const before = { background: scene.background, toneMapping: renderer.toneMapping }
@@ -292,9 +390,8 @@ export async function openRenderStudio(options: Options): Promise<RenderStudio> 
       }
     }
 
-    const all = new EquirectCamera()
     const run = (
-      through: typeof camera | typeof all,
+      through: PerspectiveCamera,
       samples: number,
       onSample: (sample: number) => void,
     ) => {
@@ -323,20 +420,81 @@ export async function openRenderStudio(options: Options): Promise<RenderStudio> 
       })
       return tracing
     }
-    const trace = (samples: number, onSample: (sample: number) => void) => {
-      tracer.tiles.set(2, 2)
-      return run(camera, samples, onSample)
+    const trace = (samples: number, onSample: (sample: number) => void) =>
+      run(camera, samples, onSample)
+    /** Cleans the picture just traced through `through` with the AI denoiser and draws it. */
+    const clean = async (through: PerspectiveCamera, width: number, height: number) => {
+      const picture = {
+        width,
+        height,
+        color: readFloats(renderer, tracer.target),
+        ...surfaces(through, width, height),
+      }
+      // One stray bright sample would become a blot.
+      for (let i = 0; i < picture.color.length; i++) {
+        const value = picture.color[i]!
+        picture.color[i] = value > 0 ? Math.min(value, 24) : 0
+      }
+      const pixels = await denoisePicture(picture)
+      if (!pixels || disposed) return false
+      for (let i = 3; i < pixels.length; i += 4) pixels[i] = 1
+      const texture = new THREE.DataTexture(
+        pixels,
+        width,
+        height,
+        THREE.RGBAFormat,
+        THREE.FloatType,
+      )
+      texture.needsUpdate = true
+      // Sigma this small blends nothing in, so the picture gets its tone mapping and no blur.
+      draw({ texture }, renderer, 0.05)
+      texture.dispose()
+      return true
     }
-    const panorama = (width: number, samples: number, onSample: (sample: number) => void) => {
-      const most = renderer.capabilities.maxTextureSize
-      const wide = Math.min(width, most)
-      renderer.setSize(wide, wide / 2, false)
-      // Many small pieces a pass, so the page stays alive while a picture this large is made.
-      tracer.tiles.set(4, 4)
-      all.position.copy(camera.position)
-      // The tracer puts +X in the middle of the picture; the camera looks along -Z.
-      all.rotation.set(0, camera.rotation.y + Math.PI / 2, 0)
-      return run(all, samples, onSample)
+    /** Front, right, back, left, up, down: how far each view is turned and tilted from the camera. */
+    const VIEWS: [turn: number, tilt: number][] = [
+      [0, 0],
+      [-Math.PI / 2, 0],
+      [Math.PI, 0],
+      [Math.PI / 2, 0],
+      [0, Math.PI / 2],
+      [0, -Math.PI / 2],
+    ]
+    const panorama = async (width: number, samples: number, onSample: (sample: number) => void) => {
+      // Each view is 100 degrees wide: a quarter turn and five degrees more on every side, where
+      // it is mixed with its neighbour. Enough pixels to stay sharp in the middle of a view, where
+      // a flat picture is at its coarsest.
+      const side = Math.min(Math.round((width * 0.36) / 16) * 16, 2048)
+      const eye = new THREE.PerspectiveCamera(VIEW_ANGLE, 1, 0.05, 60)
+      const flat = document.createElement('canvas')
+      flat.width = flat.height = side
+      const brush = flat.getContext('2d', { willReadFrequently: true })!
+      const faces: { data: Uint8ClampedArray; right: Vector3; up: Vector3; ahead: Vector3 }[] = []
+      renderer.setSize(side, side, false)
+      tracer.tiles.set(2, 2)
+      for (const [index, [turn, tilt]] of VIEWS.entries()) {
+        eye.position.copy(camera.position)
+        eye.rotation.set(tilt, camera.rotation.y + turn, 0, 'YXZ')
+        eye.updateMatrixWorld(true)
+        await run(eye, samples, (sample) => onSample(index * samples + Math.min(sample, samples)))
+        if (stopped || disposed) return null
+        // Where the denoiser cannot run the view keeps its quick filter.
+        await clean(eye, side, side).catch((error) => console.error('[denoise]', error))
+        if (stopped || disposed) return null
+        brush.drawImage(options.canvas, 0, 0, side, side)
+        const right = new THREE.Vector3()
+        const up = new THREE.Vector3()
+        const back = new THREE.Vector3()
+        eye.matrixWorld.extractBasis(right, up, back)
+        faces.push({
+          data: brush.getImageData(0, 0, side, side).data,
+          right,
+          up,
+          ahead: back.negate(),
+        })
+      }
+      stopped = true
+      return joinViews(faces, side, width, Math.tan((VIEW_ANGLE * Math.PI) / 360))
     }
     const moved = () => {
       camera.position.x = inside(camera.position.x, room.minX + reach, room.maxX - reach)
@@ -380,30 +538,7 @@ export async function openRenderStudio(options: Options): Promise<RenderStudio> 
       stop: () => {
         stopped = true
       },
-      clean: async () => {
-        const { width, height } = options
-        const picture = { width, height, color: readFloats(renderer, tracer.target), ...surfaces() }
-        // One stray bright sample would become a blot.
-        for (let i = 0; i < picture.color.length; i++) {
-          const value = picture.color[i]!
-          picture.color[i] = value > 0 ? Math.min(value, 24) : 0
-        }
-        const pixels = await denoisePicture(picture)
-        if (!pixels || disposed) return false
-        for (let i = 3; i < pixels.length; i += 4) pixels[i] = 1
-        const texture = new THREE.DataTexture(
-          pixels,
-          width,
-          height,
-          THREE.RGBAFormat,
-          THREE.FloatType,
-        )
-        texture.needsUpdate = true
-        // Sigma this small blends nothing in, so the picture gets its tone mapping and no blur.
-        draw({ texture }, renderer, 0.05)
-        texture.dispose()
-        return true
-      },
+      clean: () => clean(camera, options.width, options.height),
       dispose: () => {
         stopped = true
         disposed = true
