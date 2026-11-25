@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { finishesInUse, finishName } from './finishes'
 import type { PriceBook, ProjectOptions } from './price-book'
 import type { Quote } from './quote'
+import type { Tier } from './tiers'
 import type { ApplianceKind, Lang, SceneGraphLike } from './types'
 
 const money = z.number().finite().min(-1e9).max(1e9)
@@ -79,6 +80,21 @@ export const ProposalSchema = z
       )
       .max(200),
     appliances: z.array(z.object({ kind: word, count: z.number().int().min(1).max(50) })).max(20),
+    /** The same design in other materials, when the shop chose to show them. Totals only. */
+    tiers: z
+      .array(
+        z.object({
+          id: z.enum(['economy', 'standard', 'premium']),
+          total: money,
+          front: names.nullable(),
+          worktop: names.nullable(),
+          metalDrawers: z.boolean(),
+          /** This is the one the proposal itself is for. */
+          chosen: z.boolean(),
+        }),
+      )
+      .max(3)
+      .default([]),
   })
   .strict()
 export type Proposal = z.infer<typeof ProposalSchema>
@@ -98,6 +114,8 @@ export function makeProposal(input: {
   projectName: string
   detail: Proposal['detail']
   swatch: (ref: string) => { color: string | null; image: string | null }
+  /** Left out, the customer is shown the one price. */
+  tiers?: { tier: Tier; quote: Quote; chosen: boolean }[]
 }): Proposal {
   const { quote, book, options, graph, detail } = input
   if (quote.hasErrors) throw new Error('A quote with errors cannot be sent')
@@ -157,6 +175,20 @@ export function makeProposal(input: {
     appliances: (Object.entries(quote.takeoff.appliances) as [ApplianceKind, number][])
       .filter(([kind, count]) => count > 0 && kind !== 'pullOutPantry')
       .map(([kind, count]) => ({ kind, count })),
+    tiers: (input.tiers ?? [])
+      .filter((entry) => !entry.quote.hasErrors)
+      .map(({ tier, quote: own, chosen }) => ({
+        id: tier.id,
+        total: own.total,
+        front: book.fronts.find((m) => m.id === tier.frontId)?.names ?? null,
+        // A wardrobe has no worktop to name.
+        worktop:
+          own.takeoff.slabs.length > 0
+            ? (book.worktops.find((m) => m.id === tier.worktopId)?.names ?? null)
+            : null,
+        metalDrawers: tier.drawerSystem === 'metal',
+        chosen,
+      })),
   })
 }
 

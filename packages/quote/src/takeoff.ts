@@ -462,15 +462,17 @@ function readModule(
       } else if (flat[1]! > 60)
         out.warnings.push({ code: 'unknownMesh', detail: `${label}: ${name} ${x}×${y}×${z}` })
     } else if (slot === 'plinth') out.plinths.push({ runId: raw.id, length: x, height: y })
-    else if (slot === 'countertop')
-      out.slabs.push({
-        runId: raw.id,
-        kind: 'worktop',
-        length: Math.max(x, z),
-        depth: Math.min(x, z),
-        thickness: y,
-      })
-    else if (slot === 'hardware') {
+    else if (slot === 'countertop') {
+      if (isBoardTop(y, node.boardThickness)) found.push(boardTop(x, z, y))
+      else
+        out.slabs.push({
+          runId: raw.id,
+          kind: 'worktop',
+          length: Math.max(x, z),
+          depth: Math.min(x, z),
+          thickness: y,
+        })
+    } else if (slot === 'hardware') {
       if (/standoff|stem|runner|slide/.test(name)) continue
       if (/handle/.test(name)) {
         if (node.handleStyle === 'knob') out.hardware.knob++
@@ -600,6 +602,29 @@ function merge<T extends Omit<Part, 'id' | 'moduleId' | 'moduleLabel' | 'qty'>>(
 
 const STANDARD_WORKTOP_LENGTH = 4100
 
+/**
+ * A chest of drawers or a television unit is topped with the board it is made of, not with a
+ * kitchen worktop: its top is cut from the same sheets and edged all round.
+ */
+const isBoardTop = (thicknessMm: number, boardThickness: number) =>
+  thicknessMm <= mm(boardThickness) + 0.5
+
+function boardTop(
+  x: number,
+  z: number,
+  thickness: number,
+): Omit<Part, 'id' | 'moduleId' | 'moduleLabel' | 'qty'> {
+  return {
+    kind: 'top',
+    group: 'carcass',
+    length: Math.max(x, z),
+    width: Math.min(x, z),
+    thickness,
+    edgeLong: 2,
+    edgeShort: 2,
+  }
+}
+
 function readRun(graph: SceneGraphLike, raw: SceneNode, out: Takeoff) {
   const node = raw as unknown as CabinetNode
   const group = buildCabinetGeometry(node, geometryContext(graph, raw))
@@ -630,6 +655,10 @@ function readRun(graph: SceneGraphLike, raw: SceneNode, out: Takeoff) {
         kind === 'waterfall'
           ? { length: y, depth: z, thickness: x }
           : { length: Math.max(x, z), depth: Math.min(x, z), thickness: y }
+      if (kind === 'worktop' && isBoardTop(slab.thickness, node.boardThickness)) {
+        extra.push(boardTop(x, z, y))
+        continue
+      }
       out.slabs.push({ runId: raw.id, kind, ...slab })
       if (slab.length > STANDARD_WORKTOP_LENGTH) {
         out.worktopJoints += Math.ceil(slab.length / STANDARD_WORKTOP_LENGTH) - 1

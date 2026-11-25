@@ -343,3 +343,21 @@ describe('a room of its own material', () => {
     expect(economy!.quote.total).toBe(plain.total)
   })
 })
+
+describe('tops', () => {
+  test('a chest of drawers is topped with its own board, a kitchen and a washbasin with a worktop', () => {
+    const graph = buildHome(brief('two', 1.12), assets, names)
+    const runs = nodesOf(graph).filter((n) => n.type === 'cabinet')
+    expect(runs.map((n) => n.name)).toContain('Chest of drawers')
+    const quote = buildQuote(graph, SAMPLE_PRICE_BOOK, DEFAULT_PROJECT_OPTIONS)
+    const under = quote.takeoff.slabs.map((slab) => {
+      const node = graph.nodes[slab.runId]!
+      return node.type === 'cabinet' ? node.name : graph.nodes[node.parentId!]!.name
+    })
+    expect(new Set(under)).toEqual(new Set(['Kitchen run', 'Corner Base Run', 'Vanity']))
+    // The tops of the chest and the television unit are cut from the carcass sheets instead.
+    const tops = quote.takeoff.parts.filter((p) => p.kind === 'top' && p.edgeShort === 2)
+    expect(tops.length).toBeGreaterThanOrEqual(2)
+    expect(tops.every((p) => p.group === 'carcass' && p.thickness === 16)).toBe(true)
+  })
+})

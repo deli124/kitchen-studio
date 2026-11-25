@@ -253,7 +253,9 @@ function mainUnits(brief: KitchenBrief, length: number, corner: boolean, end: Ro
   const gap = round(length - used)
   // The unit next to a corner must be a plain cabinet, so there are two prep cabinets when both
   // fit, and otherwise the only one goes to the corner side.
-  const { widths, strip } = fillRow(gap, end, corner && gap >= MIN_FILL * 2 - 1e-9 ? 2 : 1)
+  // Without a corner the same holds from 700 mm: one cabinet would leave the hob against the wall.
+  const two = gap >= (corner ? MIN_FILL * 2 : 0.7) - 1e-9
+  const { widths, strip } = fillRow(gap, end, two ? 2 : 1)
   const fills = widths.map(baseUnit)
   const atWall = strip > 0 ? [stripUnit(strip)] : []
   if (corner && fills.length === 1)

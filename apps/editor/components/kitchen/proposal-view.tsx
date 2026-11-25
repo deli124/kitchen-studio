@@ -143,6 +143,32 @@ export function ProposalView({
             ))}
           </dl>
         )}
+        {p.tiers.length > 0 && (
+          <div data-testid="kp-tiers">
+            <h2>{t('tiers')}</h2>
+            <dl className="kp-lines">
+              {p.tiers.map((tier) => (
+                <div key={tier.id}>
+                  <dt>
+                    <b>{t(`tier_${tier.id}`)}</b>
+                    {tier.chosen ? ` (${t('tierThis')})` : ''}
+                    <small>
+                      {[
+                        tier.front?.[lang],
+                        tier.worktop?.[lang],
+                        t(tier.metalDrawers ? 'drawerMetal' : 'drawerBox'),
+                      ]
+                        .filter(Boolean)
+                        .join('; ')}
+                    </small>
+                  </dt>
+                  <dd>{money(tier.total)}</dd>
+                </div>
+              ))}
+            </dl>
+            <p className="kp-dim">{t('tiersAsk')}</p>
+          </div>
+        )}
         {p.appliances.length > 0 && (
           <p className="kp-dim">
             {t('appliancesExcluded')}{' '}

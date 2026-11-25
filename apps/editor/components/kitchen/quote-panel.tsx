@@ -466,6 +466,7 @@ export function QuotePanel() {
             options={options}
             projectId={id}
             quote={quote}
+            tiers={tiers}
           />
         </Section>
 

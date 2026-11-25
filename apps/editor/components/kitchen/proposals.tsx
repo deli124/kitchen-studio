@@ -9,6 +9,8 @@ import {
   type Proposal,
   type Quote,
   type SceneGraphLike,
+  type Tier,
+  tierOf,
   whatsappNumber,
 } from '@kitchen/quote'
 import { getCatalogMaterialById, getMaterialSwatch } from '@pascal-app/core'
@@ -44,6 +46,8 @@ export function Proposals(props: {
   book: PriceBook
   options: ProjectOptions
   graph: SceneGraphLike
+  /** The same design in three sets of materials; empty when the price list has nothing to compare. */
+  tiers: { tier: Tier; quote: Quote }[]
   flush: () => Promise<boolean>
   onSent: (order: Partial<ProjectOptions['order']>) => void
 }) {
@@ -52,6 +56,7 @@ export function Proposals(props: {
   const [rows, setRows] = useState<Row[] | null>(null)
   const [pictures, setPictures] = useState<string[]>([])
   const [detail, setDetail] = useState<Proposal['detail']>('groups')
+  const [withTiers, setWithTiers] = useState(false)
   const [state, setState] = useState<'idle' | 'busy' | 'failed'>('idle')
   const [copied, setCopied] = useState(0)
 
@@ -106,6 +111,12 @@ export function Proposals(props: {
       projectName: projectId,
       detail,
       swatch,
+      tiers: withTiers
+        ? props.tiers.map((entry) => ({
+            ...entry,
+            chosen: tierOf(book, options) === entry.tier.id,
+          }))
+        : undefined,
     })
     if (await call('POST', proposal)) {
       const early = options.order.status === 'new' || options.order.status === 'measured'
@@ -175,6 +186,17 @@ export function Proposals(props: {
           ))}
         </select>
       </label>
+      {props.tiers.length > 0 && (
+        <label className="flex items-center gap-2">
+          <input
+            checked={withTiers}
+            className="h-4 w-4 accent-primary"
+            onChange={(e) => setWithTiers(e.target.checked)}
+            type="checkbox"
+          />
+          {t('proposalTiers')}
+        </label>
+      )}
       <button
         className="flex min-h-9 w-full items-center justify-center gap-2 rounded-lg bg-primary px-3 py-1.5 font-medium text-primary-foreground text-sm disabled:opacity-50"
         disabled={quote.hasErrors || state === 'busy'}

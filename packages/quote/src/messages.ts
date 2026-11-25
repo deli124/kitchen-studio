@@ -1075,6 +1075,19 @@ const ROWS = {
     '带三档对比的报价单',
     'Quote with three options',
   ],
+  proposalTiers: [
+    'Показать клиенту три варианта',
+    'Клиентке үш нұсқаны көрсету',
+    '给客户看三档对比',
+    'Show the customer three options',
+  ],
+  tierThis: ['это предложение', 'осы ұсыныс', '本方案', 'this proposal'],
+  tiersAsk: [
+    'Тот же проект в других материалах. Хотите другой вариант — напишите нам.',
+    'Сол жоба басқа материалдармен. Басқа нұсқа қаласаңыз — бізге жазыңыз.',
+    '同一个设计换不同材料的价格。想换一档，请联系我们。',
+    'The same design in other materials. Tell us if you would like another one.',
+  ],
   tierChosen: ['в смете выше', 'жоғарыдағы сметада', '即上面的报价', 'as quoted above'],
   roomMaterials: [
     'Свой материал для комнаты',

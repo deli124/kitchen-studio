@@ -1027,3 +1027,19 @@ describe('tiers', () => {
     )
   })
 })
+
+describe('what a quote is made of', () => {
+  test('a straight kitchen keeps a cabinet between the hob and the wall when there is room', () => {
+    // 3200 mm: fridge, sink, dishwasher and hob leave 800 mm, which is two cabinets of 400.
+    const quote = buildQuote(
+      buildKitchen({ ...DEFAULT_BRIEF, shape: 'I', roomWidth: 3200 }),
+      SAMPLE_PRICE_BOOK,
+      DEFAULT_PROJECT_OPTIONS,
+    )
+    // What stands on the floor, left to right: the hood hangs, and is not as deep.
+    const base = quote.takeoff.modules.filter((m) => m.role !== 'wall' && m.depth >= 500)
+    const hob = base.findIndex((m) => m.appliances.includes('cooktopInduction'))
+    expect(hob).toBeGreaterThan(0)
+    expect(hob).toBeLessThan(base.length - 1)
+  })
+})
