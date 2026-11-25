@@ -1,7 +1,7 @@
 'use client'
 
 import { formatMoney } from '@kitchen/quote'
-import { useEditor } from '@pascal-app/editor'
+import { showSidebarPanel } from '@pascal-app/editor'
 import { useEffect, useRef, useState } from 'react'
 import { useT } from './lang'
 import { useLiveQuote } from './live-quote'
@@ -13,11 +13,16 @@ const SHOWN_MS = 6000
 export function QuoteChip() {
   const { lang, t } = useT()
   const { quote, book } = useLiveQuote()
-  const total = quote?.total ?? null
+  // Nothing to price yet: the project is still loading, or has no cabinets.
+  const empty = !quote || quote.warnings.some((warning) => warning.code === 'empty')
+  const total = empty ? null : quote.total
   const last = useRef<number | null>(null)
   const [change, setChange] = useState(0)
   useEffect(() => {
-    if (total === null) return
+    if (total === null) {
+      last.current = null
+      return
+    }
     const before = last.current
     last.current = total
     if (before === null || before === total) return
@@ -25,14 +30,15 @@ export function QuoteChip() {
     const timer = setTimeout(() => setChange(0), SHOWN_MS)
     return () => clearTimeout(timer)
   }, [total])
-  if (!quote || !book) return null
+  if (!quote || !book || empty) return null
   const money = (value: number) => formatMoney(lang, value, book.currency)
   return (
     <button
       aria-live="polite"
       className="flex h-8 min-w-0 items-center gap-2 rounded-lg border border-border px-2.5 text-sm transition-colors hover:bg-accent"
       data-testid="quote-chip"
-      onClick={() => useEditor.getState().setActiveSidebarPanel('quote')}
+      // Opens the panel too when it has been closed.
+      onClick={() => showSidebarPanel('quote')}
       title={t('quote')}
       type="button"
     >
