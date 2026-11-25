@@ -12,7 +12,7 @@ import {
   type WebGLRenderTarget,
 } from 'three'
 import { denoise as denoisePicture } from './denoise'
-import { interiorView, ledStrips } from './interior-camera'
+import { interiorView, ledStrips, roomChoices } from './interior-camera'
 
 export type Daylight = 'day' | 'night'
 
@@ -20,6 +20,12 @@ export type RenderStudio = {
   /** Good places to stand in the room. */
   spots: number
   stand: (spot: number) => void
+  /** Goes to another room of the home. The number of places to stand there; null if it has none. */
+  enter: (room: number) => number | null
+  /** Stands as near the middle of the room as the furniture leaves free, looking level. */
+  centre: () => void
+  /** Where the camera is on the plan, in metres, and its turn about the vertical in radians. */
+  where: () => { x: number; z: number; heading: number }
   /** Turns the head, in radians. */
   look: (yaw: number, pitch: number) => void
   /** Walks: metres to the right, up and forward. */
@@ -179,7 +185,7 @@ function joinViews(views: View[], side: number, width: number, reach: number): H
  * three-gpu-pathtracer (MIT) runs on the viewer's own GPU; the model comes from Pascal's GLB export.
  */
 export async function openRenderStudio(options: Options): Promise<RenderStudio> {
-  const view = interiorView(options.graph, options.room)
+  let view = interiorView(options.graph, options.room)!
   if (!view) throw new Error('no-room')
   const THREE = await import('three')
   const [{ GLTFLoader }, { DenoiseMaterial, WebGLPathTracer }, { FullScreenQuad }] =
@@ -229,18 +235,29 @@ export async function openRenderStudio(options: Options): Promise<RenderStudio> 
       }),
     )
 
-    const { room } = view
-    const width = room.maxX - room.minX
-    const depth = room.maxZ - room.minZ
-    const lamp = new THREE.RectAreaLight(
-      LIGHTS.day.lamp.color,
-      LIGHTS.day.lamp.intensity,
-      Math.max(0.8, width * 0.4),
-      Math.max(0.6, depth * 0.3),
-    )
-    lamp.position.set((room.minX + room.maxX) / 2, room.height - 0.08, (room.minZ + room.maxZ) / 2)
-    lamp.rotation.x = -Math.PI / 2
-    scene.add(lamp)
+    let { room } = view
+    // Every room has its lamp, so the one next door is not a black hole seen through the doorway.
+    const lit = view.home
+      ? roomChoices(options.graph)
+          .map((choice) => interiorView(options.graph, choice.index)?.room)
+          .filter((found) => !!found)
+      : [room]
+    const lamps = (lit.length > 0 ? lit : [room]).map((space) => {
+      const lamp = new THREE.RectAreaLight(
+        LIGHTS.day.lamp.color,
+        LIGHTS.day.lamp.intensity,
+        Math.max(0.8, (space.maxX - space.minX) * 0.4),
+        Math.max(0.6, (space.maxZ - space.minZ) * 0.3),
+      )
+      lamp.position.set(
+        (space.minX + space.maxX) / 2,
+        space.height - 0.08,
+        (space.minZ + space.maxZ) / 2,
+      )
+      lamp.rotation.x = -Math.PI / 2
+      scene.add(lamp)
+      return lamp
+    })
     for (const strip of ledStrips(options.graph)) {
       const led = new THREE.RectAreaLight(0xfff0d8, 18, strip.length, 0.04)
       led.position.set(...strip.position)
@@ -259,7 +276,9 @@ export async function openRenderStudio(options: Options): Promise<RenderStudio> 
     // The preview has no bounced light, so a soft fill stands in for it.
     const fill = new THREE.HemisphereLight(0xffffff, 0x9a8f80, 1.6)
     const bulb = new THREE.PointLight(0xffffff, 6, 0, 1.4)
-    bulb.position.copy(lamp.position).setY(room.height - 0.3)
+    const hang = () =>
+      bulb.position.set((room.minX + room.maxX) / 2, room.height - 0.3, (room.minZ + room.maxZ) / 2)
+    hang()
     const previewOnly = [fill, bulb]
 
     const camera = new THREE.PerspectiveCamera(62, options.width / options.height, 0.05, 60)
@@ -278,8 +297,10 @@ export async function openRenderStudio(options: Options): Promise<RenderStudio> 
 
     const light = (daylight: Daylight) => {
       const look = LIGHTS[daylight]
-      lamp.color.set(look.lamp.color)
-      lamp.intensity = look.lamp.intensity
+      for (const lamp of lamps) {
+        lamp.color.set(look.lamp.color)
+        lamp.intensity = look.lamp.intensity
+      }
       sky.image.data!.set([...look.sky, 1])
       sky.needsUpdate = true
       scene.background = new THREE.Color(look.background)
@@ -508,6 +529,29 @@ export async function openRenderStudio(options: Options): Promise<RenderStudio> 
         stand(spot)
         preview()
       },
+      enter: (index) => {
+        const next = interiorView(options.graph, index)
+        if (!next) return null
+        view = next
+        room = next.room
+        hang()
+        stand(0)
+        preview()
+        return next.spots.length
+      },
+      centre: () => {
+        camera.position.set(...view.middle)
+        camera.lookAt(view.target[0], view.middle[1], view.target[2])
+        camera.rotation.reorder('YXZ')
+        camera.rotation.x = 0
+        camera.rotation.z = 0
+        preview()
+      },
+      where: () => ({
+        x: camera.position.x,
+        z: camera.position.z,
+        heading: camera.rotation.y,
+      }),
       look: (yaw, pitch) => {
         camera.rotation.y += yaw
         camera.rotation.x = inside(camera.rotation.x + pitch, -1.2, 1.2)

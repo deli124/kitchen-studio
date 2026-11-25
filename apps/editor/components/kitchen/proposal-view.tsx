@@ -2,11 +2,12 @@
 
 import { formatDate, formatMoney, formatQty, type MessageKey } from '@kitchen/quote/messages'
 import { Box, Check, MessageCircle, Phone } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { CustomerProposal } from '@/lib/proposal-store'
 import { CrewSection } from '../market/crew-section'
 import { LangPicker, useT } from './lang'
-import { isPanorama, PanoViewer } from './pano-viewer'
+import { isPanorama, PanoViewer, useTourWords } from './pano-viewer'
+import { TourViewer } from './tour-viewer'
 
 /** What a customer sees on a phone: no account, nothing to install. */
 export function ProposalView({
@@ -51,6 +52,20 @@ export function ProposalView({
       }).catch(() => {})
   }, [token])
 
+  const words = useTourWords()
+  // Panoramas that know their room make a walk through the home; the rest stay ordinary pictures.
+  const stops = useMemo(
+    () =>
+      proposal.images.flatMap((src, index) => {
+        const scene = proposal.scenes[index]
+        return scene ? [{ src, ...scene }] : []
+      }),
+    [proposal.images, proposal.scenes],
+  )
+  const stills = useMemo(
+    () => proposal.images.filter((_, index) => !proposal.scenes[index]),
+    [proposal.images, proposal.scenes],
+  )
   const money = (value: number) => formatMoney(lang, value, p.currency)
   const company = p.company.name || t('appName')
   return (
@@ -60,14 +75,26 @@ export function ProposalView({
         <strong>{company}</strong>
         <LangPicker className="ks-light" />
       </header>
-      {p.images.length > 0 && (
+      {stops.length > 0 && (
+        <section aria-label={t('tourTitle')} className="kp-gallery" data-testid="kp-tour">
+          <TourViewer
+            className="kp-turn-view"
+            label={t('tourTitle')}
+            plan={p.plan}
+            stops={stops}
+            words={words}
+          />
+          {stops.length > 1 && <p className="kp-tour-hint">{t('tourHint')}</p>}
+        </section>
+      )}
+      {stills.length > 0 && (
         <section aria-label={t('pictures')} className="kp-gallery">
-          {turns.has(p.images[image]!) ? (
+          {turns.has(stills[image]!) ? (
             <div className="kp-turn">
               <PanoViewer
                 className="kp-turn-view"
                 label={`${t('yourProject')} ${image + 1}`}
-                src={p.images[image]!}
+                src={stills[image]!}
               />
               <span>360° · {t('panoLook')}</span>
             </div>
@@ -75,12 +102,12 @@ export function ProposalView({
             <img
               alt={`${t('yourProject')} ${image + 1}`}
               data-testid="kp-picture"
-              src={p.images[image]}
+              src={stills[image]}
             />
           )}
-          {p.images.length > 1 && (
+          {stills.length > 1 && (
             <div className="kp-thumbs">
-              {p.images.map((src, index) => (
+              {stills.map((src, index) => (
                 <button
                   aria-label={`${t('pictures')} ${index + 1}`}
                   aria-pressed={index === image}

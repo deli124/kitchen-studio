@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { type TourScene, TourSceneSchema } from '@kitchen/quote'
 import { ProjectOptionsSchema } from '@kitchen/quote/price-book'
 import { type Proposal, ProposalSchema, publicProposal } from '@kitchen/quote/proposal'
 import { z } from 'zod'
@@ -18,7 +19,7 @@ import {
   writeJson,
   writeOrder,
 } from './kitchen-store'
-import { listRenders, readRender } from './render-store'
+import { listRenders, readRender, readScene } from './render-store'
 import { readSceneThumbnail } from './scene-thumbnails'
 import { currentSession } from './shop-context'
 
@@ -34,6 +35,8 @@ const StoredSchema = z.object({
   validUntil: z.string(),
   proposal: ProposalSchema,
   images: z.array(z.string().regex(IMAGE)),
+  /** For each picture that is a panorama, the room and the spot; null for a still. */
+  scenes: z.array(TourSceneSchema.nullable()).default([]),
   /** The 3D model as it was: if the shop replaces it, this proposal no longer shows one. */
   ar: z.object({ token: z.string(), hash: z.string() }).nullable(),
   views: z.number().int(),
@@ -144,16 +147,21 @@ export async function createProposal(
     const version = (before[0]?.version ?? 0) + 1
     await mkdir(dir, { recursive: true })
     const pictures: Uint8Array[] = []
+    const taken: (TourScene | null)[] = []
     for (const name of await listRenders(id)) {
       const bytes = await readRender(id, name)
-      if (bytes) pictures.push(bytes)
+      if (!bytes) continue
+      pictures.push(bytes)
+      taken.push(await readScene(id, name))
     }
     const thumbnail = pictures.length === 0 ? await readSceneThumbnail(id) : null
     if (thumbnail) pictures.push(thumbnail)
     const images: string[] = []
+    const scenes: (TourScene | null)[] = []
     for (const [index, bytes] of pictures.entries()) {
       const kind = imageKind(bytes)
       if (!kind) continue
+      scenes.push(taken[index] ?? null)
       images.push(`${version}-${index}.${kind}`)
       await writeFile(join(/*turbopackIgnore: true*/ dir, images.at(-1)!), bytes)
     }
@@ -168,6 +176,7 @@ export async function createProposal(
       validUntil: new Date(now.getTime() + proposal.validDays * 86_400_000).toISOString(),
       proposal,
       images,
+      scenes,
       ar: arToken && model ? { token: arToken, hash: hash(model) } : null,
       views: 0,
       viewedAt: null,
@@ -263,6 +272,7 @@ export async function proposalForCustomer(token: string) {
     createdAt: stored.createdAt,
     validUntil: stored.validUntil,
     images: stored.images.map((_, index) => `/api/p/${token}/${index}`),
+    scenes: stored.images.map((_, index) => stored.scenes[index] ?? null),
     ar: stored.ar && model && hash(model) === stored.ar.hash ? `/ar/${stored.ar.token}` : null,
     accepted: stored.accepted ? { at: stored.accepted.at, name: stored.accepted.name } : null,
     state: (stored.accepted

@@ -7,6 +7,8 @@ export type InteriorView = {
   target: [number, number, number]
   /** Good places to stand, the best one first; `position` is the first of them. */
   spots: [number, number, number][]
+  /** Where to stand to see the whole room round: as near its middle as the furniture leaves free. */
+  middle: [number, number, number]
   room: { minX: number; maxX: number; minZ: number; maxZ: number; height: number }
   /** All rooms together. */
   whole: { minX: number; maxX: number; minZ: number; maxZ: number }
@@ -306,9 +308,28 @@ export function interiorView(graph: SceneGraphLike, roomIndex?: number): Interio
     Math.min(1.6, room.height - 0.4),
     z,
   ])
+  // For a full turn: the free place nearest the middle, well clear of furniture and walls.
+  const heart: Point = [(room.minX + room.maxX) / 2, (room.minZ + room.maxZ) / 2]
+  let free: Point = heart
+  let nearest = Number.POSITIVE_INFINITY
+  for (const clearance of [0.5, 0.3, 0.12]) {
+    for (let x = room.minX + 0.5; x <= room.maxX - 0.5; x += 0.2)
+      for (let z = room.minZ + 0.5; z <= room.maxZ - 0.5; z += 0.2) {
+        const at: Point = [x, z]
+        if (!within(at)) continue
+        if (boxes.some(({ corners }) => distanceToBox(at, corners) < clearance)) continue
+        const far = Math.hypot(x - heart[0], z - heart[1])
+        if (far < nearest) {
+          nearest = far
+          free = at
+        }
+      }
+    if (nearest < Number.POSITIVE_INFINITY) break
+  }
   return {
     home,
     whole,
+    middle: [free[0], Math.min(1.5, room.height - 0.5), free[1]],
     position: standing[0]!,
     spots: standing,
     target: [center[0], 1.05, center[1]],

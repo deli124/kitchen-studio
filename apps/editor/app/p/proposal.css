@@ -64,3 +64,6 @@ body:has(.kp) { background: #fbf9f5; }
 .kp-turn > span { position: absolute; left: 18px; bottom: 10px; padding: 3px 9px; border-radius: 999px; background: rgb(0 0 0 / 0.6); color: #fff; font-size: 12px; pointer-events: none; }
 .kp-thumbs button { position: relative; }
 .kp-thumbs i { position: absolute; left: 4px; bottom: 4px; padding: 0 5px; border-radius: 6px; background: rgb(0 0 0 / 0.65); color: #fff; font-size: 10px; font-style: normal; line-height: 16px; }
+.kp-tour-hint { padding: 8px 18px 0; font-size: 13px; color: #6b655b; }
+.kp-gallery + .kp-gallery { margin-top: 14px; }
+@media (max-width: 640px) { .kp-gallery[data-testid='kp-tour'] .kp-turn-view { aspect-ratio: 4 / 5; } }

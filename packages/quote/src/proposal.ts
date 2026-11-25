@@ -3,6 +3,7 @@ import { finishesInUse, finishName } from './finishes'
 import type { PriceBook, ProjectOptions } from './price-book'
 import type { Quote } from './quote'
 import type { Tier } from './tiers'
+import { TourPlanSchema, tourPlan } from './tour'
 import type { ApplianceKind, Lang, SceneGraphLike } from './types'
 
 const money = z.number().finite().min(-1e9).max(1e9)
@@ -95,6 +96,8 @@ export const ProposalSchema = z
       )
       .max(3)
       .default([]),
+    /** Where the rooms and doors are, for walking between the panoramas. */
+    plan: TourPlanSchema.default({ rooms: [], doors: [] }),
   })
   .strict()
 export type Proposal = z.infer<typeof ProposalSchema>
@@ -175,6 +178,7 @@ export function makeProposal(input: {
     appliances: (Object.entries(quote.takeoff.appliances) as [ApplianceKind, number][])
       .filter(([kind, count]) => count > 0 && kind !== 'pullOutPantry')
       .map(([kind, count]) => ({ kind, count })),
+    plan: tourPlan(graph),
     tiers: (input.tiers ?? [])
       .filter((entry) => !entry.quote.hasErrors)
       .map(({ tier, quote: own, chosen }) => ({

@@ -1,6 +1,6 @@
 'use client'
 
-import type { SceneGraphLike } from '@kitchen/quote'
+import { type SceneGraphLike, tourPlan } from '@kitchen/quote'
 import { useScene } from '@pascal-app/core'
 import { useEditor } from '@pascal-app/editor'
 import { useViewer } from '@pascal-app/viewer'
@@ -23,8 +23,9 @@ import { type PointerEvent, useCallback, useEffect, useRef, useState } from 'rea
 import { createPortal } from 'react-dom'
 import { roomChoices } from './interior-camera'
 import { useT } from './lang'
-import { PanoViewer } from './pano-viewer'
+import { PanoViewer, useTourWords } from './pano-viewer'
 import { type Daylight, openRenderStudio, type RenderStudio } from './path-trace'
+import { type TourStop, TourViewer } from './tour-viewer'
 
 const WIDTH = 1600
 const HEIGHT = 900
@@ -90,6 +91,15 @@ export function RenderDialog({ projectId, onClose }: { projectId: string; onClos
   /** A panorama is six views, each traced in turn. */
   const passes = mode === 'pano' ? panorama.samples * 6 : SAMPLES
   const whole = useRef<HTMLCanvasElement | null>(null)
+  /** Which room the panorama shows and where it was taken, to go with it into the project. */
+  const shot = useRef<{ name: string; x: number; z: number; heading: number } | null>(null)
+  /** Every room's panorama, once the whole home has been done; and how far that has got. */
+  const [tour, setTour] = useState<TourStop[] | null>(null)
+  const [touring, setTouring] = useState<{ n: number; m: number; name: string } | null>(null)
+  const words = useTourWords()
+  const [plan] = useState(() =>
+    tourPlan({ nodes: useScene.getState().nodes as unknown as SceneGraphLike['nodes'] }),
+  )
 
   /** The room as it stands now, ready to look around in. */
   const open = useCallback(async () => {
@@ -131,6 +141,61 @@ export function RenderDialog({ projectId, onClose }: { projectId: string; onClos
     }
   }, [room])
 
+  /** A panorama small enough for the project to keep. */
+  const fitted = async (canvas: HTMLCanvasElement) => {
+    const press = (quality: number) =>
+      new Promise<Blob>((resolve, reject) =>
+        canvas.toBlob(
+          (blob) => (blob ? resolve(blob) : reject(new Error('jpeg'))),
+          'image/jpeg',
+          quality,
+        ),
+      )
+    let blob = await press(0.92)
+    for (const quality of [0.85, 0.75, 0.6])
+      if (blob.size > MAX_KEPT_BYTES) blob = await press(quality)
+    return blob
+  }
+
+  /** Every room in turn from its middle, each kept in the project as it is finished. */
+  const traceTour = async () => {
+    const studio = studioRef.current
+    if (!studio) return
+    setState('running')
+    setSaving('idle')
+    const made: TourStop[] = []
+    let full = false
+    try {
+      for (const [n, choice] of rooms.entries()) {
+        if (studio.enter(choice.index) === null) continue
+        studio.centre()
+        const where = { name: choice.name, ...studio.where() }
+        setTouring({ n: n + 1, m: rooms.length, name: choice.name })
+        setSample(0)
+        const joined = await studio.panorama(panorama.width, panorama.samples, setSample)
+        if (closedRef.current) return
+        if (!joined) break
+        const blob = await fitted(joined)
+        const response = await fetch(
+          `/api/kitchen/renders/${projectId}?scene=${encodeURIComponent(JSON.stringify(where))}`,
+          { method: 'POST', headers: { 'Content-Type': blob.type }, body: blob },
+        ).catch(() => null)
+        full ||= response?.status === 409
+        made.push({ src: URL.createObjectURL(blob), ...where })
+      }
+    } catch (error) {
+      console.error('[render]', error)
+    }
+    if (closedRef.current) return
+    window.dispatchEvent(new Event('ks-renders'))
+    if (made.length === 0) return setState('failed')
+    setTour(made)
+    setTouring(null)
+    setSaving(full ? 'full' : 'saved')
+    setState('done')
+    studio.preview()
+  }
+
   const trace = async () => {
     const studio = studioRef.current
     if (!studio) return
@@ -153,6 +218,14 @@ export function RenderDialog({ projectId, onClose }: { projectId: string; onClos
     setAiImage(null)
     setTurn360(null)
     whole.current = null
+    shot.current = null
+    setTouring(null)
+    if (tour) {
+      for (const stop of tour) URL.revokeObjectURL(stop.src)
+      setTour(null)
+      // The walk ended in the last room; back to the one that is chosen.
+      if (room !== undefined) studioRef.current?.enter(room)
+    }
     setSaving('idle')
     setState('aiming')
     studioRef.current?.preview()
@@ -164,6 +237,10 @@ export function RenderDialog({ projectId, onClose }: { projectId: string; onClos
     setSample(0)
     setState('running')
     try {
+      shot.current = {
+        name: rooms.find((choice) => choice.index === room)?.name ?? '',
+        ...studio.where(),
+      }
       const joined = await studio.panorama(panorama.width, panorama.samples, setSample)
       if (closedRef.current) return
       // Stopped part of the way round: there is no picture to show, so back to choosing the spot.
@@ -238,7 +315,11 @@ export function RenderDialog({ projectId, onClose }: { projectId: string; onClos
       // A large panorama is pressed harder until it fits what the project keeps.
       for (const quality of [0.85, 0.75, 0.6])
         if (!aiImage && body.size > MAX_KEPT_BYTES) body = await picture('image/jpeg', quality)
-      const response = await fetch(`/api/kitchen/renders/${projectId}`, {
+      const scene =
+        whole.current && shot.current && !aiImage
+          ? `?scene=${encodeURIComponent(JSON.stringify(shot.current))}`
+          : ''
+      const response = await fetch(`/api/kitchen/renders/${projectId}${scene}`, {
         method: 'POST',
         headers: { 'Content-Type': body.type },
         body,
@@ -364,6 +445,15 @@ export function RenderDialog({ projectId, onClose }: { projectId: string; onClos
           {turn360 && (
             <PanoViewer className="absolute inset-0" label={t('renderPano')} src={turn360} />
           )}
+          {tour && (
+            <TourViewer
+              label={t('tourTitle')}
+              plan={plan}
+              stops={tour}
+              style={{ position: 'absolute', inset: 0 }}
+              words={words}
+            />
+          )}
           {(state === 'preparing' || state === 'failed') && (
             <div className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-white/80">
               {t(state === 'failed' ? 'renderFailed' : 'renderPreparing')}
@@ -469,6 +559,16 @@ export function RenderDialog({ projectId, onClose }: { projectId: string; onClos
               {t(mode === 'pano' ? 'panoStart' : 'renderStart')}
             </button>
           )}
+          {mode === 'pano' && rooms.length > 1 && aiming && (
+            <button
+              className={`${BUTTON} border-primary text-primary`}
+              data-testid="tour-all"
+              onClick={() => void traceTour()}
+              type="button"
+            >
+              {t('tourAll')}
+            </button>
+          )}
           {mode === 'pano' && (
             <select
               aria-label={t('panoSize')}
@@ -489,7 +589,7 @@ export function RenderDialog({ projectId, onClose }: { projectId: string; onClos
           )}
           <button
             className={BUTTON}
-            disabled={!hasPicture || state === 'denoising'}
+            disabled={!hasPicture || state === 'denoising' || !!tour || !!touring}
             onClick={() => void save()}
             type="button"
           >
@@ -497,7 +597,7 @@ export function RenderDialog({ projectId, onClose }: { projectId: string; onClos
           </button>
           <button
             className={BUTTON}
-            disabled={state !== 'done' || saving === 'busy' || saving === 'saved'}
+            disabled={state !== 'done' || saving === 'busy' || saving === 'saved' || !!tour}
             onClick={() => void keep()}
             type="button"
           >
@@ -517,9 +617,14 @@ export function RenderDialog({ projectId, onClose }: { projectId: string; onClos
             >
               {state === 'denoising'
                 ? t('aiDenoise')
-                : state === 'done' && turn360
-                  ? t('panoLook')
-                  : t('renderProgress', { n: Math.min(sample, passes), m: passes })}
+                : state === 'done' && tour
+                  ? t('tourSaved', { n: tour.length })
+                  : state === 'done' && turn360
+                    ? t('panoLook')
+                    : `${touring ? `${t('tourRoom', touring)} · ` : ''}${t('renderProgress', {
+                        n: Math.min(sample, passes),
+                        m: passes,
+                      })}`}
             </span>
           )}
         </div>
