@@ -1043,3 +1043,57 @@ describe('what a quote is made of', () => {
     expect(hob).toBeLessThan(base.length - 1)
   })
 })
+
+describe('side run under the window', () => {
+  const walls = (graph: SceneGraphLike) =>
+    Object.values(graph.nodes).filter((n) => n.type === 'wall') as unknown as {
+      id: string
+      start: [number, number]
+      end: [number, number]
+    }[]
+  const build = (legUnderWindow: boolean, extra: Partial<KitchenBrief> = {}) => {
+    const graph = buildKitchen({ ...DEFAULT_BRIEF, legUnderWindow, ...extra })
+    return { graph, quote: buildQuote(graph, SAMPLE_PRICE_BOOK, DEFAULT_PROJECT_OPTIONS) }
+  }
+
+  test('the window moves to the wall of the side run, and nothing hangs there', () => {
+    const usual = build(false)
+    const under = build(true)
+    expect(under.quote.hasErrors).toBe(false)
+    // The same cabinets on the floor and the same worktop.
+    const floor = (q: typeof usual.quote) =>
+      q.takeoff.modules.filter((m) => m.role !== 'wall' && m.depth >= 500).map((m) => m.width)
+    expect(floor(under.quote)).toEqual(floor(usual.quote))
+    const tops = (q: typeof usual.quote) => q.takeoff.slabs.map((slab) => slab.length)
+    expect(tops(under.quote)).toEqual(tops(usual.quote))
+    // Fewer wall units: the two over the side run are gone, with the piece Pascal added.
+    const hung = (q: typeof usual.quote) => q.takeoff.modules.filter((m) => m.role === 'wall')
+    expect(hung(under.quote).length).toBeLessThan(hung(usual.quote).length - 1)
+    expect(under.quote.total).toBeLessThan(usual.quote.total)
+    // The window is in the wall the side run stands against: the one at x = room width.
+    const window = Object.values(under.graph.nodes).find((n) => n.type === 'window')!
+    const wall = walls(under.graph).find((w) => w.id === window.wallId)!
+    expect(wall.start[0]).toBeGreaterThan(3)
+    expect(wall.end[0]).toBeGreaterThan(3)
+    // Its sill is above the worktop.
+    const [, centre] = window.position as number[]
+    expect(centre! - (window.height as number) / 2).toBeGreaterThan(0.72 + 0.1 + 0.038)
+  })
+
+  test('it builds with every other choice too', () => {
+    for (const shape of ['L', 'U'] as const)
+      for (const toCeiling of [false, true])
+        for (const uppers of [false, true]) {
+          const { quote } = build(true, {
+            shape,
+            toCeiling,
+            uppers,
+            roomWidth: 3900,
+            roomDepth: 3200,
+            legLength: 3200,
+          })
+          expect(quote.hasErrors).toBe(false)
+          expect(quote.takeoff.warnings.filter((w) => w.code === 'unknownMesh')).toEqual([])
+        }
+  })
+})

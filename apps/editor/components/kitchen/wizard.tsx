@@ -195,6 +195,17 @@ export function KitchenWizard({
                 numeric('legLength', 'legLength', 1100, 8000)}
               {numeric('ceiling', 'ceiling', 2200, 4000)}
             </div>
+            {(brief.shape === 'L' || brief.shape === 'U') && (
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  checked={brief.legUnderWindow}
+                  className="h-4 w-4 accent-primary"
+                  onChange={(e) => set({ legUnderWindow: e.target.checked })}
+                  type="checkbox"
+                />
+                {t('legUnderWindow')}
+              </label>
+            )}
             {brief.shape !== 'wardrobe' && (
               <fieldset className="flex flex-col gap-2">
                 <legend className="mb-1.5 text-muted-foreground text-xs">{t('appliances')}</legend>

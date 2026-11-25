@@ -48,6 +48,11 @@ export const KitchenBriefSchema = z.object({
   toCeiling: z.boolean(),
   island: z.boolean(),
   wardrobeDoors: z.enum(['hinged', 'sliding', 'mirror']),
+  /**
+   * The side run stands under the window, as it does in most flats where the window is at the end
+   * of the room: base cabinets and worktop only, nothing hung on that wall.
+   */
+  legUnderWindow: z.boolean().default(false),
 })
 export type KitchenBrief = z.infer<typeof KitchenBriefSchema>
 
@@ -69,6 +74,7 @@ export const DEFAULT_BRIEF: KitchenBrief = {
   toCeiling: false,
   island: false,
   wardrobeDoors: 'hinged',
+  legUnderWindow: false,
 }
 
 const BOARD = 0.016
@@ -276,8 +282,18 @@ function mainUnits(brief: KitchenBrief, length: number, corner: boolean, end: Ro
 
 export type MemoryScene = ReturnType<typeof createMemoryScene>
 
-/** Four walls, floor, ceiling, a door opposite the furniture and a window on the left. */
-function addRoom(scene: MemoryScene, W: number, D: number, height: number, name: string) {
+/**
+ * Four walls, floor, ceiling, a door opposite the furniture and a window: on the left, or with
+ * `windowAtLeg` on the right, above the side run, with its sill clear of the worktop.
+ */
+function addRoom(
+  scene: MemoryScene,
+  W: number,
+  D: number,
+  height: number,
+  name: string,
+  windowAtLeg = false,
+) {
   const add = <T extends { id: string }>(node: T, parent?: string): T => {
     scene.createNode(node as unknown as AnyNode, parent as AnyNodeId | undefined)
     return node
@@ -331,14 +347,15 @@ function addRoom(scene: MemoryScene, W: number, D: number, height: number, name:
     }),
     walls[2]!.id,
   )
+  const windowWall = walls[windowAtLeg ? 1 : 3]!
   add(
     WindowNode.parse({
-      position: [D / 2, 1.5, 0],
-      wallId: walls[3]!.id,
+      position: [D / 2, windowAtLeg ? 1.65 : 1.5, 0],
+      wallId: windowWall.id,
       width: Math.min(1.5, D * 0.5),
-      height: 1.4,
+      height: windowAtLeg ? 1.3 : 1.4,
     }),
-    walls[3]!.id,
+    windowWall.id,
   )
 
   return { level: level.id, add }
@@ -355,6 +372,7 @@ export function buildKitchen(input: KitchenBrief): SceneGraphLike {
     brief.roomDepth / 1000,
     brief.ceiling / 1000,
     'Kitchen',
+    brief.legUnderWindow && brief.shape !== 'I',
   )
   addKitchen(scene, level, brief)
   return {
@@ -402,7 +420,8 @@ export function addKitchen(scene: MemoryScene, level: string, brief: KitchenBrie
   scene.createNode(run as unknown as AnyNode, level as AnyNodeId)
   const modules = placeUnits(scene.api, run, units, isU ? CORNER : 0)
 
-  if (isL) addLeg(scene.api, run, modules.at(-1)!, 'right', legLength, [], legEnd)
+  if (isL)
+    addLeg(scene.api, run, modules.at(-1)!, 'right', legLength, [], legEnd, !brief.legUnderWindow)
   if (isU)
     addLeg(
       scene.api,
@@ -617,6 +636,8 @@ function addLeg(
   length: number,
   tall: Unit[],
   end: RowEnd,
+  /** False under a window: the wall above this run stays bare. */
+  uppers = true,
 ) {
   const firstId = addCornerRun({ module: corner, run, sceneApi: api, side })
   const first = firstId ? api.get<CabinetModuleNode>(firstId) : undefined
@@ -641,8 +662,13 @@ function addLeg(
   for (const module of modules)
     if (module.moduleKind === 'standard')
       api.update(module.id as AnyNodeId, { metadata: first.metadata } as Partial<AnyNode>)
-  hangAbove(api, leg, modules, true)
-  widenCornerUpper(api, first, direction)
+  hangAbove(api, leg, modules, uppers)
+  if (uppers) widenCornerUpper(api, first, direction)
+  else {
+    // Pascal hangs a wall unit over the first cabinet of the run by itself.
+    const own = wallChildOf(api.get<CabinetModuleNode>(first.id as AnyNodeId) ?? first, api.nodes())
+    if (own) api.delete(own.id as AnyNodeId)
+  }
 }
 
 /**

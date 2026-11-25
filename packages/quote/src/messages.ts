@@ -1096,6 +1096,12 @@ const ROWS = {
     'A material of its own per room',
   ],
   asProject: ['как во всём проекте', 'бүкіл жобадағыдай', '跟整套一样', 'as the rest'],
+  legUnderWindow: [
+    'Боковая сторона под окном (без навесных шкафов)',
+    'Бүйір жағы терезе астында (аспалы шкафсыз)',
+    '侧边在窗下（那一侧不装吊柜）',
+    'Side run under the window (no wall units there)',
+  ],
   estimate: ['Предварительно', 'Алдын ала', '预估总价', 'Estimate'],
   q_secPrice: ['Материалы и цена', 'Материалдар мен баға', '材料和价格', 'Materials and price'],
   q_secDocs: [
