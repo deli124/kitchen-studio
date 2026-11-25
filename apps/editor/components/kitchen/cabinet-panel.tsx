@@ -35,7 +35,7 @@ import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import { cabinetRows } from '@/lib/cabinet-rows'
 import { KitchenBrowser } from '../kitchen-browser'
 import { useT } from './lang'
-import { useSettledNodes } from './use-settled-nodes'
+import { useQuoteNodes } from './use-settled-nodes'
 
 const CONTROL =
   'h-9 w-full min-w-0 rounded-lg border border-border bg-background px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50'
@@ -611,7 +611,8 @@ const modulesThatReach = (): CabinetModuleNode[] => {
 export function CabinetsPanel() {
   const { t } = useT()
   const i18n = usePascalI18n()
-  const nodes = useSettledNodes()
+  // The list is read off the cabinets alone, so moving furniture does not work it out again.
+  const nodes = useQuoteNodes()
   const simple = useSimpleMode((s) => s.simple)
   const selected = useViewer((s) => s.selection.selectedIds)
   const rows = useMemo(() => cabinetRows({ nodes }), [nodes])

@@ -2,7 +2,6 @@
 
 import {
   buildHome,
-  plan as floorPlan,
   HOME_IDS,
   HOME_PLANS,
   type HomeBrief,
@@ -12,10 +11,10 @@ import {
   LayoutError,
   type MessageKey,
   type RoomKind,
+  roomArea,
   type SceneGraphLike,
   type SingleRoomId,
   singleRoomSize,
-  takeoff,
 } from '@kitchen/quote'
 import type { AssetInput } from '@pascal-app/core'
 import cc0Items from '@pascal-app/editor/items/cc0'
@@ -26,6 +25,7 @@ import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { PRIMARY_PILL, SECONDARY_PILL } from '@/components/app-shell'
 import { useT } from '../kitchen/lang'
 import { Choice, FIELD, Field, KitchenWizard } from '../kitchen/wizard'
+import { ScenePlan } from './scene-plan'
 import type { Start } from './start-gallery'
 
 const KINDS: RoomKind[] = [
@@ -346,70 +346,13 @@ function HomeWizard({
   )
 }
 
-/** The real thing that will be made, seen from above. */
+/** The real thing that will be made, seen from above, with the rooms named. */
 function PlanPreview({ graph, brief }: { graph: SceneGraphLike; brief: HomeBrief }) {
   const { t } = useT()
-  const drawn = useMemo(
-    () => ({
-      floor: floorPlan(graph, takeoff(graph, { drawerSystem: 'box' })),
-      plan: homePlan(brief),
-    }),
-    [graph, brief],
-  )
-  const { floor, plan } = drawn
-  const pad = 250
-  const points = (list: [number, number][]) => list.map((p) => p.join(',')).join(' ')
+  const plan = useMemo(() => homePlan(brief), [brief])
   const font = Math.max(150, plan.w * 24)
   return (
-    <svg
-      aria-label={t('previewPlan')}
-      className="max-h-[52dvh] w-full"
-      role="img"
-      viewBox={`${floor.min[0] - pad} ${floor.min[1] - pad} ${floor.max[0] - floor.min[0] + pad * 2} ${floor.max[1] - floor.min[1] + pad * 2}`}
-    >
-      {floor.walls.map((wall) => (
-        <polygon fill="#d8cfbf" key={points(wall.corners)} points={points(wall.corners)} />
-      ))}
-      {floor.openings.map((o) => (
-        <polygon
-          fill={o.kind === 'door' ? '#2a2927' : '#8fc7e0'}
-          key={points(o.corners)}
-          points={points(o.corners)}
-        />
-      ))}
-      {Object.values(graph.nodes)
-        .filter((n) => n.type === 'item')
-        .map((n) => {
-          const [w, , d] = (n.asset as { dimensions: [number, number, number] }).dimensions
-          const [x, , z] = n.position as [number, number, number]
-          return (
-            <rect
-              fill="#8b94a3"
-              fillOpacity={0.28}
-              height={d * 1000}
-              key={n.id}
-              rx={40}
-              stroke="#8b94a3"
-              strokeWidth={14}
-              transform={`translate(${x * 1000} ${z * 1000}) rotate(${(-(n.rotation as number[])[1]! * 180) / Math.PI})`}
-              width={w * 1000}
-              x={-w * 500}
-              y={-d * 500}
-            />
-          )
-        })}
-      {floor.modules
-        .filter((m) => !m.upper)
-        .map((m) => (
-          <polygon
-            fill="#d9a441"
-            fillOpacity={0.55}
-            key={m.label}
-            points={points(m.corners)}
-            stroke="#d9a441"
-            strokeWidth={14}
-          />
-        ))}
+    <ScenePlan graph={graph} label={t('previewPlan')}>
       {plan.rooms.map((room) => (
         <text
           fill="#f4efe6"
@@ -424,10 +367,10 @@ function PlanPreview({ graph, brief }: { graph: SceneGraphLike; brief: HomeBrief
         >
           {t(`room_${room.kind}`)}
           <tspan dy="1.15em" fontSize="0.75em" x={(room.x + room.w / 2) * 1000}>
-            {(room.w * room.d).toFixed(1)} {t('m2')}
+            {roomArea(plan, room).toFixed(1)} {t('m2')}
           </tspan>
         </text>
       ))}
-    </svg>
+    </ScenePlan>
   )
 }

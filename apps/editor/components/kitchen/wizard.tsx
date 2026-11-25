@@ -2,16 +2,25 @@
 
 import {
   buildKitchen,
+  buildQuote,
   DEFAULT_BRIEF,
+  DEFAULT_PROJECT_OPTIONS,
+  formatMoney,
+  formatQty,
   type KitchenBrief,
   KitchenBriefSchema,
   LayoutError,
   type MessageKey,
+  type PriceBook,
+  type Quote,
+  SAMPLE_PRICE_BOOK,
+  type SceneGraphLike,
 } from '@kitchen/quote'
 import { X } from 'lucide-react'
 import { useRouter } from 'next/navigation'
-import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { type ReactNode, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { PRIMARY_PILL, SECONDARY_PILL } from '@/components/app-shell'
+import { ScenePlan } from '../work/scene-plan'
 import { useT } from './lang'
 
 export const FIELD =
@@ -28,7 +37,7 @@ export function KitchenWizard({
   shape: 'L' | 'wardrobe'
   onClose: () => void
 }) {
-  const { t } = useT()
+  const { lang, t } = useT()
   const router = useRouter()
   const dialog = useRef<HTMLDialogElement>(null)
   const [brief, setBrief] = useState<KitchenBrief>({ ...DEFAULT_BRIEF, shape })
@@ -50,21 +59,53 @@ export function KitchenWizard({
 
   const set = (patch: Partial<KitchenBrief>) => setBrief((b) => ({ ...b, ...patch }))
 
+  // The shop's own prices, for the figure beside the plan. The plan is drawn without them too.
+  const [book, setBook] = useState<PriceBook | null>(null)
+  useEffect(() => {
+    let live = true
+    fetch('/api/kitchen/prices', { cache: 'no-store' })
+      .then((response) => (response.ok ? (response.json() as Promise<PriceBook>) : null))
+      .then((prices) => live && setBook(prices))
+      .catch(() => {})
+    return () => {
+      live = false
+    }
+  }, [])
+  // What "Create" will make, kept up with the form.
+  const key = useDeferredValue(
+    JSON.stringify({
+      ...brief,
+      ...Object.fromEntries(
+        Object.entries(numbers).map(([field, value]) => [field, Number(value)]),
+      ),
+    }),
+  )
+  const built = useMemo<{
+    graph: SceneGraphLike | null
+    quote: Quote | null
+    problem: string | null
+  }>(() => {
+    const parsed = KitchenBriefSchema.safeParse(JSON.parse(key))
+    if (!parsed.success) return { graph: null, quote: null, problem: t('badNumber') }
+    try {
+      const graph = buildKitchen(parsed.data)
+      return {
+        graph,
+        quote: buildQuote(graph, book ?? SAMPLE_PRICE_BOOK, DEFAULT_PROJECT_OPTIONS),
+        problem: null,
+      }
+    } catch (cause) {
+      if (cause instanceof LayoutError)
+        return { graph: null, quote: null, problem: t(cause.code, { n: cause.needed }) }
+      console.error('[wizard]', cause)
+      return { graph: null, quote: null, problem: t('createFailed') }
+    }
+  }, [key, book, t])
+
   const submit = async () => {
     setError(null)
-    const parsed = KitchenBriefSchema.safeParse({
-      ...brief,
-      ...Object.fromEntries(Object.entries(numbers).map(([key, value]) => [key, Number(value)])),
-    })
-    if (!parsed.success || !name.trim()) return setError(t('badNumber'))
-    let graph: ReturnType<typeof buildKitchen>
-    try {
-      graph = buildKitchen(parsed.data)
-    } catch (cause) {
-      if (cause instanceof LayoutError) return setError(t(cause.code, { n: cause.needed }))
-      console.error('[wizard]', cause)
-      return setError(t('createFailed'))
-    }
+    const { graph } = built
+    if (!graph || !name.trim()) return setError(built.problem ?? t('badNumber'))
     setBusy(true)
     try {
       const response = await fetch('/api/scenes', {
@@ -99,7 +140,7 @@ export function KitchenWizard({
 
   return (
     <dialog
-      className="dark m-auto w-[calc(100%-2rem)] max-w-2xl rounded-2xl border border-border bg-background p-0 text-foreground shadow-2xl backdrop:bg-black/60"
+      className="dark m-auto w-[calc(100%-2rem)] max-w-5xl rounded-2xl border border-border bg-background p-0 text-foreground shadow-2xl backdrop:bg-black/60"
       onClose={onClose}
       ref={dialog}
     >
@@ -124,119 +165,126 @@ export function KitchenWizard({
             <X className="h-4 w-4" />
           </button>
         </div>
-        <Field label={t('projectName')}>
-          <input
-            className={FIELD}
-            maxLength={200}
-            onChange={(e) => setName(e.target.value)}
-            required
-            value={name}
-          />
-        </Field>
-        {shape !== 'wardrobe' && (
-          <Choice
-            label={t('shape')}
-            onChange={(shape) => set({ shape })}
-            options={[
-              ['L', t('shapeL')],
-              ['I', t('shapeI')],
-              ['U', t('shapeU')],
-            ]}
-            value={brief.shape}
-          />
-        )}
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {numeric('roomWidth', 'roomWidth', 1800, 8000)}
-          {numeric('roomDepth', 'roomDepth', 1800, 8000)}
-          {(brief.shape === 'L' || brief.shape === 'U') &&
-            numeric('legLength', 'legLength', 1100, 8000)}
-          {numeric('ceiling', 'ceiling', 2200, 4000)}
-        </div>
-        {brief.shape !== 'wardrobe' && (
-          <fieldset className="flex flex-col gap-2">
-            <legend className="mb-1.5 text-muted-foreground text-xs">{t('appliances')}</legend>
-            <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
-              {(
-                [
-                  'fridge',
-                  'dishwasher',
-                  'oven',
-                  ...(brief.oven ? (['ovenTower'] as const) : []),
-                  'hood',
-                  'uppers',
-                  'island',
-                ] as const
-              ).map((key) => (
-                <label className="flex items-center gap-2" key={key}>
-                  <input
-                    checked={brief[key]}
-                    className="h-4 w-4 accent-primary"
-                    onChange={(e) => set({ [key]: e.target.checked })}
-                    type="checkbox"
-                  />
-                  {t(
-                    key === 'uppers' || key === 'island' || key === 'ovenTower' ? key : `a_${key}`,
-                  )}
-                </label>
-              ))}
+        <div className="grid gap-5 md:grid-cols-[1fr_1fr]">
+          <div className="flex flex-col gap-5">
+            <Field label={t('projectName')}>
+              <input
+                className={FIELD}
+                maxLength={200}
+                onChange={(e) => setName(e.target.value)}
+                required
+                value={name}
+              />
+            </Field>
+            {shape !== 'wardrobe' && (
+              <Choice
+                label={t('shape')}
+                onChange={(shape) => set({ shape })}
+                options={[
+                  ['L', t('shapeL')],
+                  ['I', t('shapeI')],
+                  ['U', t('shapeU')],
+                ]}
+                value={brief.shape}
+              />
+            )}
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {numeric('roomWidth', 'roomWidth', 1800, 8000)}
+              {numeric('roomDepth', 'roomDepth', 1800, 8000)}
+              {(brief.shape === 'L' || brief.shape === 'U') &&
+                numeric('legLength', 'legLength', 1100, 8000)}
+              {numeric('ceiling', 'ceiling', 2200, 4000)}
             </div>
-          </fieldset>
-        )}
-        {brief.shape !== 'wardrobe' && (
-          <Choice
-            label={t('hob')}
-            onChange={(hob) => set({ hob })}
-            options={[
-              ['induction', t('induction')],
-              ['gas', t('gas')],
-            ]}
-            value={brief.hob}
-          />
-        )}
-        {brief.shape === 'wardrobe' && (
-          <Choice
-            label={t('wardrobeDoors')}
-            onChange={(wardrobeDoors) => set({ wardrobeDoors })}
-            options={[
-              ['hinged', t('doorsHinged')],
-              ['sliding', t('doorsSliding')],
-              ['mirror', t('doorsMirror')],
-            ]}
-            value={brief.wardrobeDoors}
-          />
-        )}
-        {(brief.shape === 'wardrobe' || brief.uppers) && (
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              checked={brief.toCeiling}
-              className="h-4 w-4 accent-primary"
-              onChange={(e) => set({ toCeiling: e.target.checked })}
-              type="checkbox"
+            {brief.shape !== 'wardrobe' && (
+              <fieldset className="flex flex-col gap-2">
+                <legend className="mb-1.5 text-muted-foreground text-xs">{t('appliances')}</legend>
+                <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
+                  {(
+                    [
+                      'fridge',
+                      'dishwasher',
+                      'oven',
+                      ...(brief.oven ? (['ovenTower'] as const) : []),
+                      'hood',
+                      'uppers',
+                      'island',
+                    ] as const
+                  ).map((key) => (
+                    <label className="flex items-center gap-2" key={key}>
+                      <input
+                        checked={brief[key]}
+                        className="h-4 w-4 accent-primary"
+                        onChange={(e) => set({ [key]: e.target.checked })}
+                        type="checkbox"
+                      />
+                      {t(
+                        key === 'uppers' || key === 'island' || key === 'ovenTower'
+                          ? key
+                          : `a_${key}`,
+                      )}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            )}
+            {brief.shape !== 'wardrobe' && (
+              <Choice
+                label={t('hob')}
+                onChange={(hob) => set({ hob })}
+                options={[
+                  ['induction', t('induction')],
+                  ['gas', t('gas')],
+                ]}
+                value={brief.hob}
+              />
+            )}
+            {brief.shape === 'wardrobe' && (
+              <Choice
+                label={t('wardrobeDoors')}
+                onChange={(wardrobeDoors) => set({ wardrobeDoors })}
+                options={[
+                  ['hinged', t('doorsHinged')],
+                  ['sliding', t('doorsSliding')],
+                  ['mirror', t('doorsMirror')],
+                ]}
+                value={brief.wardrobeDoors}
+              />
+            )}
+            {(brief.shape === 'wardrobe' || brief.uppers) && (
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  checked={brief.toCeiling}
+                  className="h-4 w-4 accent-primary"
+                  onChange={(e) => set({ toCeiling: e.target.checked })}
+                  type="checkbox"
+                />
+                {t('toCeiling')}
+              </label>
+            )}
+            <Choice
+              label={t('frontStyle')}
+              onChange={(frontStyle) => set({ frontStyle })}
+              options={[
+                ['slab', t('slab')],
+                ['shaker', t('shaker')],
+                ['raised-arch', t('arch')],
+              ]}
+              value={brief.frontStyle}
             />
-            {t('toCeiling')}
-          </label>
-        )}
-        <Choice
-          label={t('frontStyle')}
-          onChange={(frontStyle) => set({ frontStyle })}
-          options={[
-            ['slab', t('slab')],
-            ['shaker', t('shaker')],
-            ['raised-arch', t('arch')],
-          ]}
-          value={brief.frontStyle}
-        />
-        <Choice
-          label={t('handleStyle')}
-          onChange={(handle) => set({ handle })}
-          options={[
-            ['bar', t('handleBar')],
-            ['knob', t('handleKnob')],
-            ['cutout', t('handleCutout')],
-            ['none', t('handleNone')],
-          ]}
-          value={brief.handle}
-        />
+            <Choice
+              label={t('handleStyle')}
+              onChange={(handle) => set({ handle })}
+              options={[
+                ['bar', t('handleBar')],
+                ['knob', t('handleKnob')],
+                ['cutout', t('handleCutout')],
+                ['none', t('handleNone')],
+              ]}
+              value={brief.handle}
+            />
+          </div>
+          <Preview book={book} built={built} />
+        </div>
         {error && (
           <p className="text-destructive text-sm" role="alert">
             {error}
@@ -246,12 +294,66 @@ export function KitchenWizard({
           <button className={SECONDARY_PILL} onClick={() => dialog.current?.close()} type="button">
             {t('cancel')}
           </button>
-          <button className={PRIMARY_PILL} disabled={busy} type="submit">
+          <button className={PRIMARY_PILL} disabled={busy || !built.graph} type="submit">
             {busy ? t('creating') : t('create')}
           </button>
         </div>
       </form>
     </dialog>
+  )
+}
+
+/** The kitchen as it will be made, seen from above, and what it comes to. */
+function Preview({
+  book,
+  built,
+}: {
+  book: PriceBook | null
+  built: { graph: SceneGraphLike | null; quote: Quote | null; problem: string | null }
+}) {
+  const { lang, t } = useT()
+  const { graph, quote } = built
+  if (!graph || !quote)
+    return (
+      <div
+        className="flex min-h-64 items-center justify-center rounded-xl bg-sidebar p-3"
+        data-testid="kitchen-preview"
+      >
+        <p className="text-center text-muted-foreground text-sm">{built.problem}</p>
+      </div>
+    )
+  const cabinets = quote.takeoff.modules.filter((m) => m.hasCarcass).length
+  const worktop = quote.takeoff.slabs.reduce((sum, slab) => sum + slab.length, 0) / 1000
+  return (
+    <div
+      className="flex flex-col gap-3 self-start rounded-xl bg-sidebar p-3 md:sticky md:top-0"
+      data-testid="kitchen-preview"
+    >
+      <ScenePlan
+        bom={quote.takeoff}
+        className="max-h-[46dvh] w-full"
+        graph={graph}
+        label={t('previewPlan')}
+        widths
+      />
+      <div className="flex items-end justify-between gap-3 px-1">
+        <div className="text-muted-foreground text-xs">
+          {t('roomCabinets', { n: cabinets })}
+          {worktop > 0 && ` · ${t('worktop')} ${formatQty(lang, worktop)} ${t('u_m')}`}
+        </div>
+        {book && (
+          <div className="text-right">
+            <div className="text-muted-foreground text-xs">{t('estimate')}</div>
+            <div className="font-semibold text-lg tabular-nums" data-testid="kitchen-estimate">
+              {formatMoney(lang, quote.total, book.currency)}
+            </div>
+          </div>
+        )}
+      </div>
+      {book?.isSample && (
+        <p className="px-1 text-amber-300 text-xs">{t('w_samplePrices', { d: '' })}</p>
+      )}
+    </div>
   )
 }
 

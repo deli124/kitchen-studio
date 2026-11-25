@@ -8,6 +8,8 @@ import {
   type ProjectOptions,
   type Quote,
   roomShares,
+  tierOf,
+  tierQuotes,
 } from '@kitchen/quote'
 import {
   ChevronDown,
@@ -61,6 +63,18 @@ export function QuotePanel() {
       return roomShares({ nodes }, quote, book, options)
     } catch (cause) {
       console.error('[rooms]', cause)
+      return []
+    }
+  }, [nodes, book, options, quote])
+
+  const tiers = useMemo(() => {
+    if (!book || !options || !quote) return []
+    try {
+      const list = tierQuotes({ nodes }, book, options, quote)
+      // A price list with one front and one worktop has nothing to compare.
+      return list[0]!.quote.total === list[2]!.quote.total ? [] : list
+    } catch (cause) {
+      console.error('[tiers]', cause)
       return []
     }
   }, [nodes, book, options, quote])
@@ -120,6 +134,52 @@ export function QuotePanel() {
           <FileText className="h-4 w-4" /> {t('printQuote')}
         </button>
       </div>
+
+      {tiers.length > 0 && (
+        <section className="flex flex-col gap-2" data-testid="tiers">
+          <h3 className="font-medium text-muted-foreground text-xs">{t('tiers')}</h3>
+          <div className="grid grid-cols-3 gap-1.5">
+            {tiers.map(({ tier, quote: own }) => {
+              const chosen = tierOf(book, options) === tier.id
+              return (
+                <button
+                  aria-pressed={chosen}
+                  className={`flex min-w-0 flex-col rounded-lg border px-2 py-1.5 text-left transition-colors hover:bg-accent ${
+                    chosen ? 'border-primary bg-primary/15' : 'border-border'
+                  }`}
+                  key={tier.id}
+                  onClick={() =>
+                    patch({
+                      frontId: tier.frontId,
+                      worktopId: tier.worktopId,
+                      drawerSystem: tier.drawerSystem,
+                    })
+                  }
+                  title={[
+                    book.fronts.find((f) => f.id === tier.frontId)?.names[lang],
+                    book.worktops.find((w) => w.id === tier.worktopId)?.names[lang],
+                    t(tier.drawerSystem === 'metal' ? 'drawerMetal' : 'drawerBox'),
+                  ].join(' · ')}
+                  type="button"
+                >
+                  <span className="truncate text-xs">{t(`tier_${tier.id}`)}</span>
+                  <span className="truncate font-medium text-[13px] tabular-nums">
+                    {money(own.total)}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+          <button
+            className="self-start text-muted-foreground text-xs underline-offset-2 hover:text-foreground hover:underline disabled:opacity-50"
+            disabled={quote.hasErrors}
+            onClick={() => void open(`/quote/${id}?tiers=1`)}
+            type="button"
+          >
+            {t('tiersSheet')}
+          </button>
+        </section>
+      )}
 
       {quote.warnings.length > 0 && (
         <ul className="flex flex-col gap-1.5">

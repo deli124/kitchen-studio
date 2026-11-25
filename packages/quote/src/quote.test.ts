@@ -26,6 +26,7 @@ import {
 import { makeProposal, ProposalSchema, publicProposal, whatsappNumber } from './proposal'
 import { buildQuote } from './quote'
 import { geometryContext, hingesFor, slideLength, takeoff } from './takeoff'
+import { tierOf, tierQuotes, tiersOf } from './tiers'
 import type { SceneGraphLike } from './types'
 
 type AnyModule = Parameters<typeof CabinetModuleNode.parse>[0]
@@ -988,5 +989,41 @@ describe('files', () => {
     const placed = sheets.reduce((n, s) => n + s.placed.length, 0)
     expect(dxf.split('\r\nLINE\r\n').length - 1).toBe((sheets.length + placed) * 4)
     expect(dxf.endsWith('EOF\r\n')).toBe(true)
+  })
+})
+
+describe('tiers', () => {
+  const graph = buildKitchen({ ...DEFAULT_BRIEF })
+
+  test('three tiers come from the price list, cheapest to dearest', () => {
+    const tiers = tiersOf(SAMPLE_PRICE_BOOK)
+    expect(tiers.map((tier) => tier.id)).toEqual(['economy', 'standard', 'premium'])
+    expect(tiers.map((tier) => tier.frontId)).toEqual(['ldsp', 'mdf-film', 'mdf-paint'])
+    expect(tiers.map((tier) => tier.worktopId)).toEqual(['laminate', 'laminate', 'quartz'])
+    const totals = tierQuotes(graph, SAMPLE_PRICE_BOOK, DEFAULT_PROJECT_OPTIONS).map(
+      ({ quote }) => quote.total,
+    )
+    expect(totals[0]!).toBeLessThan(totals[1]!)
+    expect(totals[1]!).toBeLessThan(totals[2]!)
+  })
+
+  test('a tier is the same quote as choosing its materials by hand', () => {
+    const current = buildQuote(graph, SAMPLE_PRICE_BOOK, DEFAULT_PROJECT_OPTIONS)
+    for (const { tier, quote } of tierQuotes(
+      graph,
+      SAMPLE_PRICE_BOOK,
+      DEFAULT_PROJECT_OPTIONS,
+      current,
+    )) {
+      const { id: _id, ...choice } = tier
+      const byHand = buildQuote(graph, SAMPLE_PRICE_BOOK, { ...DEFAULT_PROJECT_OPTIONS, ...choice })
+      expect(quote.total).toBe(byHand.total)
+      expect(quote.lines).toEqual(byHand.lines)
+    }
+    // The sample project starts on the cheapest front and worktop with board drawers.
+    expect(tierOf(SAMPLE_PRICE_BOOK, DEFAULT_PROJECT_OPTIONS)).toBe('economy')
+    expect(tierOf(SAMPLE_PRICE_BOOK, { ...DEFAULT_PROJECT_OPTIONS, frontId: 'mdf-paint' })).toBe(
+      null,
+    )
   })
 })

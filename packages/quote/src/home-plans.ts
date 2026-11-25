@@ -264,17 +264,19 @@ export const HOME_PLANS: Record<HomeId, HomePlan> = {
 const OUTER_HALF = 0.1
 const INNER_HALF = 0.05
 
-/** Floor area in m² as a flat is sold: inside the walls, room by room. */
-export function floorArea(plan: HomePlan): number {
+/** One room's floor inside its walls, in m². */
+export function roomArea(plan: HomePlan, room: RoomPlan): number {
   const lost = (at: number, edge: number) =>
     at < 1e-6 || at > edge - 1e-6 ? OUTER_HALF : INNER_HALF
-  return plan.rooms.reduce(
-    (sum, room) =>
-      sum +
-      (room.w - lost(room.x, plan.w) - lost(room.x + room.w, plan.w)) *
-        (room.d - lost(room.z, plan.d) - lost(room.z + room.d, plan.d)),
-    0,
+  return (
+    (room.w - lost(room.x, plan.w) - lost(room.x + room.w, plan.w)) *
+    (room.d - lost(room.z, plan.d) - lost(room.z + room.d, plan.d))
   )
+}
+
+/** Floor area in m² as a flat is sold: inside the walls, room by room. */
+export function floorArea(plan: HomePlan): number {
+  return plan.rooms.reduce((sum, room) => sum + roomArea(plan, room), 0)
 }
 
 const SINGLE: Record<SingleRoomId, { w: number; d: number }> = {

@@ -56,8 +56,13 @@ const m2 = (p: Part) => (p.length * p.width * p.qty) / 1e6
 const edgeMeters = (p: Part) => ((p.edgeLong * p.length + p.edgeShort * p.width) * p.qty) / 1000
 const sum = (values: number[]) => values.reduce((a, b) => a + b, 0)
 
-export function buildQuote(graph: SceneGraphLike, book: PriceBook, options: ProjectOptions): Quote {
-  const bom = takeoff(graph, { drawerSystem: options.drawerSystem })
+/** `bom` is for a caller that has already taken the boards off this graph with these drawers. */
+export function buildQuote(
+  graph: SceneGraphLike,
+  book: PriceBook,
+  options: ProjectOptions,
+  bom: Takeoff = takeoff(graph, { drawerSystem: options.drawerSystem }),
+): Quote {
   const front = book.fronts.find((f) => f.id === options.frontId) ?? book.fronts[0]!
   const worktop = book.worktops.find((w) => w.id === options.worktopId) ?? book.worktops[0]!
   const warnings: Quote['warnings'] = [...bom.warnings]

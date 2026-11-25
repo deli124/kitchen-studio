@@ -1065,6 +1065,18 @@ const ROWS = {
   copyOf: ['{n} — копия', '{n} — көшірме', '{n} 副本', '{n} copy'],
   allStatuses: ['Все статусы', 'Барлық мәртебе', '全部状态', 'All statuses'],
   byRooms: ['По комнатам', 'Бөлмелер бойынша', '按房间', 'By room'],
+  tiers: ['Три варианта', 'Үш нұсқа', '三档方案', 'Three options'],
+  tier_economy: ['Эконом', 'Эконом', '经济', 'Economy'],
+  tier_standard: ['Стандарт', 'Стандарт', '标准', 'Standard'],
+  tier_premium: ['Премиум', 'Премиум', '高配', 'Premium'],
+  tiersSheet: [
+    'Смета с тремя вариантами',
+    'Үш нұсқасы бар смета',
+    '带三档对比的报价单',
+    'Quote with three options',
+  ],
+  tierChosen: ['в смете выше', 'жоғарыдағы сметада', '即上面的报价', 'as quoted above'],
+  estimate: ['Предварительно', 'Алдын ала', '预估总价', 'Estimate'],
   q_secPrice: ['Материалы и цена', 'Материалдар мен баға', '材料和价格', 'Materials and price'],
   q_secDocs: [
     'Чертежи и документы',

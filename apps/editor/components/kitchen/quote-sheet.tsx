@@ -8,8 +8,12 @@ import {
   formatMoney,
   formatQty,
   type MessageKey,
+  tierOf,
+  tierQuotes,
 } from '@kitchen/quote'
 import { Printer } from 'lucide-react'
+import { useSearchParams } from 'next/navigation'
+import { useMemo } from 'react'
 import type { KitchenProject } from '@/lib/kitchen-project'
 import { LangPicker, useT } from './lang'
 import { useClientQuote } from './use-client-quote'
@@ -18,6 +22,12 @@ export function QuoteSheet({ project, today }: { project: KitchenProject; today:
   const { lang, t } = useT()
   const { quote, error } = useClientQuote(project)
   const { book, options } = project
+  // Asked for from the quote panel: the same kitchen in three sets of materials.
+  const wantTiers = useSearchParams().get('tiers') === '1'
+  const tiers = useMemo(
+    () => (wantTiers && quote ? tierQuotes(project.graph, book, options, quote) : []),
+    [wantTiers, quote, project.graph, book, options],
+  )
   if (error) return <p className="p-8 text-red-700">{error}</p>
   if (!quote) return <p className="p-8">{t('loading')}</p>
   const money = (value: number) => formatMoney(lang, value, book.currency)
@@ -158,6 +168,33 @@ export function QuoteSheet({ project, today }: { project: KitchenProject; today:
             </div>
           )}
         </dl>
+        {tiers.length > 0 && (
+          <section className="ks-schedule" data-testid="sheet-tiers">
+            <h2>{t('tiers')}</h2>
+            <table>
+              <tbody>
+                {tiers.map(({ tier, quote: own }) => (
+                  <tr key={tier.id}>
+                    <td>
+                      <b>{t(`tier_${tier.id}`)}</b>
+                      {tierOf(book, options) === tier.id ? ` (${t('tierChosen')})` : ''}
+                    </td>
+                    <td>
+                      {[
+                        material('front', tier.frontId),
+                        material('worktop', tier.worktopId),
+                        t(tier.drawerSystem === 'metal' ? 'drawerMetal' : 'drawerBox'),
+                      ]
+                        .filter(Boolean)
+                        .join('; ')}
+                    </td>
+                    <td className="ks-num">{money(own.total)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+        )}
         {decor.length > 0 && (
           <p className="ks-note">
             {t('decor')}. {decor.join('; ')}
