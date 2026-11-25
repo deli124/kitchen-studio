@@ -14,6 +14,8 @@ Kitchen Studio：给哈萨克斯坦/中亚定制家具店用的设计 + 报价�
   一个设计三档报价（`tiers.ts`，从价格表里取最便宜、中间、最贵），报价单可带三档对比。
   第九轮：按房间选门板和台面（`ProjectOptions.rooms`，按房间区域的 id 存；报价行多了 `id` 和 `rooms`）、
   斗柜和电视柜顶板改按柜体板算、客户方案页带三档、一字形灶台不贴墙。
+  第十一轮（另外两个大功能的第一版）：施工队和建材供应商入驻。`lib/market.ts` 是数据层（申请、审核、议价单、评分、产品、文件），
+  账号用 `Shop.kind`（`crew`/`supplier`）区分，`proxy.ts` 把他们限制在 `/partner` 和 `/api/market/me`。界面在 `components/market/`。
   第十轮：厨房向导能表达真实房间：窗在哪面墙（`windowWall`，在主墙时给位置和宽度）、门在对面或左墙（`doorWall`）、
   主墙左端留空（`mainStart`）。`layout.ts` 的 `mainUnits` 负责让高柜和灶台避开窗，`bareUnderWindow` 去掉窗前的吊柜。
 - **线上还是旧版**（2026-11-25 用 curl 核对过：静态文件和最新包不同，也没有 brotli）。
@@ -33,6 +35,8 @@ Kitchen Studio：给哈萨克斯坦/中亚定制家具店用的设计 + 报价�
 - 户型尺寸是按市场平均面积和规范自己画的（阿斯塔纳新房均值 39/59/85 ㎡，全国存量 35/47/67 ㎡；
   厨房 ≥9 ㎡、三居起 ≥12 ㎡且卫浴分离），不是照某个开发商的图纸，房间比例没请当地人看过。
 - 标准柜宽和 50–100 mm 封板是按中亚常见做法定的，没和真实的店核对。
+- 施工队/供应商：照片转三维的 AI 路径（`gpu-server` 的 `/to-3d`）没有真跑过，没有显卡；只测了"贴照片的盒子"。
+  铺贴类产品（瓷砖、地板）目前只在产品列表里展示，还不能在编辑器里铺到地面和墙面上。没有支付、担保和纠纷处理。
 
 - 服务器上的 Caddy 静态规则（第一次部署时会自检，失败会回滚）。
 - Safari、真实手机（AR、WhatsApp、点柜子）、真实户型图（只用自己画的图试过）。
@@ -45,7 +49,7 @@ Kitchen Studio：给哈萨克斯坦/中亚定制家具店用的设计 + 报价�
 - 命令前先 `export PATH="$PWD/.tools/node_modules/.bin:$PATH"`，git 提交钩子也靠它。
 - 改 `packages/{core,viewer,nodes}` 后要在各自目录 `bun run build`；`editor`、`quote` 直接用源码。
 - 路径有中文：`packages/core` 5 项、`apps/editor` 2 项测试会失败，其他必须全过。
-- 改账号、存储、接口后必须跑 `bun scripts/accounts-e2e.ts <解包后的运行目录> <node>`，上次 758 项全过。
+- 改账号、存储、接口后必须跑 `bun scripts/accounts-e2e.ts <解包后的运行目录> <node>`，上次 964 项全过（其中 206 项是施工队和供应商的越权检查）。
 - zod 4 里 `.default()` 的字段再 `.partial()` 会带回默认值，曾经清空收款记录。
 - Next 构建不检查类型，`apps/editor` 要自己跑 `bunx tsc --noEmit`（`PageProps` 两条报错是正常的）。
 - WebGPU 截图要用有界面的 Chrome（Playwright + CDP），无头模式是黑的。

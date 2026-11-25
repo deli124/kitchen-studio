@@ -981,6 +981,378 @@ try {
     'disabled staff are out at once',
     (await call(staffA, 'GET', `/api/scenes/${id}`)).status === 401,
   )
+  // ── Crews and suppliers: they join, and each reaches only its own ──
+  const profile = (name: string) => ({
+    name,
+    city: 'Almaty',
+    phone: '+7 701 000 00 00',
+    about: '',
+    services: ['tiling'],
+  })
+  for (const [kind, name] of [
+    ['crew', 'Crew One'],
+    ['crew', 'Crew Two'],
+    ['supplier', 'Tiles One'],
+    ['supplier', 'Tiles Two'],
+  ] as const)
+    check(
+      `anyone may ask to join: ${name}`,
+      (await call(NOBODY, 'POST', '/api/market/apply', { kind, ...profile(name) })).status === 200,
+    )
+  check(
+    'asking to join from another site is refused',
+    (
+      await call(
+        NOBODY,
+        'POST',
+        '/api/market/apply',
+        { kind: 'crew', ...profile('Evil') },
+        { origin: 'https://evil.example' },
+      )
+    ).status === 403,
+  )
+  check(
+    'a request to join cannot name its own status',
+    (
+      await call(NOBODY, 'POST', '/api/market/apply', {
+        kind: 'crew',
+        ...profile('Sneaky'),
+        status: 'approved',
+      })
+    ).status === 400,
+  )
+  type PartnerRow = { id: string; name: string; status: string; shopId: string | null }
+  const partners = () =>
+    JSON.parse(readFileSync(join(data, 'market', 'partners.json'), 'utf8')) as PartnerRow[]
+  const partnerId = (name: string) => partners().find((x) => x.name === name)!.id
+  const crewsUrl = `${p(two)}/crews`
+  type CrewsPage = { crews: { id: string }[]; deals: { id: string; crewId: string }[] }
+  const crewsPage = async (url = crewsUrl) =>
+    (await (await call(NOBODY, 'GET', url)).json()) as CrewsPage
+  check('nobody is shown to customers before approval', (await crewsPage()).crews.length === 0)
+  for (const [name, who, status] of [
+    ['nobody', NOBODY, 401],
+    ['an owner', ownerA, 403],
+    ['another owner', ownerB, 403],
+  ] as const)
+    check(
+      `${name} cannot let a partner in`,
+      (
+        await call(who, 'POST', '/api/market/admin', {
+          action: 'approve',
+          id: partnerId('Crew One'),
+          login: 'sneak',
+        })
+      ).status === status,
+    )
+  const letIn = async (name: string, login: string): Promise<Who> => {
+    const response = await call(admin, 'POST', '/api/market/admin', {
+      action: 'approve',
+      id: partnerId(name),
+      login,
+    })
+    const { account } = (await response.json()) as { account: { password: string } }
+    const signedIn = await call(NOBODY, 'POST', '/api/auth/login', {
+      email: login,
+      password: account.password,
+    })
+    return { cookie: signedIn.headers.get('set-cookie')!.split(';')[0]! }
+  }
+  const crewOne = await letIn('Crew One', 'crewone')
+  const crewTwo = await letIn('Crew Two', 'crewtwo')
+  const tilesOne = await letIn('Tiles One', 'tilesone')
+  const tilesTwo = await letIn('Tiles Two', 'tilestwo')
+  check(
+    'an approved partner cannot be approved again under another login',
+    (
+      await call(admin, 'POST', '/api/market/admin', {
+        action: 'approve',
+        id: partnerId('Crew One'),
+        login: 'second',
+      })
+    ).status === 404,
+  )
+  check('approved crews are shown to customers', (await crewsPage()).crews.length === 2)
+  check(
+    'a partner signs in to its desk',
+    (await call(crewOne, 'GET', '/api/market/me')).status === 200,
+  )
+  for (const [name, who] of [
+    ['a crew', crewOne],
+    ['a supplier', tilesOne],
+  ] as const) {
+    for (const path of [
+      '/api/scenes',
+      `/api/scenes/${id}`,
+      '/api/kitchen/prices',
+      `/api/kitchen/options/${id}`,
+      `/api/kitchen/proposals/${id}`,
+      '/api/team',
+      '/api/market/catalog',
+      '/api/kitchen/activity',
+    ]) {
+      const response = await call(who, 'GET', path)
+      check(`${name} has nothing of a shop's: ${path}`, response.status === 403, response.status)
+      check(`${name} reads no secrets: ${path}`, !secretsOf(await response.text()))
+    }
+    for (const page of ['/', '/projects', '/orders', '/customers', '/prices', '/admin']) {
+      const response = await call(who, 'GET', page)
+      check(
+        `${name} is sent to its desk from ${page}`,
+        response.status >= 300 &&
+          response.status < 400 &&
+          new URL(response.headers.get('location')!, BASE).pathname === '/partner',
+        response.status,
+      )
+    }
+    check(
+      `${name} cannot act as the administrator`,
+      (
+        await call(who, 'POST', '/api/market/admin', {
+          action: 'pause',
+          id: partnerId('Crew Two'),
+        })
+      ).status === 403,
+    )
+  }
+  for (const [name, who, status] of [
+    ['nobody', NOBODY, 401],
+    ['an owner', ownerA, 403],
+    ['the administrator', admin, 403],
+  ] as const)
+    check(
+      `${name} has no partner's desk`,
+      (await call(who, 'GET', '/api/market/me')).status === status,
+    )
+  check(
+    'nobody reads the shelf without signing in',
+    (await call(NOBODY, 'GET', '/api/market/catalog')).status === 401,
+  )
+
+  // A customer bargains with one crew; the other crew and other customers see none of it.
+  const asked = await call(NOBODY, 'POST', crewsUrl, {
+    action: 'ask',
+    crewId: partnerId('Crew One'),
+    phone: '+7 701 555 55 55',
+    text: 'Private Customer asks',
+    price: 150_000,
+  })
+  check('a customer writes to a crew', asked.status === 200, asked.status)
+  const dealId = ((await asked.json()) as CrewsPage).deals[0]!.id
+  type Desk = { deals: { id: string; status: string; agreed: { price: number } | null }[] }
+  const desk = async (who: Who) => (await (await call(who, 'GET', '/api/market/me')).json()) as Desk
+  check('the crew that was written to sees it', (await desk(crewOne)).deals.length === 1)
+  check('the other crew does not', (await desk(crewTwo)).deals.length === 0)
+  check(
+    'the crew never learns the link to the proposal',
+    !(await (await call(crewOne, 'GET', '/api/market/me')).text()).includes(tokenOf(two)),
+  )
+  for (const action of ['say', 'agree', 'decline'] as const)
+    check(
+      `another crew cannot ${action} in it`,
+      (
+        await call(crewTwo, 'POST', '/api/market/me', {
+          action,
+          dealId,
+          ...(action === 'say' ? { text: 'mine now', price: 1 } : {}),
+        })
+      ).status === 404,
+    )
+  // The first proposal was replaced, so its link is dead: it opens nothing here either.
+  const dead = await call(NOBODY, 'GET', `${p(one)}/crews`)
+  check(
+    'a customer with another link sees no conversation',
+    dead.status === 404 || ((await dead.json()) as CrewsPage).deals.length === 0,
+    dead.status,
+  )
+  for (const body of [
+    { action: 'say', dealId, text: 'hijack', price: 1 },
+    { action: 'agree', dealId },
+    { action: 'rate', dealId, stars: 1, text: 'bad' },
+  ])
+    check(
+      `another link cannot ${body.action} in it`,
+      [404, 409].includes((await call(NOBODY, 'POST', `${p(one)}/crews`, body)).status),
+    )
+  check(
+    'an unknown link has no crews page',
+    (await call(NOBODY, 'GET', `/api/p/${'x'.repeat(22)}/crews`)).status === 404,
+  )
+  check(
+    'a customer cannot agree to their own price',
+    (await call(NOBODY, 'POST', crewsUrl, { action: 'agree', dealId })).status === 409,
+  )
+  check(
+    'a crew cannot be rated before a job is agreed',
+    (await call(NOBODY, 'POST', crewsUrl, { action: 'rate', dealId, stars: 5, text: '' }))
+      .status === 409,
+  )
+  check(
+    'the crew answers with its price',
+    (
+      await call(crewOne, 'POST', '/api/market/me', {
+        action: 'say',
+        dealId,
+        text: 'ok',
+        price: 180_000,
+      })
+    ).status === 200,
+  )
+  check(
+    'a crew cannot agree to its own price either',
+    (await call(crewOne, 'POST', '/api/market/me', { action: 'agree', dealId })).status === 409,
+  )
+  check(
+    "the customer shakes on the crew's price",
+    (await call(NOBODY, 'POST', crewsUrl, { action: 'agree', dealId })).status === 200,
+  )
+  check('at the price the crew named', (await desk(crewOne)).deals[0]!.agreed?.price === 180_000)
+  check(
+    'the customer rates the crew',
+    (await call(NOBODY, 'POST', crewsUrl, { action: 'rate', dealId, stars: 4, text: 'fine' }))
+      .status === 200,
+  )
+  check(
+    'but only once',
+    (await call(NOBODY, 'POST', crewsUrl, { action: 'rate', dealId, stars: 1, text: 'no' }))
+      .status === 409,
+  )
+  check(
+    'crew pages from another site are refused',
+    (
+      await call(
+        NOBODY,
+        'POST',
+        crewsUrl,
+        { action: 'say', dealId, text: 'x', price: null },
+        { origin: 'https://evil.example' },
+      )
+    ).status === 403,
+  )
+
+  // Suppliers keep their own shelf.
+  const tile = {
+    name: 'Grey tile',
+    category: 'tile',
+    shape: 'surface',
+    unit: 'm2',
+    price: 7500,
+    width: 600,
+    height: 600,
+    depth: 0,
+    note: '',
+  }
+  const shelved = await call(tilesOne, 'POST', '/api/market/me', {
+    action: 'product',
+    productId: null,
+    product: tile,
+  })
+  check('a supplier adds a product', shelved.status === 200, shelved.status)
+  const productId = ((await shelved.json()) as { saved: string }).saved
+  check(
+    'a crew cannot keep a shelf',
+    (
+      await call(crewOne, 'POST', '/api/market/me', {
+        action: 'product',
+        productId: null,
+        product: tile,
+      })
+    ).status === 403,
+  )
+  check(
+    'another supplier cannot change it',
+    (
+      await call(tilesTwo, 'POST', '/api/market/me', {
+        action: 'product',
+        productId,
+        product: { ...tile, price: 1 },
+      })
+    ).status === 404,
+  )
+  check(
+    'or delete it',
+    (await call(tilesTwo, 'POST', '/api/market/me', { action: 'deleteProduct', productId }))
+      .status === 404,
+  )
+  const webp = new Uint8Array([
+    ...new TextEncoder().encode('RIFF0000WEBPVP8 '),
+    ...new Uint8Array(64),
+  ])
+  const fileUrl = (what: string) => `/api/market/me/file?product=${productId}&what=${what}`
+  check('or give it a photo', (await call(tilesTwo, 'POST', fileUrl('photo'), webp)).status === 404)
+  for (const [name, bytes] of [
+    ['a web page', new TextEncoder().encode('<!doctype html><script>alert(1)</script>'.repeat(3))],
+    [
+      'a drawing with a script',
+      new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"><script/></svg>'),
+    ],
+    ['a model', glb()],
+  ] as const)
+    check(
+      `${name} is not accepted as a photo`,
+      (await call(tilesOne, 'POST', fileUrl('photo'), bytes)).status === 400,
+    )
+  check('a photo is', (await call(tilesOne, 'POST', fileUrl('photo'), webp)).status === 200)
+  check(
+    'a photo is not accepted as a model',
+    (await call(tilesOne, 'POST', fileUrl('model'), webp)).status === 400,
+  )
+  check(
+    'nobody uploads without a desk',
+    (await call(ownerA, 'POST', fileUrl('photo'), webp)).status === 403 &&
+      (await call(NOBODY, 'POST', fileUrl('photo'), webp)).status === 401,
+  )
+  type Shelf = { products: { name: string; photoUrl: string | null; price: number }[] }
+  const shelf = async (who: Who) =>
+    (await (await call(who, 'GET', '/api/market/catalog')).json()) as Shelf
+  const shown = (await shelf(ownerA)).products
+  check(
+    'shops see the shelf, unchanged by the rival',
+    shown.length === 1 && shown[0]!.price === 7500,
+  )
+  const photo = await call(NOBODY, 'GET', shown[0]!.photoUrl!)
+  check(
+    'the photo is served as a picture and nothing else',
+    photo.status === 200 &&
+      photo.headers.get('content-type') === 'image/webp' &&
+      photo.headers.get('x-content-type-options') === 'nosniff',
+  )
+  for (const path of [
+    `/api/market/files/${partnerId('Tiles One')}/..%2f..%2faccounts.json`,
+    `/api/market/files/..%2f..%2fshops/accounts.json`,
+    `/api/market/files/${partnerId('Tiles Two')}/${shown[0]!.photoUrl!.split('/').pop()}`,
+  ])
+    check(
+      `no file outside a supplier's own: ${path}`,
+      (await call(NOBODY, 'GET', path)).status === 404,
+    )
+  check(
+    'the administrator hides a supplier',
+    (
+      await call(admin, 'POST', '/api/market/admin', {
+        action: 'pause',
+        id: partnerId('Tiles One'),
+      })
+    ).status === 200,
+  )
+  check('its shelf is gone', (await shelf(ownerA)).products.length === 0)
+  check('its pictures are gone', (await call(NOBODY, 'GET', shown[0]!.photoUrl!)).status === 404)
+  check('and it is signed out', (await call(tilesOne, 'GET', '/api/market/me')).status === 401)
+  await call(admin, 'POST', '/api/market/admin', { action: 'pause', id: partnerId('Crew Two') })
+  check('a hidden crew is not shown to customers', (await crewsPage()).crews.length === 1)
+  check(
+    'and cannot be written to',
+    (
+      await call(NOBODY, 'POST', crewsUrl, {
+        action: 'ask',
+        crewId: partnerId('Crew Two'),
+        phone: '',
+        text: 'hello',
+        price: null,
+      })
+    ).status === 404,
+  )
+
   setShopSuspended(a.id, true)
   check(
     'a suspended shop is out at once',
