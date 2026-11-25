@@ -25,7 +25,7 @@ import { currentSession } from './shop-context'
 
 export const PROPOSAL_TOKEN = /^[A-Za-z0-9_-]{22}$/
 export const MAX_PROPOSALS = 60
-const IMAGE = /^\d{1,3}-\d\.(jpg|webp)$/
+const IMAGE = /^\d{1,3}-\d{1,2}\.(jpg|webp)$/
 
 const StoredSchema = z.object({
   version: z.number().int().min(1),

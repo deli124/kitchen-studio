@@ -357,6 +357,12 @@ try {
   })
   check('owner sends a proposal', first.status === 200, first.status)
   const one = (await list(first))[0]!
+  check(
+    'a proposal carries all sixteen pictures, and no seventeenth',
+    (await call(NOBODY, 'GET', `/api/p/${tokenOf(one)}/15`)).status === 200 &&
+      (await call(NOBODY, 'GET', `/api/p/${tokenOf(one)}/16`)).status === 404 &&
+      (await call(NOBODY, 'GET', `/api/p/${tokenOf(one)}/015`)).status === 404,
+  )
   const staffSent = await list(
     await call(
       staffA,
@@ -1564,6 +1570,15 @@ try {
     `${checks} checks, ${failures} failed, server uses ${Math.round(Number(memory) / 1024)} MB`,
   )
 } finally {
+  // What the server said when something went wrong, before its log is thrown away.
+  if (failures > 0)
+    console.log(
+      readFileSync(join(data, 'err.log'), 'utf8')
+        .split('\n')
+        .filter((line) => !/^\s+at /.test(line))
+        .slice(-25)
+        .join('\n'),
+    )
   server.kill()
   rmSync(data, { recursive: true, force: true })
 }

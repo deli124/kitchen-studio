@@ -8,7 +8,7 @@ export async function GET(
   { params }: { params: Promise<{ token: string; image: string }> },
 ) {
   const { token, image } = await params
-  const bytes = /^\d$/.test(image) ? await readProposalImage(token, Number(image)) : null
+  const bytes = /^\d{1,2}$/.test(image) ? await readProposalImage(token, Number(image)) : null
   const kind = bytes && imageKind(bytes)
   return bytes && kind ? imageResponse(bytes, kind) : new Response('Not found', { status: 404 })
 }
