@@ -11,6 +11,7 @@ import {
   tierOf,
   tierQuotes,
 } from '@kitchen/quote'
+import { useEditor } from '@pascal-app/editor'
 import {
   Building2,
   ChevronDown,
