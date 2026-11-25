@@ -1,0 +1,297 @@
+'use client'
+
+import {
+  BORDER_WIDTH,
+  type ElectricKind,
+  type MessageKey,
+  type SiteOptions,
+  type SitePlan,
+} from '@kitchen/quote'
+import type { ReactNode } from 'react'
+import { Dimension, textSize } from './drawing-sheet'
+import { useT } from './lang'
+
+const shape = (points: [number, number][]) => points.map((p) => p.join(',')).join(' ')
+const ELECTRIC = '#b3261e'
+const LIGHT = '#b8730a'
+
+/** Walls, doors and windows, and the furniture faintly, under whatever a drawing adds on top. */
+function Base({
+  site,
+  title,
+  furniture,
+  children,
+}: {
+  site: SitePlan
+  title: string
+  furniture: boolean
+  children: (size: number) => ReactNode
+}) {
+  const { floor } = site
+  const width = floor.max[0] - floor.min[0]
+  const height = floor.max[1] - floor.min[1]
+  const size = textSize(Math.max(width, height * 1.5))
+  const pad = size * 3
+  return (
+    <svg
+      className="kd-svg"
+      role="img"
+      viewBox={`${floor.min[0] - pad} ${floor.min[1] - pad} ${width + pad * 2} ${height + pad * 2}`}
+    >
+      <title>{title}</title>
+      {furniture &&
+        floor.modules
+          .filter((m) => !m.upper)
+          .map((m) => (
+            <polygon
+              fill="#f3efe7"
+              key={m.label}
+              points={shape(m.corners)}
+              stroke="#b9b1a4"
+              strokeWidth={size * 0.06}
+            />
+          ))}
+      {floor.walls.map((wall, i) => (
+        <polygon className="kd-wall" key={i} points={shape(wall.corners)} />
+      ))}
+      {floor.openings.map((opening, i) => (
+        <polygon className={`kd-${opening.kind}`} key={i} points={shape(opening.corners)} />
+      ))}
+      {children(size)}
+    </svg>
+  )
+}
+
+/** Each room with its name, its two sizes between the walls and its floor area. */
+export function SizePlan({ site, title }: { site: SitePlan; title: string }) {
+  const { t } = useT()
+  return (
+    <Base furniture site={site} title={title}>
+      {(size) =>
+        site.rooms.map((room) => {
+          const [cx, cy] = [(room.min[0] + room.max[0]) / 2, (room.min[1] + room.max[1]) / 2]
+          const w = room.max[0] - room.min[0]
+          const font = Math.min(size * 1.1, w / 7)
+          return (
+            <g key={`${room.name}${room.min.join()}`}>
+              <Dimension
+                at={room.min[1] + size * 1.6}
+                from={room.min[0]}
+                size={Math.min(size, w / 8)}
+                to={room.max[0]}
+              />
+              <Dimension
+                at={room.min[0] + size * 1.6}
+                from={room.min[1]}
+                size={Math.min(size, (room.max[1] - room.min[1]) / 8)}
+                to={room.max[1]}
+                vertical
+              />
+              <text className="kd-label" fontSize={font} textAnchor="middle" x={cx} y={cy}>
+                {room.name}
+              </text>
+              <text fontSize={font * 0.85} textAnchor="middle" x={cx} y={cy + font * 1.2}>
+                {room.area} {t('m2')}
+              </text>
+            </g>
+          )
+        })
+      }
+    </Base>
+  )
+}
+
+/** The finished ceiling of every room, any lowered border, and where the lights go. */
+export function CeilingPlan({
+  site,
+  options,
+  title,
+}: {
+  site: SitePlan
+  options: SiteOptions
+  title: string
+}) {
+  const { t } = useT()
+  return (
+    <Base furniture={false} site={site} title={title}>
+      {(size) =>
+        site.rooms.map((room) => {
+          const w = room.max[0] - room.min[0]
+          const d = room.max[1] - room.min[1]
+          const font = Math.min(size * 0.9, w / 9)
+          const border = options.border && w > BORDER_WIDTH * 3 && d > BORDER_WIDTH * 3
+          const [first, second] = room.lights
+          return (
+            <g key={`${room.name}${room.min.join()}`}>
+              <rect
+                fill="#fbf8f2"
+                height={d}
+                stroke="#b9b1a4"
+                strokeWidth={size * 0.05}
+                width={w}
+                x={room.min[0]}
+                y={room.min[1]}
+              />
+              {border && (
+                <rect
+                  fill="#fff"
+                  height={d - BORDER_WIDTH * 2}
+                  stroke="#8a6424"
+                  strokeDasharray={`${size * 0.5} ${size * 0.3}`}
+                  strokeWidth={size * 0.06}
+                  width={w - BORDER_WIDTH * 2}
+                  x={room.min[0] + BORDER_WIDTH}
+                  y={room.min[1] + BORDER_WIDTH}
+                />
+              )}
+              {room.lights.map(([x, y]) => (
+                <g key={`${x},${y}`} stroke={LIGHT} strokeWidth={size * 0.08}>
+                  <circle cx={x} cy={y} fill="#fff" r={size * 0.5} />
+                  <line x1={x - size * 0.75} x2={x + size * 0.75} y1={y} y2={y} />
+                  <line x1={x} x2={x} y1={y - size * 0.75} y2={y + size * 0.75} />
+                </g>
+              ))}
+              {first && (
+                <>
+                  {/* From the wall to the first light, then on to the next: enough to set the rest out. */}
+                  <Dimension
+                    at={first[1] - size * 1.3}
+                    from={room.min[0]}
+                    size={Math.min(size * 0.8, (first[0] - room.min[0]) / 4)}
+                    to={first[0]}
+                  />
+                  {second && second[1] === first[1] && (
+                    <Dimension
+                      at={first[1] - size * 1.3}
+                      from={first[0]}
+                      size={Math.min(size * 0.8, (second[0] - first[0]) / 4)}
+                      to={second[0]}
+                    />
+                  )}
+                  <Dimension
+                    at={first[0] - size * 1.3}
+                    from={room.min[1]}
+                    size={Math.min(size * 0.8, (first[1] - room.min[1]) / 4)}
+                    to={first[1]}
+                    vertical
+                  />
+                </>
+              )}
+              <text
+                className="kd-label"
+                fontSize={font}
+                textAnchor="middle"
+                x={room.min[0] + w / 2}
+                y={room.max[1] - font * 1.6}
+              >
+                {room.name}
+              </text>
+              <text
+                fontSize={font * 0.85}
+                textAnchor="middle"
+                x={room.min[0] + w / 2}
+                y={room.max[1] - font * 0.5}
+              >
+                {t('siteFinished', { n: Math.round(room.finished) })}
+                {border && ` / ${Math.round(room.height)}`}
+              </text>
+            </g>
+          )
+        })
+      }
+    </Base>
+  )
+}
+
+function Mark({ kind, x, y, size }: { kind: ElectricKind; x: number; y: number; size: number }) {
+  const r = size * 0.42
+  if (kind === 'power')
+    return <rect fill={ELECTRIC} height={r * 2} width={r * 2} x={x - r} y={y - r} />
+  if (kind === 'switch')
+    return (
+      <g fill="#fff" stroke={ELECTRIC} strokeWidth={size * 0.1}>
+        <circle cx={x} cy={y} r={r} />
+        <line x1={x} x2={x + r * 1.7} y1={y} y2={y - r * 1.7} />
+      </g>
+    )
+  return (
+    <g fill={ELECTRIC}>
+      <circle cx={kind === 'socketDouble' ? x - r * 0.9 : x} cy={y} r={r} />
+      {kind === 'socketDouble' && <circle cx={x + r * 0.9} cy={y} r={r} />}
+    </g>
+  )
+}
+
+/** Every socket, power outlet and switch on the plan, with its height above the floor. */
+export function ElectricPlan({ site, title }: { site: SitePlan; title: string }) {
+  return (
+    <Base furniture site={site} title={title}>
+      {(size) =>
+        site.points.map((point, i) => (
+          <g key={i}>
+            <Mark kind={point.kind} size={size} x={point.at[0]} y={point.at[1]} />
+            <text
+              fill={ELECTRIC}
+              fontSize={size * 0.62}
+              paintOrder="stroke"
+              stroke="#fff"
+              strokeWidth={size * 0.12}
+              x={point.at[0] + size * 0.7}
+              // Points one above another at the same place are written on separate lines.
+              y={
+                point.at[1] +
+                size * 0.25 +
+                site.points.slice(0, i).filter((p) => p.at.join() === point.at.join()).length *
+                  size *
+                  0.7
+              }
+            >
+              h={point.height}
+            </text>
+          </g>
+        ))
+      }
+    </Base>
+  )
+}
+
+/** What the symbols mean and how many of each there are, with every point listed by room. */
+export function ElectricLegend({ site }: { site: SitePlan }) {
+  const { t } = useT()
+  const use = (point: SitePlan['points'][number]) =>
+    t(
+      (/^[a-z]+[A-Z]|^(fridge|oven|microwave|dishwasher|hood)$/.test(point.use)
+        ? `a_${point.use}`
+        : `use_${point.use}`) as MessageKey,
+    )
+  const rooms = [...new Set(site.points.map((p) => p.room))]
+  return (
+    <div className="kd-legend">
+      <ul>
+        {(['socket', 'socketDouble', 'power', 'switch'] as const).map((kind) => (
+          <li key={kind}>
+            <svg aria-hidden="true" viewBox="-12 -12 24 24">
+              <Mark kind={kind} size={12} x={0} y={0} />
+            </svg>
+            {t(`e_${kind}`)}: <b>{site.counts[kind]}</b>
+          </li>
+        ))}
+      </ul>
+      <table>
+        <tbody>
+          {rooms.map((room) => (
+            <tr key={room}>
+              <th>{room}</th>
+              <td>
+                {site.points
+                  .filter((p) => p.room === room)
+                  .map((p) => `${t(`e_${p.kind}`)} h=${p.height} (${use(p)})`)
+                  .join('; ')}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}

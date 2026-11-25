@@ -1,0 +1,318 @@
+import { type Plan, plan } from './drawings'
+import { inPolygon } from './rooms'
+import type { ApplianceKind, SceneGraphLike, Takeoff } from './types'
+
+/**
+ * What the builders need besides the furniture: the rooms with their sizes, the ceiling with its
+ * lights, and where sockets and switches go. Everything is worked out from the design by the
+ * heights and spacings that are usual; the electrician and the ceiling fitter check it on site.
+ * Millimetres, seen from above as `plan` draws it.
+ */
+type Point = [number, number]
+
+export type SiteOptions = {
+  /** How far the finished ceiling hangs below the slab; 0 for a painted slab. */
+  ceilingDrop: number
+  /** A lowered band along the walls, 400 mm wide, with the middle left high. */
+  border: boolean
+  /** The distance between ceiling lights. */
+  lightSpacing: number
+}
+export const DEFAULT_SITE: SiteOptions = { ceilingDrop: 100, border: false, lightSpacing: 1200 }
+export const BORDER_WIDTH = 400
+
+export type SiteRoom = {
+  name: string
+  /** The floor between the finished walls. */
+  min: Point
+  max: Point
+  /** Square metres. */
+  area: number
+  /** Floor to slab, and floor to the finished ceiling. */
+  height: number
+  finished: number
+  lights: Point[]
+}
+
+export type ElectricKind = 'socket' | 'socketDouble' | 'power' | 'switch'
+/** What a point is for; printed beside it so nobody has to guess. */
+export type ElectricUse =
+  | 'general'
+  | 'worktop'
+  | 'door'
+  | 'washer'
+  | 'tv'
+  | 'bed'
+  | 'vanity'
+  | ApplianceKind
+export type ElectricPoint = {
+  kind: ElectricKind
+  use: ElectricUse
+  at: Point
+  /** Centre of the box above the finished floor. */
+  height: number
+  room: string
+}
+
+export type SitePlan = {
+  floor: Plan
+  rooms: SiteRoom[]
+  points: ElectricPoint[]
+  counts: Record<ElectricKind, number>
+  lights: number
+}
+
+const mm = (m: number) => Math.round(m * 10_000) / 10
+const HEIGHT = {
+  /** Above the skirting, where a plug is out of sight behind furniture. */
+  low: 300,
+  /** Behind a plinth, for what is built in. */
+  plinth: 100,
+  /** A hand's width above the worktop. */
+  worktop: 1100,
+  switch: 900,
+  hood: 2100,
+  washer: 800,
+  bedside: 700,
+} as const
+
+type Wall = { a: Point; b: Point; half: number }
+type Zone = { name: string; polygon: Point[]; min: Point; max: Point }
+
+const span = (points: Point[], axis: 0 | 1): [number, number] => [
+  Math.min(...points.map((p) => p[axis])),
+  Math.max(...points.map((p) => p[axis])),
+]
+
+/** The lights of one room: rows and columns as near the wanted spacing as the room allows. */
+export function lightGrid(min: Point, max: Point, spacing: number): Point[] {
+  const w = max[0] - min[0]
+  const d = max[1] - min[1]
+  if (w <= 0 || d <= 0) return []
+  const cols = Math.max(1, Math.round(w / spacing))
+  const rows = Math.max(1, Math.round(d / spacing))
+  const lights: Point[] = []
+  for (let row = 0; row < rows; row++)
+    for (let col = 0; col < cols; col++)
+      lights.push([
+        Math.round(min[0] + (w * (col + 0.5)) / cols),
+        Math.round(min[1] + (d * (row + 0.5)) / rows),
+      ])
+  return lights
+}
+
+export function sitePlan(graph: SceneGraphLike, takeoff: Takeoff, options: SiteOptions): SitePlan {
+  const floor = plan(graph, takeoff)
+  const nodes = Object.values(graph.nodes).filter((n) => n.visible !== false)
+  const walls: Wall[] = nodes
+    .filter((n) => n.type === 'wall')
+    .map((n) => ({
+      a: [mm((n.start as Point)[0]), mm((n.start as Point)[1])],
+      b: [mm((n.end as Point)[0]), mm((n.end as Point)[1])],
+      half: mm(Number(n.thickness ?? 0.1)) / 2,
+    }))
+  const ceilings = nodes.filter((n) => n.type === 'ceiling')
+  const level = nodes.find((n) => n.type === 'level')
+  const zones: Zone[] = nodes
+    .filter((n) => n.type === 'zone' && Array.isArray(n.polygon))
+    .map((n) => {
+      const polygon = (n.polygon as Point[]).map((p): Point => [mm(p[0]), mm(p[1])])
+      const [x0, x1] = span(polygon, 0)
+      const [y0, y1] = span(polygon, 1)
+      return { name: String(n.name ?? ''), polygon, min: [x0, y0], max: [x1, y1] }
+    })
+
+  /** Half the wall that stands on this edge of a room, or 0 when the edge is the wall's face. */
+  const wallOn = (axis: 0 | 1, at: number, from: number, to: number) => {
+    const other = axis === 0 ? 1 : 0
+    const on = walls.find(
+      (w) =>
+        Math.abs(w.a[axis] - at) < 12 &&
+        Math.abs(w.b[axis] - at) < 12 &&
+        Math.min(w.a[other], w.b[other]) < to - 10 &&
+        Math.max(w.a[other], w.b[other]) > from + 10,
+    )
+    return on?.half ?? 0
+  }
+  const rooms: SiteRoom[] = zones.map((zone) => {
+    const min: Point = [
+      zone.min[0] + wallOn(0, zone.min[0], zone.min[1], zone.max[1]),
+      zone.min[1] + wallOn(1, zone.min[1], zone.min[0], zone.max[0]),
+    ]
+    const max: Point = [
+      zone.max[0] - wallOn(0, zone.max[0], zone.min[1], zone.max[1]),
+      zone.max[1] - wallOn(1, zone.max[1], zone.min[0], zone.max[0]),
+    ]
+    const centre: Point = [(zone.min[0] + zone.max[0]) / 2000, (zone.min[1] + zone.max[1]) / 2000]
+    const above = ceilings.find((c) => inPolygon(centre, (c.polygon as Point[] | undefined) ?? []))
+    const height = mm(Number(above?.height ?? level?.height ?? 2.7))
+    const drop = Math.max(0, Math.min(options.ceilingDrop, height - 2200))
+    return {
+      name: zone.name,
+      min,
+      max,
+      area: Math.round(((max[0] - min[0]) * (max[1] - min[1])) / 10_000) / 100,
+      height,
+      finished: height - drop,
+      lights: lightGrid(min, max, options.lightSpacing),
+    }
+  })
+  const roomAt = (at: Point) =>
+    rooms.find(
+      (room) =>
+        at[0] >= room.min[0] - 1 &&
+        at[0] <= room.max[0] + 1 &&
+        at[1] >= room.min[1] - 1 &&
+        at[1] <= room.max[1] + 1,
+    )
+
+  const points: ElectricPoint[] = []
+  const add = (kind: ElectricKind, use: ElectricUse, at: Point, height: number) => {
+    const room = roomAt(at)
+    points.push({
+      kind,
+      use,
+      at: [Math.round(at[0]), Math.round(at[1])],
+      height,
+      room: room?.name ?? '',
+    })
+  }
+
+  // ── Kitchen: every appliance has its own point, and the worktop a few to plug things into. ──
+  const shapes = new Map(floor.modules.map((shape) => [shape.label, shape]))
+  const behind = (label: string): Point | null => {
+    const shape = shapes.get(label)
+    if (!shape) return null
+    const [a, b] = shape.corners as [Point, Point, Point, Point]
+    return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
+  }
+  let onWorktop = 0
+  for (const module of takeoff.modules) {
+    const at = behind(module.label)
+    if (!at) continue
+    for (const appliance of module.appliances) {
+      if (appliance === 'sink' || appliance === 'pullOutPantry') continue
+      if (appliance === 'hood') add('socket', 'hood', at, HEIGHT.hood)
+      else if (appliance === 'cooktopInduction') add('power', appliance, at, HEIGHT.plinth)
+      else if (appliance === 'fridge') add('socket', appliance, at, HEIGHT.low)
+      else add('socket', appliance, at, appliance === 'microwave' ? HEIGHT.worktop : HEIGHT.plinth)
+    }
+    // Over plain cabinets, where a kettle and a mixer stand; three pairs serve most kitchens.
+    if (
+      module.role === 'base' &&
+      module.appliances.length === 0 &&
+      module.width >= 400 &&
+      onWorktop < 3
+    ) {
+      const run = graph.nodes[graph.nodes[module.id]?.parentId ?? '']
+      if (run?.type === 'cabinet' && Number(run.countertopThickness ?? 0) > 0.03) {
+        add('socketDouble', 'worktop', at, HEIGHT.worktop)
+        onWorktop++
+      }
+    }
+  }
+
+  // ── Furniture that wants power where it stands. ──
+  const nearestWall = (at: Point): Point => {
+    const room = roomAt(at)
+    if (!room) return at
+    const toEdge: [number, Point][] = [
+      [at[0] - room.min[0], [room.min[0], at[1]]],
+      [room.max[0] - at[0], [room.max[0], at[1]]],
+      [at[1] - room.min[1], [at[0], room.min[1]]],
+      [room.max[1] - at[1], [at[0], room.max[1]]],
+    ]
+    return toEdge.sort((a, b) => a[0] - b[0])[0]![1]
+  }
+  for (const node of nodes) {
+    if (node.type === 'item') {
+      const id = String((node.asset as { id?: string } | undefined)?.id ?? '')
+      const [x = 0, , z = 0] = (node.position as number[] | undefined) ?? []
+      const at = nearestWall([mm(x), mm(z)])
+      if (id === 'ks-washer') add('socket', 'washer', at, HEIGHT.washer)
+      else if (/^ks-bed-/.test(id)) add('socketDouble', 'bed', at, HEIGHT.bedside)
+    } else if (node.type === 'cabinet' && (node.name === 'TV unit' || node.name === 'Vanity')) {
+      const first = (node.children ?? []).map((id) => graph.nodes[id]).find(Boolean)
+      const label = takeoff.modules.find((m) => m.id === first?.id)?.label
+      const at = label ? behind(label) : null
+      if (!at) continue
+      if (node.name === 'TV unit') add('socketDouble', 'tv', at, HEIGHT.low)
+      else add('socket', 'vanity', at, HEIGHT.worktop)
+    }
+  }
+
+  // ── Every room: a switch by each door, and sockets round the walls. ──
+  const doors = nodes.flatMap((node) => {
+    const wall = node.parentId ? graph.nodes[node.parentId] : undefined
+    if (node.type !== 'door' || wall?.type !== 'wall') return []
+    const [ax, az] = wall.start as Point
+    const [bx, bz] = wall.end as Point
+    const length = Math.hypot(bx - ax, bz - az) || 1
+    const along = (node.position as number[])[0]!
+    const half = Number(node.width ?? 0.9) / 2
+    const dir: Point = [(bx - ax) / length, (bz - az) / length]
+    const point = (s: number, across: number): Point => [
+      mm(ax + dir[0] * s - dir[1] * across),
+      mm(az + dir[1] * s + dir[0] * across),
+    ]
+    return [{ wall, along, half, length, point, thick: Number(wall.thickness ?? 0.1) }]
+  })
+  for (const door of doors) {
+    // 150 mm past the frame, on whichever side has the wall for it, in each room the door opens to.
+    const s =
+      door.along + door.half + 0.15 < door.length - 0.1
+        ? door.along + door.half + 0.15
+        : door.along - door.half - 0.15
+    for (const side of [-1, 1]) {
+      const at = door.point(s, side * (door.thick / 2 + 0.001))
+      if (roomAt(at)) add('switch', 'door', at, HEIGHT.switch)
+    }
+  }
+  const doorSpans = doors.map((door) => [
+    door.point(door.along - door.half, 0),
+    door.point(door.along + door.half, 0),
+  ])
+  const nearDoor = (at: Point) =>
+    doorSpans.some(([a, b]) => {
+      const [x0, x1] = [Math.min(a![0], b![0]) - 350, Math.max(a![0], b![0]) + 350]
+      const [y0, y1] = [Math.min(a![1], b![1]) - 350, Math.max(a![1], b![1]) + 350]
+      return at[0] >= x0 && at[0] <= x1 && at[1] >= y0 && at[1] <= y1
+    })
+  for (const room of rooms) {
+    const w = room.max[0] - room.min[0]
+    const d = room.max[1] - room.min[1]
+    // A store room or a toilet needs none; a living room four or five.
+    if (room.area < 3.5) continue
+    const perimeter = 2 * (w + d)
+    const count = Math.min(6, Math.max(1, Math.round(perimeter / 4500)))
+    const taken = points.filter((p) => p.room === room.name && p.kind !== 'switch').length
+    for (let i = 0; i < Math.max(0, count - Math.floor(taken / 2)); i++) {
+      // Round the walls clockwise from the top left corner, stepping past doors.
+      for (let nudge = 0; nudge < 6; nudge++) {
+        const along = (((i + 0.5) / count) * perimeter + nudge * 450) % perimeter
+        // Top wall, right wall, bottom wall, left wall.
+        const at: Point =
+          along < w
+            ? [room.min[0] + along, room.min[1]]
+            : along < w + d
+              ? [room.max[0], room.min[1] + (along - w)]
+              : along < 2 * w + d
+                ? [room.max[0] - (along - w - d), room.max[1]]
+                : [room.min[0], room.max[1] - (along - 2 * w - d)]
+        if (nearDoor(at)) continue
+        add('socketDouble', 'general', at, HEIGHT.low)
+        break
+      }
+    }
+  }
+
+  const counts: SitePlan['counts'] = { socket: 0, socketDouble: 0, power: 0, switch: 0 }
+  for (const point of points) counts[point.kind]++
+  return {
+    floor,
+    rooms,
+    points,
+    counts,
+    lights: rooms.reduce((sum, room) => sum + room.lights.length, 0),
+  }
+}

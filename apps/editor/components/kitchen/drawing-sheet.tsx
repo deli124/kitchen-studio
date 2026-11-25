@@ -9,19 +9,24 @@ import {
   middle,
   type Plan,
   plan,
+  type SiteOptions,
+  siteDxf,
+  sitePlan,
   widthChain,
 } from '@kitchen/quote'
 import { Download, Printer } from 'lucide-react'
-import { type ReactNode, useMemo } from 'react'
+import { type ReactNode, useMemo, useState } from 'react'
 import type { KitchenProject } from '@/lib/kitchen-project'
 import { download } from './download'
 import { LangPicker, useT } from './lang'
+import { CeilingPlan, ElectricLegend, ElectricPlan, SizePlan } from './site-drawings'
 import { useClientQuote } from './use-client-quote'
+import { useKitchenData } from './use-kitchen-data'
 
 /** Grows with the drawing, so it is the same height on paper for a small and a large kitchen. */
-const textSize = (width: number) => Math.max(45, width / 62)
+export const textSize = (width: number) => Math.max(45, width / 62)
 
-function Dimension({
+export function Dimension({
   from,
   to,
   at,
@@ -252,20 +257,42 @@ function PlanDrawing({ floor, title }: { floor: Plan; title: string }) {
 export function DrawingSheet({ project, today }: { project: KitchenProject; today: string }) {
   const { lang, t } = useT()
   const { quote, error } = useClientQuote(project)
+  // The ceiling's settings are changed here, beside the drawing they change, and kept with the project.
+  const saved = useKitchenData(project.id)
+  const [site, setSite] = useState<SiteOptions>(project.options.site)
+  const changeSite = (patch: Partial<SiteOptions>) => {
+    const next = { ...site, ...patch }
+    setSite(next)
+    if (saved.options) saved.setOptions({ ...saved.options, site: next })
+  }
   const drawn = useMemo(
     () =>
       quote && {
         views: elevations(project.graph, quote.takeoff),
         floor: plan(project.graph, quote.takeoff),
+        site: sitePlan(project.graph, quote.takeoff, site),
       },
-    [project, quote],
+    [project, quote, site],
   )
   if (error) return <p className="p-8 text-red-700">{error}</p>
   if (!drawn) return <p className="p-8">{t('loading')}</p>
   const { views, floor } = drawn
   const { company } = project.book
-  const pages: { title: string; drawing: ReactNode }[] = [
+  const pages: { title: string; drawing: ReactNode; below?: ReactNode }[] = [
     { title: t('planView'), drawing: <PlanDrawing floor={floor} title={t('planView')} /> },
+    {
+      title: t('sitePlanSizes'),
+      drawing: <SizePlan site={drawn.site} title={t('sitePlanSizes')} />,
+    },
+    {
+      title: `${t('siteCeiling')} · ${t('siteLight')}: ${drawn.site.lights}`,
+      drawing: <CeilingPlan options={site} site={drawn.site} title={t('siteCeiling')} />,
+    },
+    {
+      title: t('siteElectric'),
+      drawing: <ElectricPlan site={drawn.site} title={t('siteElectric')} />,
+      below: <ElectricLegend site={drawn.site} />,
+    },
     ...views.map((view) => {
       const title = [view.room, t('elevation', { n: view.name })].filter(Boolean).join(' · ')
       return { title, drawing: <ElevationDrawing title={title} view={view} /> }
@@ -287,13 +314,61 @@ export function DrawingSheet({ project, today }: { project: KitchenProject; toda
         >
           <Download size={16} /> DXF
         </button>
+        <button
+          onClick={() =>
+            download(
+              `kitchen-${project.id.slice(0, 8)}-site.dxf`,
+              'application/dxf',
+              siteDxf(drawn.site),
+            )
+          }
+          type="button"
+        >
+          <Download size={16} /> {t('siteCad')}
+        </button>
+        <label className="kd-setting">
+          {t('siteDrop')}
+          <input
+            max={600}
+            min={0}
+            onChange={(e) =>
+              changeSite({ ceilingDrop: Math.min(600, Math.max(0, Number(e.target.value) || 0)) })
+            }
+            step={10}
+            type="number"
+            value={site.ceilingDrop}
+          />
+        </label>
+        <label className="kd-setting">
+          {t('siteSpacing')}
+          <input
+            max={3000}
+            min={600}
+            onChange={(e) => {
+              const value = Number(e.target.value)
+              if (value >= 600 && value <= 3000) changeSite({ lightSpacing: Math.round(value) })
+            }}
+            step={100}
+            type="number"
+            value={site.lightSpacing}
+          />
+        </label>
+        <label className="kd-setting">
+          <input
+            checked={site.border}
+            onChange={(e) => changeSite({ border: e.target.checked })}
+            type="checkbox"
+          />
+          {t('siteBorder')}
+        </label>
         <button onClick={() => window.print()} type="button">
           <Printer size={16} /> {t('printPdf')}
         </button>
       </div>
-      {pages.map(({ title, drawing }, index) => (
+      {pages.map(({ title, drawing, below }, index) => (
         <article className="kd-page" key={title}>
           <div className="kd-area">{drawing}</div>
+          {below}
           <footer className="kd-stamp">
             <span>
               <b>{company.name || t('appName')}</b>
@@ -306,7 +381,9 @@ export function DrawingSheet({ project, today }: { project: KitchenProject; toda
             <span>
               <b>{title}</b> · {index + 1}/{pages.length} · {formatDate(lang, new Date(today))}
             </span>
-            <span className="kd-warn">{t('drawingsNote')}</span>
+            <span className="kd-warn">
+              {t(index >= 1 && index <= 3 ? 'siteNote' : 'drawingsNote')}
+            </span>
           </footer>
         </article>
       ))}

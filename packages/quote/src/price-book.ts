@@ -318,6 +318,14 @@ export const ProjectOptionsSchema = z.object({
       }),
     )
     .default({}),
+  /** The ceiling and its lights, for the builders' drawings. */
+  site: z
+    .object({
+      ceilingDrop: z.number().int().min(0).max(600),
+      border: z.boolean(),
+      lightSpacing: z.number().int().min(600).max(3000),
+    })
+    .default({ ceilingDrop: 100, border: false, lightSpacing: 1200 }),
   /** What a finished kitchen really took, by quote line, to check the estimate against. */
   actual: z.record(z.string().max(40), z.number().finite().min(0).max(1e9)).default({}),
 })
@@ -334,5 +342,6 @@ export const DEFAULT_PROJECT_OPTIONS: ProjectOptions = {
   note: '',
   order: { status: 'new', total: 0, currency: 'KZT', paid: 0, due: '', payments: [] },
   rooms: {},
+  site: { ceilingDrop: 100, border: false, lightSpacing: 1200 },
   actual: {},
 }

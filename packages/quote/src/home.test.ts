@@ -2,12 +2,21 @@ import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import type { AssetInput } from '@pascal-app/core'
 import { elevations, plan as floorPlan } from './drawings'
+import { siteDxf } from './export'
 import { buildHome, type HomeBrief, homePlan, wallSegments } from './home'
-import { HOME_IDS, HOME_PLANS, ROOM_IDS, type RoomKind, singleRoomSize } from './home-plans'
-import { LayoutError } from './layout'
+import {
+  floorArea,
+  HOME_IDS,
+  HOME_PLANS,
+  ROOM_IDS,
+  type RoomKind,
+  singleRoomSize,
+} from './home-plans'
+import { buildKitchen, DEFAULT_BRIEF, LayoutError } from './layout'
 import { DEFAULT_PROJECT_OPTIONS, ProjectOptionsSchema, SAMPLE_PRICE_BOOK } from './price-book'
 import { buildQuote } from './quote'
 import { roomShares } from './rooms'
+import { DEFAULT_SITE, lightGrid, sitePlan } from './site'
 import { tierOf, tierQuotes } from './tiers'
 
 const list = JSON.parse(
@@ -359,5 +368,95 @@ describe('tops', () => {
     const tops = quote.takeoff.parts.filter((p) => p.kind === 'top' && p.edgeShort === 2)
     expect(tops.length).toBeGreaterThanOrEqual(2)
     expect(tops.every((p) => p.group === 'carcass' && p.thickness === 16)).toBe(true)
+  })
+})
+
+describe("the builders' plan", () => {
+  const site = (graph: ReturnType<typeof buildHome>, options = DEFAULT_SITE) => {
+    const quote = buildQuote(graph, SAMPLE_PRICE_BOOK, DEFAULT_PROJECT_OPTIONS)
+    return sitePlan(graph, quote.takeoff, options)
+  }
+
+  test('lights are spread evenly, as near the wanted spacing as the room allows', () => {
+    expect(lightGrid([0, 0], [3600, 2400], 1200)).toEqual([
+      [600, 600],
+      [1800, 600],
+      [3000, 600],
+      [600, 1800],
+      [1800, 1800],
+      [3000, 1800],
+    ])
+    // A narrow room still gets one row down its middle.
+    expect(lightGrid([0, 0], [900, 2400], 1200)).toEqual([
+      [450, 600],
+      [450, 1800],
+    ])
+  })
+
+  test('a kitchen gets a point for every appliance, at the height each one needs', () => {
+    const kitchen = site(buildKitchen({ ...DEFAULT_BRIEF }))
+    const use = (name: string) => kitchen.points.filter((p) => p.use === name)
+    expect(use('fridge').map((p) => [p.kind, p.height])).toEqual([['socket', 300]])
+    expect(use('cooktopInduction').map((p) => [p.kind, p.height])).toEqual([['power', 100]])
+    expect(use('oven').map((p) => p.height)).toEqual([100])
+    expect(use('dishwasher').length).toBe(1)
+    expect(use('hood').map((p) => p.height)).toEqual([2100])
+    // Pairs above the worktop, and none where there is a sink.
+    expect(use('worktop').length).toBeGreaterThanOrEqual(1)
+    expect(use('worktop').every((p) => p.kind === 'socketDouble' && p.height === 1100)).toBe(true)
+    expect(use('sink')).toEqual([])
+    // One room, 3600 × 3000 between the walls, with its switch by the door.
+    expect(kitchen.rooms.length).toBe(1)
+    expect([
+      kitchen.rooms[0]!.max[0] - kitchen.rooms[0]!.min[0],
+      kitchen.rooms[0]!.max[1] - kitchen.rooms[0]!.min[1],
+    ]).toEqual([3600, 3000])
+    expect(kitchen.rooms[0]!.area).toBe(10.8)
+    expect(use('door').length).toBe(1)
+    expect(kitchen.counts.switch).toBe(1)
+    const counted = Object.values(kitchen.counts).reduce((a, b) => a + b, 0)
+    expect(counted).toBe(kitchen.points.length)
+  })
+
+  test('every room of a flat has its size, its lights, and a switch by each door inside it', () => {
+    for (const id of ['euro3', 'old2'] as const) {
+      const graph = buildHome(brief(id), assets, names)
+      const flat = site(graph)
+      const plan = homePlan(brief(id))
+      expect(flat.rooms.length).toBe(plan.rooms.length)
+      // The sizes are the ones between the walls, as the gallery counts the floor area.
+      const total = flat.rooms.reduce((sum, room) => sum + room.area, 0)
+      expect(total).toBeCloseTo(floorArea(plan), 0)
+      for (const room of flat.rooms) {
+        expect(room.lights.length).toBeGreaterThanOrEqual(1)
+        for (const [x, y] of room.lights) {
+          expect(x).toBeGreaterThan(room.min[0])
+          expect(x).toBeLessThan(room.max[0])
+          expect(y).toBeGreaterThan(room.min[1])
+          expect(y).toBeLessThan(room.max[1])
+        }
+      }
+      // Every point is in a room, on or just inside its walls.
+      expect(flat.points.every((p) => p.room !== '')).toBe(true)
+      // A door between two rooms is switched from both; the entrance from inside only.
+      const inner = plan.doors.filter((d) => d.kind === 'door').length
+      expect(flat.counts.switch).toBeGreaterThanOrEqual(inner)
+      expect(flat.points.some((p) => p.use === 'bed')).toBe(true)
+    }
+  })
+
+  test('the ceiling hangs as far below the slab as asked, but never under 2200 mm', () => {
+    const graph = buildKitchen({ ...DEFAULT_BRIEF, ceiling: 2700 })
+    expect(site(graph, { ...DEFAULT_SITE, ceilingDrop: 150 }).rooms[0]!.finished).toBe(2550)
+    expect(site(graph, { ...DEFAULT_SITE, ceilingDrop: 0 }).rooms[0]!.finished).toBe(2700)
+    expect(site(graph, { ...DEFAULT_SITE, ceilingDrop: 600 }).rooms[0]!.finished).toBe(2200)
+    const wide = site(graph, { ...DEFAULT_SITE, lightSpacing: 3000 })
+    expect(wide.lights).toBeLessThan(site(graph).lights)
+    // The CAD file carries walls, lights and points on their own layers.
+    const cad = siteDxf(site(graph))
+    for (const layer of ['WALL', 'ROOM', 'LIGHT', 'ELECTRIC', 'DIMENSION'])
+      expect(cad).toContain(layer)
+    expect(cad).toContain('P h100')
+    expect(cad).toContain('SW h900')
   })
 })

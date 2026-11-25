@@ -1,5 +1,6 @@
 import { type Elevation, middle, type Plan, widthChain } from './drawings'
 import type { Quote } from './quote'
+import type { SitePlan } from './site'
 import type { BoardGroup, DrillPanel, NestedSheet, PartKind } from './types'
 
 /** Excel in Russian and Kazakh locales expects `;` and a BOM. */
@@ -120,6 +121,53 @@ export function drillingDxf(panels: DrillPanel[]): string {
 }
 
 /** Elevations in a row, the plan after them. Each kind of line has its own layer; widths are written out. */
+/** DXF text is plain ASCII, so what a point is, is written as a letter with its height. */
+const ELECTRIC_CODE = { socket: 'S', socketDouble: '2S', power: 'P', switch: 'SW' } as const
+
+/**
+ * The builders' plan for a CAD program: walls and openings, the rooms with their sizes and ceiling
+ * heights, every ceiling light as a circle, every socket and switch as a square with its height.
+ * Layers: WALL, OPENING, ROOM, CEILING, LIGHT, ELECTRIC, DIMENSION, TEXT. Millimetres.
+ */
+export function siteDxf(site: SitePlan): string {
+  const { line, rect, circle, text, end } = dxf()
+  const { floor } = site
+  const at = ([px, py]: [number, number]): [number, number] => [
+    px - floor.min[0],
+    floor.max[1] - py,
+  ]
+  const path = (layer: string, points: [number, number][]) => {
+    for (const [i, point] of points.entries())
+      line(layer, ...at(point), ...at(points[(i + 1) % points.length]!))
+  }
+  for (const wall of floor.walls) path('WALL', wall.corners)
+  for (const opening of floor.openings) path('OPENING', opening.corners)
+  for (const m of floor.modules) if (!m.upper) path('CARCASS', m.corners)
+  for (const [i, room] of site.rooms.entries()) {
+    const [x0, y1] = at(room.min)
+    const [x1, y0] = at(room.max)
+    rect('ROOM', x0, y0, x1 - x0, y1 - y0)
+    const [cx, cy] = [(x0 + x1) / 2, (y0 + y1) / 2]
+    text(cx - 300, cy + 60, 90, `R${i + 1} ${Math.round(x1 - x0)}x${Math.round(y1 - y0)}`)
+    text(cx - 300, cy - 80, 70, `${room.area} m2  H=${Math.round(room.finished)}`)
+    // The room's two sizes as dimension lines just inside its walls.
+    line('DIMENSION', x0, y0 + 150, x1, y0 + 150)
+    line('DIMENSION', x0 + 150, y0, x0 + 150, y1)
+    for (const light of room.lights) {
+      const [lx, ly] = at(light)
+      circle('LIGHT', lx, ly, 45)
+      line('LIGHT', lx - 70, ly, lx + 70, ly)
+      line('LIGHT', lx, ly - 70, lx, ly + 70)
+    }
+  }
+  for (const point of site.points) {
+    const [px, py] = at(point.at)
+    rect('ELECTRIC', px - 40, py - 40, 80, 80)
+    text(px + 55, py - 20, 45, `${ELECTRIC_CODE[point.kind]} h${point.height}`)
+  }
+  return end()
+}
+
 export function drawingsDxf(views: Elevation[], floor: Plan): string {
   const { line, rect, text, end } = dxf()
   let x = 0

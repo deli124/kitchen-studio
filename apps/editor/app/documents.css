@@ -101,3 +101,14 @@
 .ks-sign p { margin: 2px 0; }
 .ks-line { border-top: 1px solid #1c1a17; margin-top: 46px !important; padding-top: 3px; color: #6b6459; }
 @media print { .ks-annex { break-before: page; } }
+/* The builders' drawings: settings in the toolbar, and the list of points under the plan. */
+.kd-setting { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #4a453d; }
+.kd-setting input[type='number'] { width: 76px; height: 30px; padding: 0 6px; border: 1px solid #bbb0a0; border-radius: 6px; background: #fff; color: #1c1a17; }
+.kd-legend { flex: none; font-size: 10px; line-height: 1.35; color: #1c1a17; margin-top: 2mm; }
+.kd-legend ul { display: flex; flex-wrap: wrap; gap: 3px 14px; margin-bottom: 1.5mm; }
+.kd-legend li { display: inline-flex; align-items: center; gap: 4px; }
+.kd-legend li svg { width: 14px; height: 14px; }
+.kd-legend table { width: 100%; border-collapse: collapse; }
+.kd-legend th { text-align: left; font-weight: 600; white-space: nowrap; padding: 1px 8px 1px 0; vertical-align: top; }
+.kd-legend td { padding: 1px 0; border-bottom: 1px solid #ece7dd; }
+@media print { .kd-setting { display: none; } }
