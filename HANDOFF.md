@@ -1,4 +1,4 @@
-# 交接（2026-11-25）
+# 交接（2026-11-26）
 
 Kitchen Studio：给哈萨克斯坦/中亚定制家具店用的设计 + 报价软件。底层是 Pascal Editor（MIT）的 fork。
 产品说明看 `README-KITCHEN.md`，工程规矩看 `CLAUDE.md`，这里只写状态和坑。
@@ -21,6 +21,20 @@ Kitchen Studio：给哈萨克斯坦/中亚定制家具店用的设计 + 报价�
   简洁模式下刷子穿过被剖开的墙（`isHiddenFromPaint`，改了 `packages/editor` 的 `selection-manager.tsx`）。
   第十轮：厨房向导能表达真实房间：窗在哪面墙（`windowWall`，在主墙时给位置和宽度）、门在对面或左墙（`doorWall`）、
   主墙左端留空（`mainStart`）。`layout.ts` 的 `mainUnits` 负责让高柜和灶台避开窗，`bareUnderWindow` 去掉窗前的吊柜。
+  第十三轮（2026-11-26，照一位做装修的朋友试用后的意见改）：他说"只能实现基本功能"、要"墙面、吊顶、电路，能调出 CAD 给施工"、
+  "变现必须能上传素材"、"720 渲染越高清越好"、在 i5-10400F + GTX 1050 Ti 上"好卡"。对应做了五件事：
+  1. 卡顿：`packages/viewer/src/lib/device-tier.ts` 按显卡型号分档（1050 Ti 这类归 low，不再因为是独显就开全特效），
+     `adaptive-resolution.tsx` 帧率不够时先降特效档再降分辨率。**没有在真的 1050 Ti / Windows 上测过。**
+  2. 施工图：`packages/quote/src/site.ts` 的 `sitePlan()` 算房间净尺寸、吊顶完成面、筒灯网格、开关插座点位；
+     `export.ts` 的 `siteDxf()` 导 CAD；图纸页多三张图（`components/kitchen/site-drawings.tsx`），设置存在 `ProjectOptions.site`。
+     图纸页的 CSS 有 `vector-effect: non-scaling-stroke`，线宽是屏幕像素，`rect/polygon` 的填充要用 `style` 才盖得住。
+  3. 内置墙地面：`supplier-surfaces.tsx` 的 `SurfacePicker` 分"地面 / 墙面 / 供应商 / 我的"，内置材质只用本机带的 CC0 那 36 种和纯色。
+     地面材质存在房间（zone）的 `floor.finish` 上，不在楼板的 `slots` 里。
+  4. 门店上传素材：`lib/shop-assets.ts`（门店数据目录 `kitchen/assets.json` + `kitchen/assets/`），接口 `/api/kitchen/assets`、
+     `/file`、`/files/[name]`；前端 `components/market/own-assets.tsx`。形状和供应商产品一样（`CatalogProduct` 加 `own: true`），
+     所以铺贴、摆放走的是同一套代码。`useSupplierCatalog` 现在把自家素材和供应商货架合在一起，`reloadCatalog()` 让各面板重新取。
+  5. 720° 全景：`path-trace.ts` 的 `panorama()` 用 three-gpu-pathtracer 的 `EquirectCamera`，`pano-viewer.tsx` 是拖动查看器
+     （球面贴图，球转 −90° 让图片正中在正前方）。宽高比 2:1 的图一律当全景，客户方案页自动换成查看器。
 - **线上还是旧版**（2026-11-25 用 curl 核对过：静态文件和最新包不同，也没有 brotli）。
   网址 https://kitchen.3-65-33-24.sslip.io ，AWS 法兰克福 t3.micro。更新：用户自己运行 `bash deploy/push.sh`。
 
@@ -40,6 +54,10 @@ Kitchen Studio：给哈萨克斯坦/中亚定制家具店用的设计 + 报价�
 - 标准柜宽和 50–100 mm 封板是按中亚常见做法定的，没和真实的店核对。
 - 施工队/供应商：照片转三维的 AI 路径（`gpu-server` 的 `/to-3d`）没有真跑过，没有显卡；只测了"贴照片的盒子"。
   铺贴类产品能铺到地面墙面看效果，但面积和价钱还不进报价。没有支付、担保和纠纷处理。
+
+- 第十三轮：1050 Ti 的卡顿修复只有单元测试，要等朋友在他的 Windows 电脑上重测。施工图的点位规则（高度、数量、灯距）是按常见做法写的，
+  没请电工看；DXF 只检查了文件结构，没在 AutoCAD 里打开过。全景不走 AI 降噪，6K 在 4 GB 显存的卡上可能爆显存（没测）。
+  上传的 GLB 如果用了 Draco/KTX2 压缩，浏览器里量不出尺寸，要手填。铺上去的材质面积和价钱还不进报价。
 
 - 服务器上的 Caddy 静态规则（第一次部署时会自检，失败会回滚）。
 - Safari、真实手机（AR、WhatsApp、点柜子）、真实户型图（只用自己画的图试过）。
