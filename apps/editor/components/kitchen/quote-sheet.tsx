@@ -34,7 +34,7 @@ export function QuoteSheet({ project, today }: { project: KitchenProject; today:
   const date = new Date(today)
   const until = new Date(date.getTime() + book.validDays * 86_400_000)
   const number = `${date.getFullYear()}${String(date.getMonth() + 1).padStart(2, '0')}${String(date.getDate()).padStart(2, '0')}-${project.id.slice(0, 6).toUpperCase()}`
-  const groups = ['boards', 'fronts', 'worktop', 'hardware', 'services'] as const
+  const groups = ['boards', 'fronts', 'worktop', 'hardware', 'services', 'works'] as const
   const appliances = (Object.entries(quote.takeoff.appliances) as [ApplianceKind, number][]).filter(
     ([kind, count]) => count > 0 && kind !== 'pullOutPantry',
   )

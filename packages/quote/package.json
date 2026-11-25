@@ -9,6 +9,7 @@
     ".": "./src/index.ts",
     "./messages": "./src/messages.ts",
     "./tour": "./src/tour.ts",
+    "./work-keys": "./src/work-keys.ts",
     "./price-book": "./src/price-book.ts",
     "./finishes": "./src/finishes.ts",
     "./home-plans": "./src/home-plans.ts",

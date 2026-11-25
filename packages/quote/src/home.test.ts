@@ -18,6 +18,7 @@ import { buildQuote } from './quote'
 import { roomShares } from './rooms'
 import { DEFAULT_SITE, lightGrid, sitePlan } from './site'
 import { tierOf, tierQuotes } from './tiers'
+import { renovation } from './works'
 
 const list = JSON.parse(
   readFileSync(
@@ -458,5 +459,64 @@ describe("the builders' plan", () => {
       expect(cad).toContain(layer)
     expect(cad).toContain('P h100')
     expect(cad).toContain('SW h900')
+  })
+})
+
+describe("the builders' work", () => {
+  const flat = () => {
+    const graph = buildHome(brief('euro2'), assets, names)
+    return { graph, bom: buildQuote(graph, SAMPLE_PRICE_BOOK, DEFAULT_PROJECT_OPTIONS).takeoff }
+  }
+  test('is counted off the plan and priced by the rates', () => {
+    const { graph, bom } = flat()
+    const site = sitePlan(graph, bom, { ...DEFAULT_SITE, border: true })
+    const lines = renovation(site, SAMPLE_PRICE_BOOK.works)
+    const of = (key: string) => lines.find((line) => line.key === key)
+    const floors = site.rooms.reduce((sum, room) => sum + room.area, 0)
+    // Every floor is laid with something, with a little over for cutting.
+    expect((of('floorLaminate')?.qty ?? 0) + (of('floorTile')?.qty ?? 0)).toBeCloseTo(
+      floors * 1.07,
+      0,
+    )
+    expect(of('floorTile')!.qty).toBeGreaterThan(0)
+    expect(of('ceiling')!.qty).toBeCloseTo(floors, 0)
+    // Walls come to more than floors in any flat, and a tiled room has no skirting.
+    expect(of('wallPaint')!.qty).toBeGreaterThan(floors)
+    expect(of('wallTile')!.qty).toBeGreaterThan(0)
+    expect(of('skirting')!.qty).toBeGreaterThan(10)
+    expect(of('ceilingBand')!.qty).toBeGreaterThan(0)
+    expect(of('electricPoint')!.qty).toBe(
+      site.counts.socket + site.counts.socketDouble + site.counts.power + site.counts.switch,
+    )
+    expect(of('light')!.qty).toBe(site.lights)
+    expect(of('doorInstall')!.qty).toBe(4)
+    for (const line of lines)
+      expect(line.price).toBe(Math.round(line.qty * SAMPLE_PRICE_BOOK.works[line.key]))
+  })
+  test('enters the quote only when asked for, and adds up', () => {
+    const { graph } = flat()
+    const without = buildQuote(graph, SAMPLE_PRICE_BOOK, DEFAULT_PROJECT_OPTIONS)
+    const withWorks = buildQuote(graph, SAMPLE_PRICE_BOOK, {
+      ...DEFAULT_PROJECT_OPTIONS,
+      works: { enabled: true },
+    })
+    expect(without.lines.some((line) => line.group === 'works')).toBe(false)
+    const works = withWorks.lines.filter((line) => line.group === 'works')
+    expect(works.length).toBeGreaterThan(6)
+    expect(withWorks.subtotal - without.subtotal).toBe(
+      works.reduce((sum, line) => sum + line.price, 0),
+    )
+    // Sold as entered: no margin on top.
+    for (const line of works) expect(line.cost).toBe(line.price)
+  })
+  test('follows the plan: lights set closer mean more of them to fit', () => {
+    const { graph, bom } = flat()
+    const before = renovation(sitePlan(graph, bom, DEFAULT_SITE), SAMPLE_PRICE_BOOK.works)
+    const closer = renovation(
+      sitePlan(graph, bom, { ...DEFAULT_SITE, lightSpacing: 800 }),
+      SAMPLE_PRICE_BOOK.works,
+    )
+    const lights = (lines: typeof before) => lines.find((line) => line.key === 'light')!.qty
+    expect(lights(closer)).toBeGreaterThan(lights(before))
   })
 })

@@ -32,7 +32,7 @@ export function quoteSheets(
   const rows: SheetData = [
     [head(words.head.item), head(words.head.qty), head(words.head.unit), head(words.head.amount)],
   ]
-  for (const group of ['boards', 'fronts', 'worktop', 'hardware', 'services']) {
+  for (const group of ['boards', 'fronts', 'worktop', 'hardware', 'services', 'works']) {
     const lines = quote.lines.filter((line) => line.group === group)
     if (lines.length === 0) continue
     rows.push([

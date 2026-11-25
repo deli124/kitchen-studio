@@ -3,6 +3,7 @@
 import type { MessageKey } from '@kitchen/quote/messages'
 import { type PriceBook, PriceBookSchema } from '@kitchen/quote/price-book'
 import { ACCESSORIES } from '@kitchen/quote/types'
+import { WORK_KEYS, WORK_UNITS } from '@kitchen/quote/work-keys'
 import { Plus, Trash2 } from 'lucide-react'
 import { type ReactNode, useEffect, useState } from 'react'
 import { PRIMARY_PILL, SECONDARY_PILL } from '@/components/app-shell'
@@ -338,6 +339,14 @@ export function PriceForm({ initial }: { initial: PriceBook }) {
               {brand(key)}
             </div>
           ))}
+        </Section>
+
+        <Section title={t('g_works')}>
+          {WORK_KEYS.map((key) =>
+            num(`${t(`l_w_${key}`)}, ${t(`u_${WORK_UNITS[key]}`)}`, book.works[key], (value) =>
+              patch({ works: { ...book.works, [key]: value } }),
+            ),
+          )}
         </Section>
 
         <Section title={t('services')}>

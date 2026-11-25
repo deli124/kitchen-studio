@@ -386,7 +386,7 @@ try {
     'proposal pictures open with the link',
     (await call(NOBODY, 'GET', `${p(two)}/0`)).headers.get('content-type') === 'image/jpeg',
   )
-  for (const path of ['8', '-1', '..%2f1.json', 'x'])
+  for (const path of ['16', '99', '100', '-1', '..%2f1.json', 'x'])
     check(`no picture ${path}`, (await call(NOBODY, 'GET', `${p(two)}/${path}`)).status === 404)
   const customer = await (await call(NOBODY, 'GET', `/p/${tokenOf(two)}`)).text()
   check(

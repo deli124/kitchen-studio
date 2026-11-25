@@ -1,6 +1,7 @@
 import { nestParts } from './nesting'
 import type { PriceBook, ProjectOptions } from './price-book'
 import { roomsOf } from './rooms'
+import { sitePlan } from './site'
 import { takeoff } from './takeoff'
 import {
   ACCESSORIES,
@@ -10,8 +11,9 @@ import {
   type Takeoff,
   type TakeoffWarning,
 } from './types'
+import { renovation } from './works'
 
-export type QuoteGroup = 'boards' | 'fronts' | 'worktop' | 'hardware' | 'services'
+export type QuoteGroup = 'boards' | 'fronts' | 'worktop' | 'hardware' | 'services' | 'works'
 
 export type QuoteLine = {
   /** Tells apart lines of one kind: two thicknesses of board, or a second front material. */
@@ -352,6 +354,20 @@ export function buildQuote(
       cost: book.services.delivery,
       price: book.services.delivery,
     })
+
+  // The builders' work in the rooms, counted off the plan. Sold as entered, like fitting.
+  if (options.works.enabled)
+    for (const work of renovation(sitePlan(graph, bom, options.site), book.works))
+      if (work.price > 0)
+        lines.push({
+          id: `w_${work.key}`,
+          group: 'works',
+          key: `w_${work.key}`,
+          unit: work.unit,
+          qty: work.qty,
+          cost: work.price,
+          price: work.price,
+        })
 
   if (lines.length === 0) warnings.push({ code: 'empty', detail: '' })
   if (book.isSample) warnings.push({ code: 'samplePrices', detail: '' })

@@ -34,6 +34,20 @@ const DEFAULT_CONTRACT: z.infer<typeof ContractSchema> = {
   extra: '',
 }
 
+/** Sample figures only, like the rest of the sample prices: for one unit, labour and plain materials. */
+const SAMPLE_WORKS = {
+  floorLaminate: 6_500,
+  floorTile: 9_000,
+  skirting: 1_500,
+  wallPaint: 4_500,
+  wallTile: 9_500,
+  ceiling: 5_500,
+  ceilingBand: 6_000,
+  electricPoint: 4_500,
+  light: 2_500,
+  doorInstall: 18_000,
+}
+
 export const PriceBookSchema = z.object({
   /** True until somebody at the shop saves real prices. Printed on the quote as a warning. */
   isSample: z.boolean(),
@@ -110,6 +124,24 @@ export const PriceBookSchema = z.object({
     installPercent: percent,
     delivery: money,
   }),
+  /**
+   * Builders' work, a price for one unit of each, labour and the plain materials it needs. Sold as
+   * entered: no margin is added.
+   */
+  works: z
+    .object({
+      floorLaminate: money.default(6_500),
+      floorTile: money.default(9_000),
+      skirting: money.default(1_500),
+      wallPaint: money.default(4_500),
+      wallTile: money.default(9_500),
+      ceiling: money.default(5_500),
+      ceilingBand: money.default(6_000),
+      electricPoint: money.default(4_500),
+      light: money.default(2_500),
+      doorInstall: money.default(18_000),
+    })
+    .default(() => ({ ...SAMPLE_WORKS })),
   /** What the shop actually fits, by line: "hinge" → "Blum CLIP top". */
   brands: z.record(z.string().regex(/^[A-Za-z0-9]{1,40}$/), z.string().max(80)).default({}),
   contract: ContractSchema.default(() => ({ ...DEFAULT_CONTRACT })),
@@ -227,6 +259,7 @@ export const SAMPLE_PRICE_BOOK: PriceBook = {
   marginPercent: 35,
   vatPercent: 0,
   roundTo: 100,
+  works: { ...SAMPLE_WORKS },
   validDays: 14,
 }
 
@@ -318,6 +351,8 @@ export const ProjectOptionsSchema = z.object({
       }),
     )
     .default({}),
+  /** Whether the builders' work in the rooms is part of the price. */
+  works: z.object({ enabled: z.boolean() }).default({ enabled: false }),
   /** The ceiling and its lights, for the builders' drawings. */
   site: z
     .object({
@@ -342,6 +377,7 @@ export const DEFAULT_PROJECT_OPTIONS: ProjectOptions = {
   note: '',
   order: { status: 'new', total: 0, currency: 'KZT', paid: 0, due: '', payments: [] },
   rooms: {},
+  works: { enabled: false },
   site: { ceilingDrop: 100, border: false, lightSpacing: 1200 },
   actual: {},
 }

@@ -12,6 +12,7 @@ import {
   tierQuotes,
 } from '@kitchen/quote'
 import {
+  Building2,
   ChevronDown,
   FileSignature,
   FileText,
@@ -100,7 +101,7 @@ export function QuotePanel() {
     if (tab) tab.location.href = path
     else window.location.href = path
   }
-  const groups = ['boards', 'fronts', 'worktop', 'hardware', 'services'] as const
+  const groups = ['boards', 'fronts', 'worktop', 'hardware', 'services', 'works'] as const
   const materialName = (line: Quote['lines'][number]) => {
     if (line.thickness) return `${line.thickness} ${t('mm')}`
     const list = line.key === 'worktop' ? book.worktops : book.fronts
@@ -338,6 +339,11 @@ export function QuotePanel() {
               label={t('delivery')}
               onChange={(delivery) => patch({ delivery })}
             />
+            <Check
+              checked={options.works.enabled}
+              label={t('worksOn')}
+              onChange={(enabled) => patch({ works: { enabled } })}
+            />
           </div>
           <Field label={`${t('discount')}, %`}>
             <input
@@ -413,6 +419,15 @@ export function QuotePanel() {
         </div>
         <button className={ACTION} onClick={() => setSharing(true)} type="button">
           <Smartphone className="h-4 w-4" /> {t('ar')}
+        </button>
+        <button
+          className={ACTION}
+          data-testid="export-ifc"
+          onClick={() => void useEditor.getState().modelExport?.('ifc')}
+          title={t('bimHint')}
+          type="button"
+        >
+          <Building2 className="h-4 w-4" /> {t('bimExport')}
         </button>
         <button className={ACTION} onClick={() => void open(`/compare/${id}`)} type="button">
           <Scale className="h-4 w-4" /> {t('compare')}

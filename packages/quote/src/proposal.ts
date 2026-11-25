@@ -37,7 +37,7 @@ export const ProposalSchema = z
     lines: z
       .array(
         z.object({
-          group: z.enum(['boards', 'fronts', 'worktop', 'hardware', 'services']),
+          group: z.enum(['boards', 'fronts', 'worktop', 'hardware', 'services', 'works']),
           key: word,
           qty: z.number().finite().min(0).max(1e6),
           unit: z.enum(['sheet', 'm2', 'm', 'pcs', 'set', 'percent']),

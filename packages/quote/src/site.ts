@@ -31,6 +31,8 @@ export type SiteRoom = {
   /** Floor to slab, and floor to the finished ceiling. */
   height: number
   finished: number
+  /** What the floor is laid with, as the room's own choice names it; null when nothing is chosen. */
+  floorFinish: string | null
   /**
    * A band `BORDER_WIDTH` wide round the room hangs at the finished height and holds the lights'
    * edge; the middle stays at the slab. False in a room too small for one.
@@ -82,7 +84,7 @@ const HEIGHT = {
 } as const
 
 type Wall = { a: Point; b: Point; half: number }
-type Zone = { name: string; polygon: Point[]; min: Point; max: Point }
+type Zone = { name: string; polygon: Point[]; min: Point; max: Point; floor: string | null }
 
 const span = (points: Point[], axis: 0 | 1): [number, number] => [
   Math.min(...points.map((p) => p[axis])),
@@ -124,7 +126,24 @@ export function sitePlan(graph: SceneGraphLike, takeoff: Takeoff, options: SiteO
       const polygon = (n.polygon as Point[]).map((p): Point => [mm(p[0]), mm(p[1])])
       const [x0, x1] = span(polygon, 0)
       const [y0, y1] = span(polygon, 1)
-      return { name: String(n.name ?? ''), polygon, min: [x0, y0], max: [x1, y1] }
+      // A room the editor has opened carries its own floor; before that the floor is the slab's.
+      const middle: Point = [(x0 + x1) / 2000, (y0 + y1) / 2000]
+      const under = nodes.find(
+        (slab) =>
+          slab.type === 'slab' &&
+          typeof (slab.slots as { surface?: unknown } | undefined)?.surface === 'string' &&
+          inPolygon(middle, (slab.polygon as Point[] | undefined) ?? []),
+      )
+      const finish =
+        (n.floor as { finish?: unknown } | undefined)?.finish ||
+        (under?.slots as { surface?: string } | undefined)?.surface
+      return {
+        name: String(n.name ?? ''),
+        polygon,
+        min: [x0, y0],
+        max: [x1, y1],
+        floor: typeof finish === 'string' && finish ? finish : null,
+      }
     })
 
   /** Half the wall that stands on this edge of a room, or 0 when the edge is the wall's face. */
@@ -158,6 +177,7 @@ export function sitePlan(graph: SceneGraphLike, takeoff: Takeoff, options: SiteO
     const inset = border ? BORDER_WIDTH : 0
     return {
       name: zone.name,
+      floorFinish: zone.floor,
       min,
       max,
       area: Math.round(((max[0] - min[0]) * (max[1] - min[1])) / 10_000) / 100,
