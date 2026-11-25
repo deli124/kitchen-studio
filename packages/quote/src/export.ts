@@ -1,6 +1,6 @@
 import { type Elevation, middle, type Plan, widthChain } from './drawings'
 import type { Quote } from './quote'
-import type { SitePlan } from './site'
+import { BORDER_WIDTH, type SitePlan } from './site'
 import type { BoardGroup, DrillPanel, NestedSheet, PartKind } from './types'
 
 /** Excel in Russian and Kazakh locales expects `;` and a BOM. */
@@ -153,6 +153,16 @@ export function siteDxf(site: SitePlan): string {
     // The room's two sizes as dimension lines just inside its walls.
     line('DIMENSION', x0, y0 + 150, x1, y0 + 150)
     line('DIMENSION', x0 + 150, y0, x0 + 150, y1)
+    if (room.border) {
+      rect(
+        'CEILING',
+        x0 + BORDER_WIDTH,
+        y0 + BORDER_WIDTH,
+        x1 - x0 - BORDER_WIDTH * 2,
+        y1 - y0 - BORDER_WIDTH * 2,
+      )
+      text(cx - 300, cy - 200, 70, `H=${Math.round(room.height)}`)
+    }
     for (const light of room.lights) {
       const [lx, ly] = at(light)
       circle('LIGHT', lx, ly, 45)

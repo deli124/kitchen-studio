@@ -1,12 +1,6 @@
 'use client'
 
-import {
-  BORDER_WIDTH,
-  type ElectricKind,
-  type MessageKey,
-  type SiteOptions,
-  type SitePlan,
-} from '@kitchen/quote'
+import { BORDER_WIDTH, type ElectricKind, type MessageKey, type SitePlan } from '@kitchen/quote'
 import type { ReactNode } from 'react'
 import { Dimension, textSize } from './drawing-sheet'
 import { useT } from './lang'
@@ -44,11 +38,9 @@ function Base({
           .filter((m) => !m.upper)
           .map((m) => (
             <polygon
-              fill="#f3efe7"
               key={m.label}
               points={shape(m.corners)}
-              stroke="#b9b1a4"
-              strokeWidth={size * 0.06}
+              style={{ fill: '#f3efe7', stroke: '#b9b1a4', strokeWidth: 0.6 }}
             />
           ))}
       {floor.walls.map((wall, i) => (
@@ -102,15 +94,7 @@ export function SizePlan({ site, title }: { site: SitePlan; title: string }) {
 }
 
 /** The finished ceiling of every room, any lowered border, and where the lights go. */
-export function CeilingPlan({
-  site,
-  options,
-  title,
-}: {
-  site: SitePlan
-  options: SiteOptions
-  title: string
-}) {
+export function CeilingPlan({ site, title }: { site: SitePlan; title: string }) {
   const { t } = useT()
   return (
     <Base furniture={false} site={site} title={title}>
@@ -119,34 +103,38 @@ export function CeilingPlan({
           const w = room.max[0] - room.min[0]
           const d = room.max[1] - room.min[1]
           const font = Math.min(size * 0.9, w / 9)
-          const border = options.border && w > BORDER_WIDTH * 3 && d > BORDER_WIDTH * 3
+          const { border } = room
           const [first, second] = room.lights
           return (
             <g key={`${room.name}${room.min.join()}`}>
               <rect
-                fill="#fbf8f2"
                 height={d}
-                stroke="#b9b1a4"
-                strokeWidth={size * 0.05}
+                style={{
+                  fill: border ? '#f1ebdf' : '#fbf8f2',
+                  stroke: '#b9b1a4',
+                  strokeWidth: 0.6,
+                }}
                 width={w}
                 x={room.min[0]}
                 y={room.min[1]}
               />
               {border && (
                 <rect
-                  fill="#fff"
                   height={d - BORDER_WIDTH * 2}
-                  stroke="#8a6424"
-                  strokeDasharray={`${size * 0.5} ${size * 0.3}`}
-                  strokeWidth={size * 0.06}
+                  style={{
+                    fill: '#fbf8f2',
+                    stroke: '#8a6424',
+                    strokeDasharray: '6 4',
+                    strokeWidth: 1,
+                  }}
                   width={w - BORDER_WIDTH * 2}
                   x={room.min[0] + BORDER_WIDTH}
                   y={room.min[1] + BORDER_WIDTH}
                 />
               )}
               {room.lights.map(([x, y]) => (
-                <g key={`${x},${y}`} stroke={LIGHT} strokeWidth={size * 0.08}>
-                  <circle cx={x} cy={y} fill="#fff" r={size * 0.5} />
+                <g key={`${x},${y}`} stroke={LIGHT} strokeWidth={1.1}>
+                  <circle cx={x} cy={y} r={size * 0.5} style={{ fill: '#fff' }} />
                   <line x1={x - size * 0.75} x2={x + size * 0.75} y1={y} y2={y} />
                   <line x1={x} x2={x} y1={y - size * 0.75} y2={y + size * 0.75} />
                 </g>
@@ -192,8 +180,9 @@ export function CeilingPlan({
                 x={room.min[0] + w / 2}
                 y={room.max[1] - font * 0.5}
               >
-                {t('siteFinished', { n: Math.round(room.finished) })}
-                {border && ` / ${Math.round(room.height)}`}
+                {border
+                  ? t('siteBand', { n: Math.round(room.finished), m: Math.round(room.height) })
+                  : t('siteFinished', { n: Math.round(room.finished) })}
               </text>
             </g>
           )
@@ -206,11 +195,19 @@ export function CeilingPlan({
 function Mark({ kind, x, y, size }: { kind: ElectricKind; x: number; y: number; size: number }) {
   const r = size * 0.42
   if (kind === 'power')
-    return <rect fill={ELECTRIC} height={r * 2} width={r * 2} x={x - r} y={y - r} />
+    return (
+      <rect
+        height={r * 2}
+        style={{ fill: ELECTRIC, stroke: 'none' }}
+        width={r * 2}
+        x={x - r}
+        y={y - r}
+      />
+    )
   if (kind === 'switch')
     return (
-      <g fill="#fff" stroke={ELECTRIC} strokeWidth={size * 0.1}>
-        <circle cx={x} cy={y} r={r} />
+      <g stroke={ELECTRIC} strokeWidth={1.3}>
+        <circle cx={x} cy={y} r={r} style={{ fill: '#fff' }} />
         <line x1={x} x2={x + r * 1.7} y1={y} y2={y - r * 1.7} />
       </g>
     )
@@ -231,17 +228,20 @@ export function ElectricPlan({ site, title }: { site: SitePlan; title: string })
           <g key={i}>
             <Mark kind={point.kind} size={size} x={point.at[0]} y={point.at[1]} />
             <text
-              fill={ELECTRIC}
               fontSize={size * 0.62}
-              paintOrder="stroke"
-              stroke="#fff"
-              strokeWidth={size * 0.12}
+              style={{ fill: ELECTRIC, paintOrder: 'stroke', stroke: '#fff', strokeWidth: 2.5 }}
               x={point.at[0] + size * 0.7}
-              // Points one above another at the same place are written on separate lines.
+              // Points close together, or one above another, are written on separate lines.
               y={
                 point.at[1] +
                 size * 0.25 +
-                site.points.slice(0, i).filter((p) => p.at.join() === point.at.join()).length *
+                site.points
+                  .slice(0, i)
+                  .filter(
+                    (p) =>
+                      Math.abs(p.at[0] - point.at[0]) < size * 2.6 &&
+                      Math.abs(p.at[1] - point.at[1]) < size * 0.7,
+                  ).length *
                   size *
                   0.7
               }

@@ -286,7 +286,7 @@ export function DrawingSheet({ project, today }: { project: KitchenProject; toda
     },
     {
       title: `${t('siteCeiling')} · ${t('siteLight')}: ${drawn.site.lights}`,
-      drawing: <CeilingPlan options={site} site={drawn.site} title={t('siteCeiling')} />,
+      drawing: <CeilingPlan site={drawn.site} title={t('siteCeiling')} />,
     },
     {
       title: t('siteElectric'),

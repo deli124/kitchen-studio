@@ -1451,6 +1451,12 @@ const ROWS = {
   siteSpacing: ['Шаг светильников, мм', 'Шамдар қадамы, мм', '灯距 mm', 'Light spacing, mm'],
   siteBorder: ['Короб по периметру', 'Периметр бойынша қорап', '周边吊边', 'Lowered border'],
   siteLight: ['Светильник', 'Шам', '筒灯', 'Ceiling light'],
+  siteBand: [
+    'короб {n}, середина {m}',
+    'қорап {n}, ортасы {m}',
+    '周边 {n}，中间 {m}',
+    'band {n}, middle {m}',
+  ],
   siteFinished: ['потолок {n}', 'төбе {n}', '吊顶完成面 {n}', 'ceiling {n}'],
   e_socket: ['Розетка', 'Розетка', '插座', 'Socket'],
   e_socketDouble: ['Двойная розетка', 'Қос розетка', '双联插座', 'Double socket'],

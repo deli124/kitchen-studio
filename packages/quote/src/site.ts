@@ -31,6 +31,11 @@ export type SiteRoom = {
   /** Floor to slab, and floor to the finished ceiling. */
   height: number
   finished: number
+  /**
+   * A band `BORDER_WIDTH` wide round the room hangs at the finished height and holds the lights'
+   * edge; the middle stays at the slab. False in a room too small for one.
+   */
+  border: boolean
   lights: Point[]
 }
 
@@ -147,6 +152,10 @@ export function sitePlan(graph: SceneGraphLike, takeoff: Takeoff, options: SiteO
     const above = ceilings.find((c) => inPolygon(centre, (c.polygon as Point[] | undefined) ?? []))
     const height = mm(Number(above?.height ?? level?.height ?? 2.7))
     const drop = Math.max(0, Math.min(options.ceilingDrop, height - 2200))
+    const border =
+      options.border && max[0] - min[0] > BORDER_WIDTH * 3 && max[1] - min[1] > BORDER_WIDTH * 3
+    // With a band round the room the lights go in the middle field, clear of the band's edge.
+    const inset = border ? BORDER_WIDTH : 0
     return {
       name: zone.name,
       min,
@@ -154,7 +163,12 @@ export function sitePlan(graph: SceneGraphLike, takeoff: Takeoff, options: SiteO
       area: Math.round(((max[0] - min[0]) * (max[1] - min[1])) / 10_000) / 100,
       height,
       finished: height - drop,
-      lights: lightGrid(min, max, options.lightSpacing),
+      border,
+      lights: lightGrid(
+        [min[0] + inset, min[1] + inset],
+        [max[0] - inset, max[1] - inset],
+        options.lightSpacing,
+      ),
     }
   })
   const roomAt = (at: Point) =>
