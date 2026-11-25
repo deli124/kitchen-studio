@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { type TourScene, TourSceneSchema } from '@kitchen/quote'
+import { type TourScene, TourSceneSchema } from '@kitchen/quote/tour'
 import { imageKind } from './image-kind'
 import { inOrder, kitchenDataDir, PROJECT_ID } from './kitchen-store'
 

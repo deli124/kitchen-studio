@@ -262,14 +262,57 @@ try {
     'a picture name cannot climb',
     (await call(ownerA, 'GET', `/api/kitchen/renders/${id}/..%2f..%2fprices.json`)).status === 404,
   )
-  for (let i = 0; i < 9; i++) await call(ownerA, 'POST', `/api/kitchen/renders/${id}`, jpeg)
+  // A panorama carries a note of its room and spot; nothing else may ride in on it.
+  const sceneOf = (scene: unknown) => encodeURIComponent(JSON.stringify(scene))
+  for (const [name, scene] of [
+    ['a note that is not JSON', null],
+    ['a spot a thousand kilometres off', { name: 'Hall', x: 1e6, z: 0, heading: 0 }],
+    ['a field nobody asked for', { name: 'Hall', x: 1, z: 2, heading: 0, src: '/etc/passwd' }],
+    ['a name as long as a book', { name: 'x'.repeat(5000), x: 1, z: 2, heading: 0 }],
+  ] as const)
+    check(
+      `a panorama with ${name} is refused`,
+      (
+        await call(
+          ownerA,
+          'POST',
+          `/api/kitchen/renders/${id}?scene=${scene === null ? '%7Bnot' : sceneOf(scene)}`,
+          jpeg,
+        )
+      ).status === 400,
+    )
+  const withScene = await call(
+    ownerA,
+    'POST',
+    `/api/kitchen/renders/${id}?scene=${sceneOf({ name: 'Hall', x: 1.5, z: 2.25, heading: 0.5 })}`,
+    jpeg,
+  )
+  const kept = (await (await call(ownerA, 'GET', `/api/kitchen/renders/${id}`)).json()) as {
+    renders: string[]
+    scenes: ({ name: string; x: number } | null)[]
+  }
   check(
-    'eight pictures at most',
+    'a panorama keeps its room and spot, a still has none',
+    withScene.status === 200 &&
+      kept.renders.length === 2 &&
+      kept.scenes[0] === null &&
+      kept.scenes[1]?.name === 'Hall' &&
+      kept.scenes[1]?.x === 1.5,
+    kept.scenes,
+  )
+  check(
+    'the note is not served as a picture',
+    (await call(ownerA, 'GET', `/api/kitchen/renders/${id}/${kept.renders[1]}.json`)).status ===
+      404,
+  )
+  for (let i = 0; i < 16; i++) await call(ownerA, 'POST', `/api/kitchen/renders/${id}`, jpeg)
+  check(
+    'sixteen pictures at most',
     (
       (await (await call(ownerA, 'GET', `/api/kitchen/renders/${id}`)).json()) as {
         renders: string[]
       }
-    ).renders.length === 8,
+    ).renders.length === 16,
   )
   const draft = (seen: typeof book) => {
     const quote = buildQuote(graph, seen, DEFAULT_PROJECT_OPTIONS)

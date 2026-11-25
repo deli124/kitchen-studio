@@ -1,11 +1,7 @@
 import { z } from 'zod'
-import { middle, plan } from './drawings'
-import { roomsOf } from './rooms'
-import type { SceneGraphLike, Takeoff } from './types'
+import type { SceneGraphLike } from './types'
 
-/** Doorways are found without the cabinets, so no list of them is needed. */
-const NOTHING = { modules: [] } as unknown as Takeoff
-
+// Kept free of the drawing and pricing code: the customer's page and the server's routes use it.
 // What a walk through the rooms needs besides the pictures: where the rooms and the doors are, so
 // each picture knows which doorway leads to which room and a small map can show where one stands.
 
@@ -39,21 +35,34 @@ export type TourScene = z.infer<typeof TourSceneSchema>
 const cm = (value: number) => Math.round(value * 100) / 100
 
 export function tourPlan(graph: SceneGraphLike): TourPlan {
-  const { ids, names } = roomsOf(graph)
-  const rooms = ids
-    .map((id, index) => ({
-      name: names[index] ?? '',
-      polygon: ((graph.nodes[id]?.polygon as [number, number][] | undefined) ?? []).map(
-        ([x, z]): [number, number] => [cm(x), cm(z)],
-      ),
-    }))
-    .filter((room) => room.polygon.length >= 3)
+  const zones = Object.values(graph.nodes).filter((n) => n.type === 'zone' && n.visible !== false)
+  // Two rooms of one name are told apart by a number, as everywhere else they are listed.
+  const total = new Map<string, number>()
+  for (const zone of zones) total.set(String(zone.name), (total.get(String(zone.name)) ?? 0) + 1)
+  const seen = new Map<string, number>()
+  const rooms = zones
+    .map((zone) => {
+      const name = String(zone.name)
+      const n = (seen.get(name) ?? 0) + 1
+      seen.set(name, n)
+      return {
+        name: (total.get(name)! > 1 ? `${name} ${n}` : name).slice(0, 80),
+        polygon: ((zone.polygon as [number, number][] | undefined) ?? []).map(
+          ([x, z]): [number, number] => [cm(x), cm(z)],
+        ),
+      }
+    })
+    .filter((room) => room.polygon.length >= 3 && room.polygon.length <= 60)
     .slice(0, 40)
-  const doors = plan(graph, NOTHING)
-    .openings.filter((opening) => opening.kind === 'door')
-    .map((opening): [number, number] => {
-      const [x, z] = middle(opening.corners)
-      return [cm(x / 1000), cm(z / 1000)]
+  const doors = Object.values(graph.nodes)
+    .flatMap((node): [number, number][] => {
+      const wall = node.parentId ? graph.nodes[node.parentId] : undefined
+      if (node.type !== 'door' || wall?.type !== 'wall') return []
+      const [ax, az] = wall.start as [number, number]
+      const [bx, bz] = wall.end as [number, number]
+      const length = Math.hypot(bx - ax, bz - az) || 1
+      const along = Number((node.position as number[] | undefined)?.[0] ?? 0)
+      return [[cm(ax + ((bx - ax) / length) * along), cm(az + ((bz - az) / length) * along)]]
     })
     .slice(0, 80)
   return { rooms, doors }

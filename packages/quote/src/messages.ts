@@ -862,10 +862,10 @@ const ROWS = {
   openPage: ['Открыть', 'Ашу', '打开', 'Open'],
   saveToProject: ['В проект', 'Жобаға', '存到项目', 'Save to project'],
   picturesFull: [
-    'Сохранено 8 изображений. Удалите лишние в панели.',
-    '8 кескін сақталған. Артығын панельде жойыңыз.',
-    '已存满 8 张，请先在面板里删掉不要的。',
-    '8 pictures are saved. Remove some in the panel.',
+    'Сохранено 16 изображений. Удалите лишние в панели.',
+    '16 кескін сақталған. Артығын панельде жойыңыз.',
+    '已存满 16 张，请先在面板里删掉不要的。',
+    '16 pictures are saved. Remove some in the panel.',
   ],
   pictures: ['Изображения', 'Кескіндер', '效果图', 'Pictures'],
   picturesHint: [

@@ -1,4 +1,4 @@
-import { TourSceneSchema } from '@kitchen/quote'
+import { TourSceneSchema } from '@kitchen/quote/tour'
 import type { NextRequest } from 'next/server'
 import { PROJECT_ID } from '@/lib/kitchen-store'
 import { listRenders, MAX_RENDER_BYTES, readScene, saveRender } from '@/lib/render-store'
