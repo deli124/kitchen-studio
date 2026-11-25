@@ -136,7 +136,7 @@ import useInteractionScope, {
   useMovingNode,
 } from '../../store/use-interaction-scope'
 import { expandSessionSelectionForNode } from '../../store/use-session-groups'
-import { isBackdrop, useSimpleMode } from '../../store/use-simple-mode'
+import { isBackdrop, isHiddenFromPaint, useSimpleMode } from '../../store/use-simple-mode'
 import { boxSelectHandled, suppressBoxSelectForPointer } from '../tools/select/box-select-state'
 import { armGroupMove3d } from './group-move-3d'
 import { classifyParticipant } from './group-transform-shared'
@@ -1055,6 +1055,8 @@ export const SelectionManager = () => {
       // mid-drag, so gate on `inputDragging` here too.
       if (boxSelectHandled || useViewer.getState().inputDragging) return
       if (claimedByNearer(event)) return
+      // Not claimed either: the surface behind a wall that is cut away gets the event.
+      if (isHiddenFromPaint(event.node)) return
 
       const interaction = getPaintInteraction(event)
       if (!interaction) return
@@ -1107,6 +1109,7 @@ export const SelectionManager = () => {
       if (isCeilingGridHit(event)) return
       if (boxSelectHandled) return
       if (claimedByNearer(event)) return
+      if (isHiddenFromPaint(event.node)) return
 
       const interaction = getPaintInteraction(event)
       if (!interaction) return

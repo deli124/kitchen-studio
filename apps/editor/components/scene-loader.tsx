@@ -52,6 +52,7 @@ import { LiveQuoteProvider } from './kitchen/live-quote'
 import { QuotePanel } from './kitchen/quote-panel'
 import { KitchenCommands } from './kitchen-browser'
 import { useSupplierCatalog } from './market/supplier-catalog'
+import { useSupplierSurfaces } from './market/supplier-surfaces'
 import { PaintPanel } from './paint-panel'
 import { EditorViewerToolbarLeft, EditorViewerToolbarRight } from './viewer-toolbar'
 
@@ -245,6 +246,8 @@ export function SceneLoader(props: SceneLoaderProps) {
 }
 
 function SceneEditor({ initialScene, meta: initialMeta }: SceneLoaderProps) {
+  // Floors and walls laid with a supplier's tile need that tile known whenever a project is open.
+  useSupplierSurfaces(useSupplierCatalog())
   const simple = useSimpleMode((s) => s.simple)
   const i18n = usePascalI18n()
   const { t } = useT()

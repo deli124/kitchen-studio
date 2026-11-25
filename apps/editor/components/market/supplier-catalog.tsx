@@ -8,15 +8,24 @@ import { useT } from '../kitchen/lang'
 
 const CURRENCY = 'KZT'
 
-/** What suppliers on the platform sell. Hook for the pages that list it and the editor that places it. */
+/** Asked for by several panels at once; one answer serves them all for half a minute. */
+let shelf: { at: number; products: Promise<CatalogProduct[]> } | null = null
+function loadCatalog(): Promise<CatalogProduct[]> {
+  if (shelf && Date.now() - shelf.at < 30_000) return shelf.products
+  const products = fetch('/api/market/catalog', { cache: 'no-store' })
+    .then((response) => (response.ok ? response.json() : { products: [] }))
+    .then((data: { products: CatalogProduct[] }) => data.products)
+    .catch(() => [] as CatalogProduct[])
+  shelf = { at: Date.now(), products }
+  return products
+}
+
+/** What suppliers on the platform sell. Hook for the pages that list it and the editor that uses it. */
 export function useSupplierCatalog(): CatalogProduct[] {
   const [products, setProducts] = useState<CatalogProduct[]>([])
   useEffect(() => {
     let live = true
-    fetch('/api/market/catalog', { cache: 'no-store' })
-      .then((response) => (response.ok ? response.json() : { products: [] }))
-      .then((data: { products: CatalogProduct[] }) => live && setProducts(data.products))
-      .catch(() => {})
+    void loadCatalog().then((list) => live && setProducts(list))
     return () => {
       live = false
     }

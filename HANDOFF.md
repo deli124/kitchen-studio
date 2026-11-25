@@ -16,6 +16,9 @@ Kitchen Studio：给哈萨克斯坦/中亚定制家具店用的设计 + 报价�
   斗柜和电视柜顶板改按柜体板算、客户方案页带三档、一字形灶台不贴墙。
   第十一轮（另外两个大功能的第一版）：施工队和建材供应商入驻。`lib/market.ts` 是数据层（申请、审核、议价单、评分、产品、文件），
   账号用 `Shop.kind`（`crew`/`supplier`）区分，`proxy.ts` 把他们限制在 `/partner` 和 `/api/market/me`。界面在 `components/market/`。
+  第十二轮：供应商的铺贴产品能铺到地面和墙面。`components/market/supplier-surfaces.tsx` 把产品注册成材质库条目
+  （`registerLibraryMaterials`，id 是 `market-<产品 id>`，每米重复数 = 1000/尺寸），简洁模式"户型"页有选择入口，用的是 Pascal 自带的涂刷模式。
+  简洁模式下刷子穿过被剖开的墙（`isHiddenFromPaint`，改了 `packages/editor` 的 `selection-manager.tsx`）。
   第十轮：厨房向导能表达真实房间：窗在哪面墙（`windowWall`，在主墙时给位置和宽度）、门在对面或左墙（`doorWall`）、
   主墙左端留空（`mainStart`）。`layout.ts` 的 `mainUnits` 负责让高柜和灶台避开窗，`bareUnderWindow` 去掉窗前的吊柜。
 - **线上还是旧版**（2026-11-25 用 curl 核对过：静态文件和最新包不同，也没有 brotli）。
@@ -36,7 +39,7 @@ Kitchen Studio：给哈萨克斯坦/中亚定制家具店用的设计 + 报价�
   厨房 ≥9 ㎡、三居起 ≥12 ㎡且卫浴分离），不是照某个开发商的图纸，房间比例没请当地人看过。
 - 标准柜宽和 50–100 mm 封板是按中亚常见做法定的，没和真实的店核对。
 - 施工队/供应商：照片转三维的 AI 路径（`gpu-server` 的 `/to-3d`）没有真跑过，没有显卡；只测了"贴照片的盒子"。
-  铺贴类产品（瓷砖、地板）目前只在产品列表里展示，还不能在编辑器里铺到地面和墙面上。没有支付、担保和纠纷处理。
+  铺贴类产品能铺到地面墙面看效果，但面积和价钱还不进报价。没有支付、担保和纠纷处理。
 
 - 服务器上的 Caddy 静态规则（第一次部署时会自检，失败会回滚）。
 - Safari、真实手机（AR、WhatsApp、点柜子）、真实户型图（只用自己画的图试过）。

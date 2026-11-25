@@ -32,6 +32,13 @@ function isCutAway(node: AnyNode): boolean {
   return !!wallId && !!sceneRegistry.nodes.get(wallId)?.userData.wallHidden
 }
 
+/**
+ * In simple mode a wall the cutaway hides takes no paint: the brush goes to the floor or the wall
+ * that is seen behind it, which is what the person is pointing at.
+ */
+export const isHiddenFromPaint = (node: AnyNode) =>
+  useSimpleMode.getState().simple && isCutAway(node)
+
 /** What the pointer passes through in simple mode, on its way to what is behind. */
 export const isBackdrop = (node: AnyNode) =>
   useSimpleMode.getState().simple && (BACKDROP.has(node.type) || isCutAway(node))
