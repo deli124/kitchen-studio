@@ -242,6 +242,7 @@ export { FloatingActionMenu as FloatingMenu } from './components/editor/floating
 // flags. Tools place onto `useViewer.selection.levelId`, so the host must set a
 // building + level selection first.
 export { EDITOR_GRID_INPUT_NAME, Grid } from './components/editor/grid'
+export { deleteSelection } from './components/editor/group-actions'
 export {
   DimensionPill,
   type DimensionPillPart,
@@ -724,6 +725,7 @@ export {
   type GridEventScreenProjection,
   getGridEventScreenProjection,
 } from './lib/grid-event-presentation'
+export { guideEmitter } from './lib/guide-events'
 export {
   getHistoryCommandState,
   type HistoryCommandDelegate,
@@ -740,6 +742,7 @@ export {
   editorHostTreeChildrenRegistry,
   registerEditorHostTreeChildren,
 } from './lib/host-tree-children'
+export { useInspectorExpanded } from './lib/inspector-expanded'
 export {
   DRAFTING_SURFACE_EXTENSION_KEY,
   type DraftingSurfaceExtension,
@@ -1182,6 +1185,7 @@ export {
   useQuickMeasurementHud,
 } from './store/use-quick-measurement-hud'
 export { default as useSegmentDraftChain } from './store/use-segment-draft-chain'
+export { useSimpleMode } from './store/use-simple-mode'
 export {
   type StairPreviewPoint,
   useStairBuildPreview,

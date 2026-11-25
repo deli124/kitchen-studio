@@ -647,6 +647,40 @@ function addDoorLeaf(
   addHandleFeature(mesh, node, materials, width, height, hinge, true, false, `${name}-handle`)
 }
 
+/** One leaf that swings up from its top edge on a lift, with the handle along the bottom. */
+function addLiftLeaf(
+  group: Group,
+  node: CabinetGeometryNode,
+  materials: CabinetSlotMaterials,
+  width: number,
+  height: number,
+  centerX: number,
+  centerY: number,
+  frontZ: number,
+) {
+  const name = `cabinet-door-lift-${centerY.toFixed(3)}`
+  const angle = -(Math.PI / 2) * 0.95
+  const pivot = new Group()
+  pivot.name = `${name}-hinge`
+  pivot.position.set(centerX, centerY + height / 2, frontZ)
+  pivot.rotation.x = angle * (node.operationState ?? 0)
+  pivot.userData.cabinetPose = { type: 'rotate', axis: 'x', angle }
+  group.add(pivot)
+  const mesh = stampSlot(
+    new Mesh(buildFrontGeometry(node, width, height, false, null), materials.front),
+    'front',
+  )
+  mesh.name = name
+  mesh.position.set(0, -height / 2, 0)
+  mesh.castShadow = true
+  mesh.receiveShadow = true
+  pivot.add(mesh)
+  addHandleFeature(mesh, node, materials, width, height, null, false, true, `${name}-handle`, {
+    x: 0,
+    y: -height / 2 + 0.04,
+  })
+}
+
 export function addDoorFronts(
   group: Group,
   node: CabinetGeometryNode,
@@ -656,9 +690,22 @@ export function addDoorFronts(
   centerX: number,
   centerY: number,
   frontZ: number,
-  doorType: 'single-left' | 'single-right' | 'double' | 'glass',
+  doorType: 'single-left' | 'single-right' | 'double' | 'glass' | 'lift',
 ) {
   const frontHeight = Math.max(0.01, openingHeight - 2 * node.frontGap)
+  if (doorType === 'lift') {
+    addLiftLeaf(
+      group,
+      node,
+      materials,
+      openingWidth - 2 * node.frontGap,
+      frontHeight,
+      centerX,
+      centerY,
+      frontZ,
+    )
+    return
+  }
   if (doorType === 'double' || doorType === 'glass') {
     const leafWidth = Math.max(0.01, (openingWidth - 3 * node.frontGap) / 2)
     const offset = leafWidth / 2 + node.frontGap / 2

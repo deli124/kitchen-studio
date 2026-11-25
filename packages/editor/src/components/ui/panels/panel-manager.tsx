@@ -217,9 +217,11 @@ function MobileMultiPanelLayer({
 
 export function PanelManager({
   inspectorFooter,
+  nodePanels,
   multiSelectionFooter,
 }: {
   inspectorFooter?: React.ReactNode
+  nodePanels?: Partial<Record<AnyNode['type'], React.ComponentType>>
   multiSelectionFooter?: React.ReactNode
 }) {
   const isMobile = useIsMobile()
@@ -332,7 +334,7 @@ export function PanelManager({
         <MobilePanelLayer
           isReference={false}
           node={selectedNode}
-          panel={panelForType(selectedNodeType)}
+          panel={panelOf(selectedNodeType)}
         />
       )
     }
@@ -362,6 +364,11 @@ export function PanelManager({
       return <MultiSelectionPanel footer={multiSelectionFooter} />
     }
 
-    return panelForType(selectedNodeType, inspectorFooter)
+    return panelOf(selectedNodeType, inspectorFooter)
+  }
+
+  function panelOf(type: AnyNode['type'] | null, footer?: React.ReactNode) {
+    const Own = type ? nodePanels?.[type] : undefined
+    return Own ? <Own /> : panelForType(type, footer)
   }
 }

@@ -748,6 +748,7 @@ export const cabinetRenderDefinition: NodeRenderDefinition<typeof CabinetNode> &
       n.withWaterfall,
       n.withFinishedEnds,
       JSON.stringify(n.barLedge ?? null),
+      JSON.stringify(n.slidingDoors ?? null),
       n.frontThickness,
       n.frontGap,
       n.frontStyle,

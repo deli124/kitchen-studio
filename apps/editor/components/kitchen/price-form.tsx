@@ -2,6 +2,7 @@
 
 import type { MessageKey } from '@kitchen/quote/messages'
 import { type PriceBook, PriceBookSchema } from '@kitchen/quote/price-book'
+import { ACCESSORIES } from '@kitchen/quote/types'
 import { Plus, Trash2 } from 'lucide-react'
 import { type ReactNode, useEffect, useState } from 'react'
 import { PRIMARY_PILL, SECONDARY_PILL } from '@/components/app-shell'
@@ -295,6 +296,14 @@ export function PriceForm({ initial }: { initial: PriceBook }) {
         {(Object.keys(book.hardware) as (keyof PriceBook['hardware'])[]).map((key) =>
           num(t(`l_${key}` as MessageKey), book.hardware[key], (value) =>
             patch({ hardware: { ...book.hardware, [key]: value } }),
+          ),
+        )}
+      </Section>
+
+      <Section title={t('accessories')}>
+        {ACCESSORIES.map((key) =>
+          num(t(`l_${key}`), book.accessories[key], (value) =>
+            patch({ accessories: { ...book.accessories, [key]: value } }),
           ),
         )}
       </Section>

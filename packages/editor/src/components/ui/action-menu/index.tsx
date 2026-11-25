@@ -10,6 +10,7 @@ import { useReducedMotion } from './../../../hooks/use-reduced-motion'
 import { shouldShowEditingControls } from './../../../lib/interaction/overlay-policy'
 import { cn } from './../../../lib/utils'
 import useEditor from './../../../store/use-editor'
+import { useSimpleMode } from './../../../store/use-simple-mode'
 import { CameraActions } from './camera-actions'
 import { ControlModes } from './control-modes'
 import { FollowPascalPill } from './follow-pascal-pill'
@@ -35,6 +36,7 @@ export function ActionMenu({
 }) {
   const isMobile = useIsMobile()
   const readOnly = useScene((s) => s.readOnly)
+  const simple = useSimpleMode((s) => s.simple)
   const hasSelectionOnMobile = useViewer((s) => isMobile && s.selection.selectedIds.length > 0)
   const hasReferenceOnMobile = useEditor((s) => isMobile && Boolean(s.selectedReferenceId))
   const CONTEXTUAL_TABS = new Set(['ai', 'items', 'studio'])
@@ -94,16 +96,22 @@ export function ActionMenu({
                 <ControlModes pointAskIcon={pointAskIcon} />
               </div>
               {/* Row 2: secondary toggles (orbit + top view hidden) */}
-              <div className="flex items-center justify-center gap-1 border-border/50 border-t pt-1">
-                <SecondaryToggles />
-              </div>
+              {!simple && (
+                <div className="flex items-center justify-center gap-1 border-border/50 border-t pt-1">
+                  <SecondaryToggles />
+                </div>
+              )}
             </div>
           ) : (
             <div className="flex items-center justify-center gap-1 px-2 py-1.5">
               <ControlModes pointAskIcon={pointAskIcon} />
               <div className="mx-1 h-5 w-px bg-border" />
-              <SecondaryToggles />
-              <div className="mx-1 h-5 w-px bg-border" />
+              {!simple && (
+                <>
+                  <SecondaryToggles />
+                  <div className="mx-1 h-5 w-px bg-border" />
+                </>
+              )}
               <CameraActions />
             </div>
           )}

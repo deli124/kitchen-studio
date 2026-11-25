@@ -19,6 +19,7 @@ import { useViewer } from '@pascal-app/viewer'
 import { AlertTriangle, Pause, Play, Plus } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
+import { applyCabinetPreset, setCabinetStack, updateCabinet } from './cabinet-edit'
 import { CompartmentCard } from './compartment-card'
 import { CabinetEssentialControls } from './essential-controls'
 import {
@@ -36,7 +37,7 @@ import {
   cabinetModuleSupportsTopFinish,
   cabinetModuleUsesFixedApplianceWidth,
 } from './panel-visibility'
-import { CABINET_PRESETS, type CabinetPresetId } from './presets'
+import type { CabinetPresetId } from './presets'
 import {
   CABINET_REVEAL_GAPS,
   type CabinetRevealGapId,
@@ -45,30 +46,17 @@ import {
 } from './reveals'
 import {
   addWallChildAbove,
-  applyCabinetModuleFrontPatch,
-  backAlignZ,
-  type CabinetRunStylePatch,
   cabinetCeilingGap,
   cabinetModuleCeilingOverflow,
   cabinetModulesForRun,
   resolveCabinetType,
-  runModuleBaseY,
   switchCabinetToBase,
   switchCabinetToTall,
-  syncCornerRunsFromSourceModule,
-  syncCornerStyleGroupFromRun,
   wallChildOf,
 } from './run-ops'
+import { type CabinetEditableNode, CabinetRunPanel } from './run-panel'
 import {
-  bumpRunLayoutRevisionViaStore,
-  type CabinetEditableNode,
-  CabinetRunPanel,
-  reflowRunModules,
-} from './run-panel'
-import {
-  backAnchoredModuleZ,
   type CabinetCompartment,
-  clampCabinetCarcassHeightForStack,
   isFridgeCompartmentType,
   isHoodCompartmentType,
   minCabinetCarcassHeightForStack,
@@ -223,144 +211,10 @@ export default function CabinetPanel() {
   const updateNode = useCallback(
     (patch: Partial<CabinetEditableNode>) => {
       if (!selectedId) return
-      const scene = useScene.getState()
-      const liveBeforeUpdate = scene.nodes[selectedId as AnyNodeId] as
-        | CabinetEditableNode
-        | undefined
-      const nextPatch = { ...patch }
-      const panelContext =
-        liveBeforeUpdate?.type === 'cabinet-module'
-          ? cabinetModulePanelContext(liveBeforeUpdate, scene.nodes)
-          : null
-      if (
-        liveBeforeUpdate?.type === 'cabinet-module' &&
-        typeof nextPatch.carcassHeight === 'number'
-      ) {
-        nextPatch.carcassHeight = clampCabinetCarcassHeightForStack(
-          liveBeforeUpdate,
-          nextPatch.carcassHeight,
-          nextPatch.stack,
-        )
-      }
-      if (liveBeforeUpdate?.type === 'cabinet-module') {
-        const frontPatch: CabinetRunStylePatch = {}
-        if ('frontStyle' in nextPatch) frontPatch.frontStyle = nextPatch.frontStyle
-        if ('frontOverlay' in nextPatch) frontPatch.frontOverlay = nextPatch.frontOverlay
-        if ('handleStyle' in nextPatch) frontPatch.handleStyle = nextPatch.handleStyle
-        if ('handlePosition' in nextPatch) frontPatch.handlePosition = nextPatch.handlePosition
-        if (Object.keys(frontPatch).length > 0) {
-          applyCabinetModuleFrontPatch({
-            module: liveBeforeUpdate,
-            patch: frontPatch,
-            sceneApi: createSceneApi(useScene),
-          })
-        }
-      }
-      if (
-        liveBeforeUpdate?.type === 'cabinet-module' &&
-        liveBeforeUpdate.parentId &&
-        parentRun?.type === 'cabinet' &&
-        typeof nextPatch.frontGap === 'number'
-      ) {
-        const frontGap = nextPatch.frontGap
-        scene.updateNode(parentRun.id as AnyNodeId, { frontGap })
-        for (const module of modules) {
-          scene.updateNode(module.id as AnyNodeId, { frontGap })
-          const wallChild = wallChildOf(
-            module,
-            scene.nodes as Record<string, CabinetEditableNode | undefined>,
-          )
-          if (wallChild) scene.updateNode(wallChild.id as AnyNodeId, { frontGap })
-        }
-        bumpRunLayoutRevisionViaStore(scene, parentRun)
-        syncCornerStyleGroupFromRun({
-          run: parentRun,
-          patch: { frontGap },
-          sceneApi: createSceneApi(useScene),
-        })
-        return
-      }
-      if (
-        liveBeforeUpdate?.type === 'cabinet-module' &&
-        liveBeforeUpdate.parentId &&
-        panelContext?.reflowModule &&
-        'width' in nextPatch &&
-        typeof nextPatch.width === 'number'
-      ) {
-        const applied = reflowRunModules({
-          modules,
-          parentRun: panelContext.parentRun,
-          patch: nextPatch as Partial<CabinetModuleNodeType>,
-          scene,
-          selected: panelContext.reflowModule,
-        })
-        if (applied) setReflowNotice(null)
-        else showReflowRejected()
-        return
-      }
-      if (
-        liveBeforeUpdate?.type === 'cabinet-module' &&
-        liveBeforeUpdate.parentId &&
-        parentRun?.type === 'cabinet' &&
-        typeof nextPatch.depth === 'number'
-      ) {
-        const patchPosition = nextPatch.position as CabinetModuleNodeType['position'] | undefined
-        nextPatch.position = [
-          patchPosition?.[0] ?? liveBeforeUpdate.position[0],
-          patchPosition?.[1] ?? liveBeforeUpdate.position[1],
-          backAnchoredModuleZ(
-            liveBeforeUpdate.position[2],
-            liveBeforeUpdate.depth,
-            nextPatch.depth,
-          ),
-        ]
-      }
-      scene.updateNode(selectedId as AnyNodeId, nextPatch)
-      const liveNode = scene.nodes[selectedId as AnyNodeId] as CabinetEditableNode | undefined
-      if (liveNode?.type === 'cabinet-module' && liveNode.parentId) {
-        scene.markDirty(liveNode.parentId as AnyNodeId)
-        const parent = scene.nodes[liveNode.parentId as AnyNodeId] as
-          | CabinetEditableNode
-          | undefined
-        const affectsRunLayout =
-          'stack' in nextPatch ||
-          'carcassHeight' in nextPatch ||
-          'cabinetType' in nextPatch ||
-          'position' in nextPatch ||
-          'depth' in nextPatch ||
-          'width' in nextPatch
-        if (parent?.type === 'cabinet' && affectsRunLayout) {
-          bumpRunLayoutRevisionViaStore(scene, parent)
-          if (liveNode?.type === 'cabinet-module') {
-            syncCornerRunsFromSourceModule({
-              module: liveNode,
-              previousModule:
-                liveBeforeUpdate?.type === 'cabinet-module' ? liveBeforeUpdate : undefined,
-              run: parent,
-              sceneApi: createSceneApi(useScene),
-            })
-          }
-        }
-      }
-      // Keep a nested wall cabinet's back flush with its base when the base depth changes.
-      if ('depth' in nextPatch && liveNode?.type === 'cabinet-module') {
-        const wallChild = wallChildOf(
-          liveNode,
-          scene.nodes as Record<string, CabinetEditableNode | undefined>,
-        )
-        if (wallChild) {
-          scene.updateNode(wallChild.id as AnyNodeId, {
-            position: [
-              wallChild.position[0],
-              wallChild.position[1],
-              backAlignZ(liveNode.depth, wallChild.depth),
-            ],
-          })
-          scene.markDirty(liveNode.id as AnyNodeId)
-        }
-      }
+      if (updateCabinet(selectedId as AnyNodeId, patch)) setReflowNotice(null)
+      else showReflowRejected()
     },
-    [modules, parentRun, selectedId, showReflowRejected],
+    [selectedId, showReflowRejected],
   )
 
   const close = useCallback(() => {
@@ -448,48 +302,12 @@ export default function CabinetPanel() {
   const rowHeights = new Map(normalized.map((row) => [row.index, row.height]))
   const rows = stack.map((compartment, index) => ({ compartment, index })).reverse()
 
-  const removeWallChildForTallPatch = (
-    patch: Partial<CabinetModuleNodeType>,
-    scene: ReturnType<typeof useScene.getState>,
-    target: CabinetEditableNode = node,
-  ) => {
-    if (target.type !== 'cabinet-module' || patch.cabinetType !== 'tall') return
-    const child = wallChildOf(
-      target,
-      scene.nodes as Record<string, CabinetEditableNode | undefined>,
-    )
-    if (child) scene.deleteNode(child.id as AnyNodeId)
-  }
-
   const commitStack = (
     next: CabinetCompartment[],
     extraPatch: Partial<CabinetModuleNodeType> = {},
   ) => {
-    const patch = { ...extraPatch, stack: next }
-    const minCarcassHeight = minCabinetCarcassHeightForStack({ ...node, stack: next })
-    const targetCarcassHeight = patch.carcassHeight ?? node.carcassHeight
-    if (targetCarcassHeight < minCarcassHeight) patch.carcassHeight = minCarcassHeight
-    const scene = useScene.getState()
-    const panelContext =
-      node.type === 'cabinet-module' ? cabinetModulePanelContext(node, scene.nodes) : null
-    if (node.type === 'cabinet-module' && panelContext?.reflowModule && patch.width) {
-      const applied = reflowRunModules({
-        modules,
-        parentRun: panelContext.parentRun,
-        patch,
-        scene,
-        selected: panelContext.reflowModule,
-      })
-      if (!applied) {
-        showReflowRejected()
-        return
-      }
-      setReflowNotice(null)
-      removeWallChildForTallPatch(patch, scene, panelContext.reflowModule)
-      return
-    }
-    removeWallChildForTallPatch(patch, scene)
-    updateNode(patch)
+    if (setCabinetStack(node.id as AnyNodeId, next, extraPatch)) setReflowNotice(null)
+    else showReflowRejected()
   }
   const replaceAt = (index: number, next: CabinetCompartment) => {
     const transition = resolveCompartmentTransition({ node, parentRun, index, next })
@@ -567,44 +385,11 @@ export default function CabinetPanel() {
     })
 
   const applyPreset = (presetId: CabinetPresetId) => {
-    if (node?.type !== 'cabinet-module' || !cabinetModuleSupportsPresets(node)) return
-    const scene = useScene.getState()
-    const preset = CABINET_PRESETS.find((entry) => entry.id === presetId)
-    if (!preset) return
-
-    const patch = preset.createPatch(parentRun)
-    const panelContext = cabinetModulePanelContext(node, scene.nodes)
-    const reflowModule = panelContext?.reflowModule
-
-    const nextPatch: Partial<CabinetModuleNodeType> = {
-      ...patch,
-      position: [
-        node.position[0],
-        reflowModule ? runModuleBaseY(panelContext.parentRun) : node.position[1],
-        typeof patch.depth === 'number'
-          ? backAnchoredModuleZ(node.position[2], node.depth, patch.depth)
-          : node.position[2],
-      ],
+    if (!applyCabinetPreset(node.id as AnyNodeId, presetId)) {
+      showReflowRejected()
+      return
     }
-
-    if (reflowModule) {
-      const applied = reflowRunModules({
-        modules,
-        parentRun: panelContext.parentRun,
-        patch: nextPatch,
-        scene,
-        selected: reflowModule,
-      })
-      if (!applied) {
-        showReflowRejected()
-        return
-      }
-      setReflowNotice(null)
-      removeWallChildForTallPatch(patch, scene, reflowModule)
-    } else {
-      removeWallChildForTallPatch(patch, scene)
-      updateNode(nextPatch)
-    }
+    setReflowNotice(null)
     setSelection({ selectedIds: [node.id] })
   }
 

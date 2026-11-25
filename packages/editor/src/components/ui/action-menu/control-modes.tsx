@@ -9,6 +9,7 @@ import Image from 'next/image'
 import { Fragment, type ReactNode } from 'react'
 import { cn } from './../../../lib/utils'
 import useEditor from './../../../store/use-editor'
+import { useSimpleMode } from './../../../store/use-simple-mode'
 import { ActionButton } from '@pascal-app/viewer/ui'
 import { MeasurementControl } from './measurement-control'
 import { PointAskButton } from './point-ask-button'
@@ -49,6 +50,7 @@ const controls: ControlConfig[] = [
 export function ControlModes({ pointAskIcon }: { pointAskIcon?: ReactNode }) {
   const i18n = usePascalI18n()
   const mode = useEditor((state) => state.mode)
+  const simple = useSimpleMode((state) => state.simple)
   const selectionTool = useEditor((state) => state.floorplanSelectionTool)
   const armToolMode = useEditor((state) => state.armToolMode)
   const setSelectionTool = useEditor((state) => state.setFloorplanSelectionTool)
@@ -82,7 +84,7 @@ export function ControlModes({ pointAskIcon }: { pointAskIcon?: ReactNode }) {
           <Fragment key={c.id}>
             {c.id === 'delete' ? (
               <>
-                <PointAskButton icon={pointAskIcon} />
+                {!simple && <PointAskButton icon={pointAskIcon} />}
                 <MeasurementControl />
               </>
             ) : null}

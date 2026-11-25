@@ -4,8 +4,13 @@ import type { SelectionModifierKeys } from '@pascal-app/viewer/ui'
 import { type RoomKey, shouldSelectRoom } from '@pascal-app/viewer/ui'
 import useEditor from '../store/use-editor'
 import useSessionGroups from '../store/use-session-groups'
+import { useSimpleMode } from '../store/use-simple-mode'
 
 export function selectRoom(room: RoomKey) {
+  if (useSimpleMode.getState().simple) {
+    useViewer.getState().setSelection({ selectedIds: [], zoneId: null })
+    return
+  }
   const level = useScene.getState().nodes[room.levelId as AnyNodeId]
   useViewer.getState().setSelection({
     ...(level?.parentId ? { buildingId: level.parentId as BuildingNode['id'] } : {}),
@@ -33,6 +38,7 @@ export function shouldInterceptRoom(
   modifiers: SelectionModifierKeys,
   nodeId: string | null,
 ): boolean {
+  if (useSimpleMode.getState().simple) return false
   if (!shouldSelectRoom(useEditor.getState().room, hit, modifiers)) return false
   // Live groups take precedence, without constructing a scene-sized Set on hover.
   if (nodeId) {

@@ -177,8 +177,14 @@ function HomeWizard({
     ceiling: '2700',
   })
   const [rest, setRest] = useState<
-    Pick<HomeBrief, 'mirror' | 'furniture' | 'frontStyle' | 'handle'>
-  >({ mirror: false, furniture: true, frontStyle: 'slab', handle: 'bar' })
+    Pick<HomeBrief, 'mirror' | 'furniture' | 'frontStyle' | 'handle' | 'wardrobeDoors'>
+  >({
+    mirror: false,
+    furniture: true,
+    frontStyle: 'slab',
+    handle: 'bar',
+    wardrobeDoors: 'hinged',
+  })
   const names = useMemo(
     () =>
       Object.fromEntries(KINDS.map((kind) => [kind, t(`room_${kind}`)])) as Record<
@@ -306,6 +312,16 @@ function HomeWizard({
                 ['none', t('handleNone')],
               ]}
               value={rest.handle}
+            />
+            <Choice
+              label={t('wardrobeDoors')}
+              onChange={(wardrobeDoors) => setRest((r) => ({ ...r, wardrobeDoors }))}
+              options={[
+                ['hinged', t('doorsHinged')],
+                ['sliding', t('doorsSliding')],
+                ['mirror', t('doorsMirror')],
+              ]}
+              value={rest.wardrobeDoors}
             />
           </div>
           <div

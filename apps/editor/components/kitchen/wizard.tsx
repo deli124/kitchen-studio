@@ -156,7 +156,17 @@ export function KitchenWizard({
           <fieldset className="flex flex-col gap-2">
             <legend className="mb-1.5 text-muted-foreground text-xs">{t('appliances')}</legend>
             <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
-              {(['fridge', 'dishwasher', 'oven', 'hood', 'uppers'] as const).map((key) => (
+              {(
+                [
+                  'fridge',
+                  'dishwasher',
+                  'oven',
+                  ...(brief.oven ? (['ovenTower'] as const) : []),
+                  'hood',
+                  'uppers',
+                  'island',
+                ] as const
+              ).map((key) => (
                 <label className="flex items-center gap-2" key={key}>
                   <input
                     checked={brief[key]}
@@ -164,7 +174,9 @@ export function KitchenWizard({
                     onChange={(e) => set({ [key]: e.target.checked })}
                     type="checkbox"
                   />
-                  {t(key === 'uppers' ? 'uppers' : `a_${key}`)}
+                  {t(
+                    key === 'uppers' || key === 'island' || key === 'ovenTower' ? key : `a_${key}`,
+                  )}
                 </label>
               ))}
             </div>
@@ -180,6 +192,29 @@ export function KitchenWizard({
             ]}
             value={brief.hob}
           />
+        )}
+        {brief.shape === 'wardrobe' && (
+          <Choice
+            label={t('wardrobeDoors')}
+            onChange={(wardrobeDoors) => set({ wardrobeDoors })}
+            options={[
+              ['hinged', t('doorsHinged')],
+              ['sliding', t('doorsSliding')],
+              ['mirror', t('doorsMirror')],
+            ]}
+            value={brief.wardrobeDoors}
+          />
+        )}
+        {(brief.shape === 'wardrobe' || brief.uppers) && (
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              checked={brief.toCeiling}
+              className="h-4 w-4 accent-primary"
+              onChange={(e) => set({ toCeiling: e.target.checked })}
+              type="checkbox"
+            />
+            {t('toCeiling')}
+          </label>
         )}
         <Choice
           label={t('frontStyle')}

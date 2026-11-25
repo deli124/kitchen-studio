@@ -2,7 +2,14 @@ import { nestParts } from './nesting'
 import type { PriceBook, ProjectOptions } from './price-book'
 import { roomsOf } from './rooms'
 import { takeoff } from './takeoff'
-import type { NestingResult, Part, SceneGraphLike, Takeoff, TakeoffWarning } from './types'
+import {
+  ACCESSORIES,
+  type NestingResult,
+  type Part,
+  type SceneGraphLike,
+  type Takeoff,
+  type TakeoffWarning,
+} from './types'
 
 export type QuoteGroup = 'boards' | 'fronts' | 'worktop' | 'hardware' | 'services'
 
@@ -190,6 +197,21 @@ export function buildQuote(graph: SceneGraphLike, book: PriceBook, options: Proj
   )
 
   add('hardware', 'hangingRail', 'm', bom.rails, bom.rails * book.hardware.hangingRail)
+  add('hardware', 'lift', 'pcs', bom.lifts, bom.lifts * book.hardware.lift)
+  const slidingDoors = sum(bom.sliding.map((s) => s.doors))
+  const track = sum(bom.sliding.map((s) => s.track))
+  add('fronts', 'slidingDoor', 'pcs', slidingDoors, slidingDoors * book.hardware.slidingDoor)
+  add('fronts', 'slidingTrack', 'm', track, track * book.hardware.slidingTrackPerM)
+  const leafArea = (fill: 'panel' | 'mirror') =>
+    sum(bom.sliding.filter((s) => s.fill === fill).map((s) => (s.doors * s.width * s.height) / 1e6))
+  const mirror = leafArea('mirror')
+  add('fronts', 'slidingMirror', 'm2', mirror, mirror * book.hardware.slidingMirrorPerM2)
+  const panel = leafArea('panel')
+  add('fronts', 'slidingPanel', 'm2', panel, panel * front.perM2, { materialId: front.id })
+  for (const accessory of ACCESSORIES) {
+    const count = bom.accessories[accessory] ?? 0
+    add('hardware', accessory, 'pcs', count, count * book.accessories[accessory])
+  }
 
   const rooms = roomsOf(graph)
   if (rooms.names.length > 1)

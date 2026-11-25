@@ -54,7 +54,28 @@ export const PriceBookSchema = z.object({
     fastenerKit: money,
     pullOutPantry: money,
     hangingRail: money.default(2_500),
+    lift: money.default(12_000),
+    slidingDoor: money.default(45_000),
+    slidingTrackPerM: money.default(9_000),
+    slidingMirrorPerM2: money.default(18_000),
   }),
+  accessories: z
+    .object({
+      cornerCarousel: money.default(60_000),
+      bottleRack: money.default(25_000),
+      wasteBin: money.default(15_000),
+      cutleryTray: money.default(5_000),
+      wireBasket: money.default(14_000),
+      ledLight: money.default(8_000),
+    })
+    .default({
+      cornerCarousel: 60_000,
+      bottleRack: 25_000,
+      wasteBin: 15_000,
+      cutleryTray: 5_000,
+      wireBasket: 14_000,
+      ledLight: 8_000,
+    }),
   services: z.object({
     cuttingPerSheet: money,
     assemblyPerModule: money,
@@ -151,6 +172,18 @@ export const SAMPLE_PRICE_BOOK: PriceBook = {
     fastenerKit: 700,
     pullOutPantry: 60_000,
     hangingRail: 2_500,
+    lift: 12_000,
+    slidingDoor: 45_000,
+    slidingTrackPerM: 9_000,
+    slidingMirrorPerM2: 18_000,
+  },
+  accessories: {
+    cornerCarousel: 60_000,
+    bottleRack: 25_000,
+    wasteBin: 15_000,
+    cutleryTray: 5_000,
+    wireBasket: 14_000,
+    ledLight: 8_000,
   },
   services: {
     cuttingPerSheet: 4_000,
@@ -187,6 +220,7 @@ export function retailBook(book: PriceBook): PriceBook {
     edgeThinPerM: up(book.edgeThinPerM),
     plinthPerM: up(book.plinthPerM),
     hardware: scale(book.hardware),
+    accessories: scale(book.accessories),
     // Installation and delivery are sold as entered.
     services: { ...scale(made), installPercent, delivery },
     marginPercent: 0,

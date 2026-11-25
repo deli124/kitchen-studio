@@ -1,4 +1,12 @@
 export { bakeCabinetAnimationClip, poseCabinetMovingParts } from './animation'
+export {
+  addCabinetBeside,
+  applyCabinetPreset,
+  setCabinetAbove,
+  setCabinetStack,
+  setCabinetToCeiling,
+  updateCabinet,
+} from './cabinet-edit'
 export { cabinetDefinition, cabinetModuleDefinition } from './definition'
 export {
   findKitchenItems,
@@ -16,6 +24,8 @@ export {
   default as useCabinetPlacementType,
 } from './placement-type'
 export { type CabinetPresetId, cabinetPresetById } from './presets'
+export { normalizeCabinetStack, resizeCabinetCompartmentStack, stackForCabinet } from './stack'
+export { resolveCompartmentTransition } from './stack-transitions'
 export {
   CABINET_PLANNING_TOLERANCE,
   type CabinetPlanningIssue,

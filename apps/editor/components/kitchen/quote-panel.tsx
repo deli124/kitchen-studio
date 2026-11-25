@@ -9,12 +9,10 @@ import {
   type ProjectOptions,
   type Quote,
   roomShares,
-  type SceneGraphLike,
 } from '@kitchen/quote'
-import { useScene } from '@pascal-app/core'
 import { FileText, Image as ImageIcon, Ruler, Scissors, Smartphone, Tags } from 'lucide-react'
 import { useParams } from 'next/navigation'
-import { type ReactNode, useEffect, useMemo, useState } from 'react'
+import { type ReactNode, useMemo, useState } from 'react'
 import { ArDialog } from './ar-dialog'
 import { FinishPicker } from './finish-picker'
 import { useT } from './lang'
@@ -22,22 +20,12 @@ import { useMe } from './me'
 import { Proposals } from './proposals'
 import { RenderDialog } from './render-dialog'
 import { useKitchenData } from './use-kitchen-data'
+import { useSettledNodes } from './use-settled-nodes'
 
 const FIELD =
   'h-9 w-full rounded-lg border border-border bg-background px-2.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
 const ACTION =
   'flex h-9 w-full items-center justify-center gap-2 rounded-lg border border-border px-3 text-sm font-medium transition-colors hover:bg-accent disabled:opacity-50'
-
-/** Recomputes after the pointer rests: a drag fires dozens of scene updates a second. */
-function useSettledNodes(delay = 350) {
-  const nodes = useScene((state) => state.nodes)
-  const [settled, setSettled] = useState(nodes)
-  useEffect(() => {
-    const id = setTimeout(() => setSettled(nodes), delay)
-    return () => clearTimeout(id)
-  }, [nodes, delay])
-  return settled as unknown as SceneGraphLike['nodes']
-}
 
 export function QuotePanel() {
   const { id } = useParams<{ id: string }>()

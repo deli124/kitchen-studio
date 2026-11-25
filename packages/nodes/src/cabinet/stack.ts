@@ -47,7 +47,13 @@ export type CooktopLayout = (typeof COOKTOP_LAYOUTS)[number]
 export const PULL_OUT_PANTRY_RACK_STYLES = ['wire', 'tray', 'glass'] as const
 export type PullOutPantryRackStyle = (typeof PULL_OUT_PANTRY_RACK_STYLES)[number]
 
-export const CABINET_DOOR_TYPES = ['single-left', 'single-right', 'double', 'glass'] as const
+export const CABINET_DOOR_TYPES = [
+  'single-left',
+  'single-right',
+  'double',
+  'glass',
+  'lift',
+] as const
 export type CabinetDoorType = (typeof CABINET_DOOR_TYPES)[number]
 
 export type CabinetCompartment = NonNullable<CabinetStackOwner['stack']>[number]

@@ -2,6 +2,7 @@
 
 import { Icon } from '@iconify/react'
 import {
+  type AnyNode,
   acquireSceneReadOnlyLease,
   computeSceneBoundsXZ,
   createI18n,
@@ -49,6 +50,7 @@ import {
   type ViewerStageMode,
 } from '@pascal-app/viewer/ui'
 import {
+  type ComponentType,
   type CSSProperties,
   memo,
   Profiler,
@@ -95,6 +97,7 @@ import { type CameraHintAction, useCameraHintFocus } from '../../store/use-camer
 import useEditor from '../../store/use-editor'
 import useFloorplanMode from '../../store/use-floorplan-mode'
 import useSessionGroups from '../../store/use-session-groups'
+import { useSimpleMode } from '../../store/use-simple-mode'
 import { paneOfView, VIEW_2D, VIEW_3D, type ViewPaneIndex } from '../../store/view-layout'
 import { FloorplanDimensionHitsGate } from '../editor-2d/renderers/floorplan-dimension-edit-overlay'
 import { PointAskLayer } from '../point-ask/point-ask-layer'
@@ -278,6 +281,8 @@ export interface EditorProps {
    * only while a node is selected.
    */
   inspectorFooter?: ReactNode
+  /** The host's own inspector for a kind of node, instead of the kind's panel. */
+  nodePanels?: Partial<Record<AnyNode['type'], ComponentType>>
   /**
    * Docked below the multi-selection panel (v2). Hosts mount whole-selection
    * affordances here (e.g. "Save to my catalog"); shows only while more than
@@ -1281,6 +1286,7 @@ const ViewerCanvas = memo(function ViewerCanvas({
     s.captureMode.mode === 'preset' ? s.captureMode.isolated : null,
   )
 
+  const simple = useSimpleMode((s) => s.simple)
   const [isCameraControlsHintVisible, setIsCameraControlsHintVisible] = useState<boolean | null>(
     null,
   )
@@ -1405,7 +1411,7 @@ const ViewerCanvas = memo(function ViewerCanvas({
                   freeClick={pointAsk?.freeClick}
                 />
               )}
-              {!showLoader && isCameraControlsHintVisible && !isFirstPersonMode ? (
+              {!(showLoader || simple) && isCameraControlsHintVisible && !isFirstPersonMode ? (
                 <ViewerCanvasControlsHint
                   belowTopMenu={hintBelowTopMenu}
                   onDismiss={dismissCameraControlsHint}
@@ -1444,7 +1450,7 @@ const ViewerCanvas = memo(function ViewerCanvas({
               </Viewer>
               {!showLoader &&
               textures &&
-              !isMobile &&
+              !(isMobile || simple) &&
               !(
                 isFirstPersonMode ||
                 isStudioMode ||
@@ -1583,6 +1589,7 @@ function EditorContent({
   sceneOverlay,
   viewBar = true,
   inspectorFooter,
+  nodePanels,
   multiSelectionFooter,
   viewerSceneSlot,
   floorplanSceneSlot,
@@ -2113,6 +2120,7 @@ function EditorContent({
                       isVersionPreviewMode || isCaptureMode || isStudioMode ? null : (
                         <PanelManager
                           inspectorFooter={inspectorFooter}
+                          nodePanels={nodePanels}
                           multiSelectionFooter={multiSelectionFooter}
                         />
                       )

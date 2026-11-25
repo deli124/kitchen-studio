@@ -13,10 +13,22 @@ import {
   type SidebarTab,
   type SnapshotCameraData,
   useEditor,
+  useInspectorExpanded,
   useSidebarStore,
+  useSimpleMode,
 } from '@pascal-app/editor'
 import { useViewer } from '@pascal-app/viewer'
-import { Hammer, Layers, Package, Palette, ReceiptText, Settings } from 'lucide-react'
+import {
+  DoorOpen,
+  Hammer,
+  Layers,
+  type LucideIcon,
+  Package,
+  Palette,
+  ReceiptText,
+  Refrigerator,
+  Settings,
+} from 'lucide-react'
 import Image from 'next/image'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -31,6 +43,8 @@ import { downloadSnapshot } from '@/lib/snapshot-download'
 import { useThumbnailAutosave } from '@/lib/use-thumbnail-autosave'
 import { BuildTab } from './build-tab'
 import { EditorNavbar } from './editor-navbar'
+import { CabinetCard, CabinetRunCard, CabinetsPanel } from './kitchen/cabinet-panel'
+import { HousePanel } from './kitchen/house-panel'
 import { interiorView, overviewPose } from './kitchen/interior-camera'
 import { useT } from './kitchen/lang'
 import { QuotePanel } from './kitchen/quote-panel'
@@ -144,6 +158,8 @@ const SIDEBAR_TABS: (Omit<SidebarTab, 'label'> & {
   },
 ]
 
+const SIMPLE_PANELS = { cabinet: CabinetRunCard, 'cabinet-module': CabinetCard }
+
 interface SceneLoaderProps {
   initialScene: SceneGraph
   meta: SceneMeta
@@ -176,6 +192,17 @@ export function SceneLoader(props: SceneLoaderProps) {
     document.body.classList.add('dark')
     return () => document.body.classList.remove('dark')
   }, [])
+  // Before the editor mounts, so its first frame already has the right tools.
+  useState(() => {
+    if (typeof window === 'undefined') return
+    let all = false
+    try {
+      all = localStorage.getItem('ks-all-tools') === '1'
+      if (localStorage.getItem('pascal-editor:inspector-expanded') === null)
+        useInspectorExpanded.getState().setExpanded(true)
+    } catch {}
+    useSimpleMode.setState({ simple: !all })
+  })
   useEffect(() => {
     // On a tablet the menu and the panel together would leave little of the kitchen. The panel's
     // own button brings the menu back, and what the person chooses is remembered.
@@ -186,22 +213,36 @@ export function SceneLoader(props: SceneLoaderProps) {
 }
 
 function SceneEditor({ initialScene, meta: initialMeta }: SceneLoaderProps) {
+  const simple = useSimpleMode((s) => s.simple)
   const i18n = usePascalI18n()
   const { t } = useT()
   const catalogVersion = i18n.getVersion()
   // biome-ignore lint/correctness/useExhaustiveDependencies: labels re-translate on a locale switch or a late registerMessages
   const sidebarTabs = useMemo(() => {
-    const tabs = SIDEBAR_TABS.map((tab) => ({ ...tab, label: i18n._(tab.label) }))
-    tabs.splice(-1, 0, {
-      id: 'quote',
-      label: t('quote'),
-      component: QuotePanel,
+    const own = (id: string, label: string, component: React.ComponentType, Icon: LucideIcon) => ({
+      id,
+      label,
+      component,
       mobileDefaultSnap: 0.5,
-      mobileIcon: <ReceiptText className="h-5 w-5" />,
-      icon: <ReceiptText className="h-7 w-7 text-amber-400" />,
+      mobileIcon: <Icon className="h-5 w-5" />,
+      icon: <Icon className="h-7 w-7 text-amber-400" />,
     })
-    return tabs
-  }, [i18n, catalogVersion, t])
+    const quote = own('quote', t('quote'), QuotePanel, ReceiptText)
+    const cabinets = own('cabinets', t('c_cabinets'), CabinetsPanel, Refrigerator)
+    const tabs = SIDEBAR_TABS.map((tab) => ({ ...tab, label: i18n._(tab.label) }))
+    if (!simple) return [cabinets, ...tabs.slice(0, -1), quote, ...tabs.slice(-1)]
+    return [
+      cabinets,
+      ...tabs.filter((tab) => tab.id === 'items'),
+      own('house', t('h_house'), HousePanel, DoorOpen),
+      quote,
+    ]
+  }, [i18n, catalogVersion, t, simple])
+  // A tab that the other mode does not have would leave the panel empty.
+  useEffect(() => {
+    const { activeSidebarPanel, setActiveSidebarPanel } = useEditor.getState()
+    if (!sidebarTabs.some((tab) => tab.id === activeSidebarPanel)) setActiveSidebarPanel('cabinets')
+  }, [sidebarTabs])
   // First visit on this computer: open on the price, with the near walls cut away.
   useEffect(() => {
     try {
@@ -211,7 +252,7 @@ function SceneEditor({ initialScene, meta: initialMeta }: SceneLoaderProps) {
       return
     }
     useViewer.getState().setWallMode('cutaway')
-    useEditor.getState().setActiveSidebarPanel('quote')
+    useEditor.getState().setActiveSidebarPanel('cabinets')
   }, [])
   // A rename must reach the autosave body, which sends `meta.name`.
   const [renamedTo, setRenamedTo] = useState<string | null>(null)
@@ -452,6 +493,7 @@ function SceneEditor({ initialScene, meta: initialMeta }: SceneLoaderProps) {
       <Editor
         disablePostFx={lightPreview}
         layoutVersion="v2"
+        nodePanels={simple ? SIMPLE_PANELS : undefined}
         navbarSlot={<EditorNavbar name={meta.name} onRename={handleRename} sceneId={meta.id} />}
         onLoad={handleLoad}
         onSave={handleSave}

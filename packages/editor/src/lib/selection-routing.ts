@@ -10,6 +10,7 @@ import {
 import { useViewer } from '@pascal-app/viewer'
 import type { SelectionModifierKeys } from '@pascal-app/viewer/ui'
 import useEditor from '../store/use-editor'
+import { useSimpleMode } from '../store/use-simple-mode'
 import { emitDeleteSFX } from './sfx-bus'
 
 export function resolveCanvasBuildingId(
@@ -91,7 +92,7 @@ export function resolveCanvasSelectionNode({
   const proxiedTarget = nodes[resolveSelectionProxyId(node, nodes)] ?? node
   let target = shouldBypassSelectionProxy(node, proxiedTarget) ? node : proxiedTarget
   const parentFrame = nodeRegistry.get(target.type)?.capabilities?.movable?.parentFrame
-  if (parentFrame && !parentFrame.independent) {
+  if (parentFrame && !parentFrame.independent && !useSimpleMode.getState().simple) {
     const parent = parentFrame.resolveParent(target, nodes as Readonly<Record<string, AnyNode>>)
     if (parent && selectedIds.length === 1 && selectedIds[0] === parent.id) {
       target = parent

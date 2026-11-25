@@ -31,6 +31,8 @@ export { blockDefinition } from './block/definition'
 export { boxVentDefinition } from './box-vent'
 export { buildingDefinition } from './building'
 export {
+  addCabinetBeside,
+  applyCabinetPreset,
   bakeCabinetAnimationClip,
   beginKitchenPlacement,
   CABINET_PLANNING_TOLERANCE,
@@ -51,7 +53,15 @@ export {
   kitchenPresetForModule,
   kitchenPresetForPlacedModule,
   MIN_PRACTICAL_TOP_CABINET_HEIGHT,
+  normalizeCabinetStack,
   poseCabinetMovingParts,
+  resizeCabinetCompartmentStack,
+  resolveCompartmentTransition,
+  setCabinetAbove,
+  setCabinetStack,
+  setCabinetToCeiling,
+  stackForCabinet,
+  updateCabinet,
   useCabinetPlacementStatus,
   useCabinetPlacementType,
   validateCabinetRun,

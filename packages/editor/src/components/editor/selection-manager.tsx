@@ -136,6 +136,7 @@ import useInteractionScope, {
   useMovingNode,
 } from '../../store/use-interaction-scope'
 import { expandSessionSelectionForNode } from '../../store/use-session-groups'
+import { isBackdrop, useSimpleMode } from '../../store/use-simple-mode'
 import { boxSelectHandled, suppressBoxSelectForPointer } from '../tools/select/box-select-state'
 import { armGroupMove3d } from './group-move-3d'
 import { classifyParticipant } from './group-transform-shared'
@@ -173,6 +174,9 @@ interface SelectionStrategy {
   handleDeselect: () => void
   isValid: (node: AnyNode) => boolean
 }
+
+/** Dragged, never picked up by a second click, where a click is for choosing what to change. */
+const STAYS_PUT: ReadonlySet<string> = new Set(['cabinet', 'cabinet-module', 'wall'])
 
 const DIRECT_DRAG_THRESHOLD_PX = 4
 const DIRECT_ROTATE_EPSILON = 1e-6
@@ -1648,6 +1652,16 @@ export const SelectionManager = () => {
         useEditor.getState().setHoveredRoom(null)
       }
 
+      if (isBackdrop(node)) {
+        event.stopPropagation()
+        clickHandledRef.current = true
+        setTimeout(() => {
+          clickHandledRef.current = false
+        }, 50)
+        useViewer.getState().setSelection({ selectedIds: [], zoneId: null })
+        return
+      }
+
       const selectedIdsBeforeRouting = useViewer.getState().selection.selectedIds
       const activeStrategy = SELECTION_STRATEGIES.building
       if (activeStrategy.isValid(node)) {
@@ -1710,6 +1724,7 @@ export const SelectionManager = () => {
           isAlreadySole &&
           !expandSessionSelectionForNode(nodeToSelect.id) &&
           !getMovingNode() &&
+          !(useSimpleMode.getState().simple && STAYS_PUT.has(nodeToSelect.type)) &&
           canDirectMoveNode(nodeToSelect)
         ) {
           // The move tool mounts before the browser's click that ends this

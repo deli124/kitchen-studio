@@ -13,14 +13,16 @@ import {
   stackForCabinet,
 } from '@pascal-app/nodes/kitchen'
 import { Box3, type Mesh, type Object3D, Vector3 } from 'three'
-import type {
-  ApplianceKind,
-  HardwareKind,
-  ModuleInfo,
-  Part,
-  SceneGraphLike,
-  SceneNode,
-  Takeoff,
+import {
+  ACCESSORIES,
+  type Accessory,
+  type ApplianceKind,
+  type HardwareKind,
+  type ModuleInfo,
+  type Part,
+  type SceneGraphLike,
+  type SceneNode,
+  type Takeoff,
 } from './types'
 
 /**
@@ -127,6 +129,9 @@ export function takeoff(graph: SceneGraphLike, options: TakeoffOptions): Takeoff
     modules: [],
     doors: [],
     rails: 0,
+    lifts: 0,
+    sliding: [],
+    accessories: {},
     parts: [],
     hardware: {
       hinge: 0,
@@ -446,6 +451,10 @@ function readModule(
           edgeLong: 2,
           edgeShort: 2,
         })
+        if (/door-lift/.test(name)) {
+          out.lifts++
+          continue
+        }
         out.hardware.hinge += hingesFor(y)
         // The top cabinet has sides of its own; its doors are not drilled here.
         if (position.y - size.y / 2 < sideBottom + (side?.size.y ?? 0))
@@ -509,6 +518,22 @@ function readModule(
       edgeShort: 0,
     })
 
+  // Behind sliding doors the outer sides, the tops and the bottoms are cut to the full depth of the
+  // run; the model draws their front strips as part of the run.
+  if (run?.slidingDoors) {
+    const ends = slidingEnds(graph, raw)
+    const strip = mm(run.depth - node.depth)
+    const outer = { side: Number(ends.left) + Number(ends.right), top: 1, bottom: 1 }
+    for (const kind of ['side', 'top', 'bottom'] as const) {
+      let left = outer[kind]
+      for (const part of found)
+        if (part.kind === kind && left > 0) {
+          part.width += strip
+          left--
+        }
+    }
+  }
+
   // A drawer box needs a front and a back; the model only draws the back.
   if (options.drawerSystem === 'box')
     found.push(...found.filter((p) => p.kind === 'drawerBack').map((p) => ({ ...p })))
@@ -522,6 +547,10 @@ function readModule(
     })
   }
 
+  for (const accessory of (node.metadata as { accessories?: Accessory[] } | null)?.accessories ??
+    [])
+    if (ACCESSORIES.includes(accessory))
+      out.accessories[accessory] = (out.accessories[accessory] ?? 0) + 1
   if ((node.metadata as { wardrobeRail?: boolean } | null)?.wardrobeRail)
     out.rails += Math.max(0, mm(node.width) - mm(node.boardThickness) * 2) / 1000
   if (role !== 'filler') {
@@ -531,6 +560,16 @@ function readModule(
     if (role === 'wall') out.hardware.wallHanger += 2
     else out.hardware.leg += node.width > 0.9 ? 6 : 4
   }
+}
+
+/** Whether a section stands at the left or right end of its run. */
+function slidingEnds(graph: SceneGraphLike, module: SceneNode) {
+  const at = (n: SceneNode) => (n.position as number[])[0]!
+  const xs = (graph.nodes[module.parentId!]!.children ?? [])
+    .map((id) => graph.nodes[id])
+    .filter((n): n is SceneNode => n?.type === 'cabinet-module')
+    .map(at)
+  return { left: at(module) === Math.min(...xs), right: at(module) === Math.max(...xs) }
 }
 
 /** Saws are set in whole millimetres; a part is never rounded up past its space. */
@@ -567,10 +606,23 @@ function readRun(graph: SceneGraphLike, raw: SceneNode, out: Takeoff) {
   const panels = panelsOf(group)
   disposeOf(group)
   const extra: Omit<Part, 'id' | 'moduleId' | 'moduleLabel' | 'qty'>[] = []
+  // Sliding doors are ordered as a system, by the size of one leaf with its frame.
+  const leaves = panels.filter((p) => /^cabinet-sliding-door-\d+-profile-left$/.test(p.name))
+  if (node.slidingDoors && leaves.length > 0) {
+    const fillOf = panels.find((p) => /^cabinet-sliding-door-0-(panel|mirror)$/.test(p.name))!
+    out.sliding.push({
+      doors: leaves.length,
+      width: Math.round(mm(fillOf.size.x) + mm(leaves[0]!.size.x) * 2),
+      height: Math.round(mm(leaves[0]!.size.y)),
+      fill: node.slidingDoors.fill,
+      track: mm(panels.find((p) => p.name === 'cabinet-sliding-track-top')!.size.x) / 1000,
+    })
+  }
   for (const { name, slot, size } of panels) {
     const x = mm(size.x)
     const y = mm(size.y)
     const z = mm(size.z)
+    if (/^cabinet-sliding-/.test(name)) continue
     if (slot === 'countertop') {
       const kind = /waterfall/.test(name) ? 'waterfall' : /bar-slab/.test(name) ? 'bar' : 'worktop'
       const slab =

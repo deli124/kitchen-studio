@@ -50,6 +50,7 @@ export const HomeBriefSchema = z.object({
   furniture: z.boolean(),
   frontStyle: z.enum(['slab', 'shaker', 'raised-arch']),
   handle: z.enum(['bar', 'knob', 'cutout', 'none']),
+  wardrobeDoors: z.enum(['hinged', 'sliding', 'mirror']),
 })
 export type HomeBrief = z.infer<typeof HomeBriefSchema>
 
@@ -285,6 +286,7 @@ class Furnisher {
       ceiling: this.brief.ceiling,
       frontStyle: this.brief.frontStyle,
       handle: this.brief.handle,
+      wardrobeDoors: this.brief.wardrobeDoors,
     }
   }
 

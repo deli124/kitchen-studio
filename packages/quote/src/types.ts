@@ -76,6 +76,17 @@ export type ApplianceKind =
   | 'hood'
   | 'pullOutPantry'
 
+/** Fitted inside a cabinet, priced by the piece. Written into the module's metadata. */
+export const ACCESSORIES = [
+  'cornerCarousel',
+  'bottleRack',
+  'wasteBin',
+  'cutleryTray',
+  'wireBasket',
+  'ledLight',
+] as const
+export type Accessory = (typeof ACCESSORIES)[number]
+
 export type HardwareKind =
   | 'hinge'
   | 'drawerSlide'
@@ -124,6 +135,18 @@ export type Takeoff = {
   doors: DoorLeaf[]
   /** Metres of hanging rail in wardrobes. */
   rails: number
+  /** Doors on lifts instead of hinges. */
+  lifts: number
+  /** Sliding door systems: one entry for every run that has them. */
+  sliding: {
+    doors: number
+    width: number
+    height: number
+    fill: 'panel' | 'mirror'
+    track: number
+  }[]
+  /** Extras a shop fits inside cabinets. */
+  accessories: Partial<Record<Accessory, number>>
   modules: ModuleInfo[]
   parts: Part[]
   hardware: Record<HardwareKind, number>

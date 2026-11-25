@@ -94,7 +94,7 @@ export function CabinetEssentialControls({
                 onReplace(
                   index,
                   patchCompartment(part, {
-                    doorType: value as 'single-left' | 'single-right' | 'double' | 'glass',
+                    doorType: value as 'single-left' | 'single-right' | 'double' | 'glass' | 'lift',
                   }),
                 )
               }

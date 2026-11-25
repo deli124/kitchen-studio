@@ -40,7 +40,10 @@ export function buildCabinetRunGeometry(
     const toeKickDepth = node.showPlinth
       ? Math.min(node.toeKickDepth, span.depth - node.boardThickness * 2)
       : 0
-    const plinthDepth = Math.max(node.boardThickness, span.depth - toeKickDepth)
+    const plinthDepth = Math.max(
+      node.boardThickness,
+      span.depth - toeKickDepth + (node.slidingDoors ? node.depth - span.depth : 0),
+    )
     if (node.showPlinth && plinth > 0) {
       addBox(
         group,
@@ -162,5 +165,107 @@ export function buildCabinetRunGeometry(
     }
   }
 
+  if (node.slidingDoors) addSlidingDoors(group, node, modules, materials)
+
   return group
+}
+
+/** Doors slide past each other by this much, so no gap shows when they are shut. */
+export const SLIDING_OVERLAP = 0.03
+const SLIDING_FRAME = 0.03
+const SLIDING_PANEL = 0.01
+const SLIDING_TRACK = 0.04
+
+function addSlidingDoors(
+  group: Group,
+  node: CabinetNode,
+  modules: CabinetModuleNode[],
+  materials: ReturnType<typeof getCabinetSlotMaterials>,
+) {
+  const { count, fill } = node.slidingDoors!
+  const left = Math.min(...modules.map((m) => m.position[0] - m.width / 2))
+  const right = Math.max(...modules.map((m) => m.position[0] + m.width / 2))
+  const bottom = Math.min(...modules.map((m) => m.position[1]))
+  const top = Math.max(...modules.map((m) => m.position[1] + m.carcassHeight))
+  const front = node.depth / 2
+  // The outer sides, the top and the bottom run forward past the sections to the doors.
+  const board = node.boardThickness
+  const back = Math.max(...modules.map((m) => m.position[2] + m.depth / 2))
+  for (const [end, x] of [
+    ['left', left + board / 2],
+    ['right', right - board / 2],
+  ] as const)
+    addBox(
+      group,
+      [board, top - bottom, front - back],
+      [x, (bottom + top) / 2, (front + back) / 2],
+      materials.carcass,
+      `cabinet-sliding-cheek-${end}`,
+      'carcass',
+    )
+  for (const [end, y] of [
+    ['bottom', bottom + board / 2],
+    ['top', top - board / 2],
+  ] as const)
+    addBox(
+      group,
+      [right - left - board * 2, board, front - back],
+      [(left + right) / 2, y, (front + back) / 2],
+      materials.carcass,
+      `cabinet-sliding-strip-${end}`,
+      'carcass',
+    )
+  const width = right - left - board * 2
+  const center = (left + right) / 2
+  for (const [end, y] of [
+    ['top', top - board - SLIDING_TRACK / 2],
+    ['bottom', bottom + board + 0.005],
+  ] as const)
+    addBox(
+      group,
+      [width, end === 'top' ? SLIDING_TRACK : 0.01, 0.08],
+      [center, y, front - 0.045],
+      materials.hardware,
+      `cabinet-sliding-track-${end}`,
+      'hardware',
+    )
+  const doorWidth = (width + (count - 1) * SLIDING_OVERLAP) / count
+  const low = bottom + board + 0.012
+  const doorHeight = top - board - SLIDING_TRACK / 2 - low
+  const open = node.operationState ?? 0
+  for (let i = 0; i < count; i++) {
+    const closed = left + board + doorWidth / 2 + i * (doorWidth - SLIDING_OVERLAP)
+    // Every second door stands on the back track and slides behind its neighbour.
+    const shift = i % 2 === 1 ? -(doorWidth - SLIDING_OVERLAP) * open : 0
+    const x = closed + shift
+    const z = front - (i % 2 === 0 ? 0.02 : 0.06)
+    const name = `cabinet-sliding-door-${i}`
+    const y = low + doorHeight / 2
+    addBox(
+      group,
+      [doorWidth - SLIDING_FRAME * 2, doorHeight - SLIDING_FRAME * 2, SLIDING_PANEL],
+      [x, y, z],
+      fill === 'mirror' ? materials.glass : materials.front,
+      `${name}-${fill}`,
+      fill === 'mirror' ? 'glass' : 'front',
+    )
+    for (const side of [-1, 1]) {
+      addBox(
+        group,
+        [SLIDING_FRAME, doorHeight, 0.026],
+        [x + (side * (doorWidth - SLIDING_FRAME)) / 2, y, z],
+        materials.hardware,
+        `${name}-profile-${side < 0 ? 'left' : 'right'}`,
+        'hardware',
+      )
+      addBox(
+        group,
+        [doorWidth - SLIDING_FRAME * 2, SLIDING_FRAME, 0.02],
+        [x, y + (side * (doorHeight - SLIDING_FRAME)) / 2, z],
+        materials.hardware,
+        `${name}-profile-${side < 0 ? 'bottom' : 'top'}`,
+        'hardware',
+      )
+    }
+  }
 }

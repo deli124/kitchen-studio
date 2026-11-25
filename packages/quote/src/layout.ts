@@ -42,6 +42,12 @@ export const KitchenBriefSchema = z.object({
   hood: z.boolean(),
   frontStyle: z.enum(['slab', 'shaker', 'raised-arch']),
   handle: z.enum(['bar', 'knob', 'cutout', 'none']),
+  /** The oven at eye level in a tall unit instead of under the hob. */
+  ovenTower: z.boolean(),
+  /** A second row of cabinets closes the gap between wall units and the ceiling. */
+  toCeiling: z.boolean(),
+  island: z.boolean(),
+  wardrobeDoors: z.enum(['hinged', 'sliding', 'mirror']),
 })
 export type KitchenBrief = z.infer<typeof KitchenBriefSchema>
 
@@ -59,6 +65,10 @@ export const DEFAULT_BRIEF: KitchenBrief = {
   hood: true,
   frontStyle: 'slab',
   handle: 'bar',
+  ovenTower: false,
+  toCeiling: false,
+  island: false,
+  wardrobeDoors: 'hinged',
 }
 
 const BOARD = 0.016
@@ -84,7 +94,7 @@ type Unit = {
 
 export class LayoutError extends Error {
   constructor(
-    readonly code: 'tooNarrow' | 'tooShallow',
+    readonly code: 'tooNarrow' | 'tooShallow' | 'islandTooNarrow' | 'islandTooShallow',
     /** Smallest length that would work, in mm. */
     readonly needed: number,
   ) {
@@ -124,8 +134,22 @@ function baseUnit(width: number, index: number): Unit {
     : { preset: 'base-door', width, patch: doorStack(width), upper: 'cabinet' }
 }
 
+const OVEN_TOWER: Unit = {
+  preset: 'oven-tower',
+  width: 0.6,
+  upper: null,
+  patch: {
+    stack: [
+      { id: 'drawers', type: 'drawer', drawerCount: 2, height: 0.62 },
+      { id: 'oven', type: 'oven', height: 0.6 },
+      { id: 'door', type: 'door', doorType: 'double', shelfCount: 2 },
+    ],
+  },
+}
+
 function mainUnits(brief: KitchenBrief, length: number, corner: boolean): Unit[] {
   const fridge: Unit[] = brief.fridge ? [{ preset: 'fridge-single', width: 0.6, upper: null }] : []
+  const tower: Unit[] = brief.oven && brief.ovenTower ? [OVEN_TOWER] : []
   const sink: Unit = { preset: 'sink-base', width: 0.6, upper: 'cabinet' }
   const dishwasher: Unit[] = brief.dishwasher
     ? [{ preset: 'dishwasher', width: 0.6, upper: 'cabinet' }]
@@ -136,14 +160,15 @@ function mainUnits(brief: KitchenBrief, length: number, corner: boolean): Unit[]
     preset: cooktop,
     width: 0.6,
     upper: brief.hood ? 'hood' : 'cabinet',
-    patch: brief.oven
-      ? {
-          name: 'Oven and Hob Base', // The hob takes 80 mm of the carcass; the oven fills the rest so no slot is left open.
-          stack: [{ id: 'oven', type: 'oven', height: round(CARCASS - 0.08) }, hobStack.at(-1)!],
-        }
-      : undefined,
+    patch:
+      brief.oven && !brief.ovenTower
+        ? {
+            name: 'Oven and Hob Base', // The hob takes 80 mm of the carcass; the oven fills the rest so no slot is left open.
+            stack: [{ id: 'oven', type: 'oven', height: round(CARCASS - 0.08) }, hobStack.at(-1)!],
+          }
+        : undefined,
   }
-  const fixed = [...fridge, sink, ...dishwasher, hob]
+  const fixed = [...fridge, ...tower, sink, ...dishwasher, hob]
   const used = fixed.reduce((sum, u) => sum + u.width, 0)
   // A prep cabinet between sink and hob is not optional.
   if (length - used < MIN_FILL - 1e-9) throw new LayoutError('tooNarrow', 0)
@@ -155,9 +180,17 @@ function mainUnits(brief: KitchenBrief, length: number, corner: boolean): Unit[]
     widths.splice(0, 1, halfWidth, round(widths[0]! - halfWidth))
   }
   const fills = widths.map(baseUnit)
-  if (corner && fills.length === 1) return [...fridge, sink, ...dishwasher, hob, ...fills]
+  if (corner && fills.length === 1) return [...fridge, ...tower, sink, ...dishwasher, hob, ...fills]
   const between = Math.max(1, Math.ceil(fills.length / 2))
-  return [...fridge, sink, ...dishwasher, ...fills.slice(0, between), hob, ...fills.slice(between)]
+  return [
+    ...fridge,
+    ...tower,
+    sink,
+    ...dishwasher,
+    ...fills.slice(0, between),
+    hob,
+    ...fills.slice(between),
+  ]
 }
 
 export type MemoryScene = ReturnType<typeof createMemoryScene>
@@ -259,15 +292,16 @@ export function addKitchen(scene: MemoryScene, level: string, brief: KitchenBrie
   const isL = brief.shape === 'L' || brief.shape === 'U'
   const isU = brief.shape === 'U'
   const mainLength = isU ? W - CORNER * 2 : isL ? W - CORNER : W
-  // In a U the fridge stands at the end of the left side, and both corners need a plain cabinet.
-  const fixed =
-    0.6 * (2 + Number(brief.fridge && !isU) + Number(brief.dishwasher)) + MIN_FILL * (isU ? 2 : 1)
+  // In a U the tall units stand at the end of the left side, and both corners need a plain cabinet.
+  const tall = Number(brief.fridge) + Number(brief.oven && brief.ovenTower)
+  const fixed = 0.6 * (2 + (isU ? 0 : tall) + Number(brief.dishwasher)) + MIN_FILL * (isU ? 2 : 1)
   if (mainLength < fixed - 1e-9)
     throw new LayoutError('tooNarrow', Math.ceil((fixed + CORNER * (isU ? 2 : isL ? 1 : 0)) * 1000))
-  const legMin = CORNER + LEG_FIRST + (isU && brief.fridge ? 0.6 : 0)
+  const legMin = CORNER + LEG_FIRST + (isU ? 0.6 * tall : 0)
   const legLength = Math.min(brief.legLength / 1000, D)
   if (isL && legLength < legMin) throw new LayoutError('tooShallow', Math.ceil(legMin * 1000))
 
+  const island = brief.island ? islandAt(W, D, isL, isU) : null
   const units = isU ? uUnits(brief, mainLength) : mainUnits(brief, mainLength, isL)
   const run = CabinetNode.parse({
     name: 'Kitchen run',
@@ -285,11 +319,109 @@ export function addKitchen(scene: MemoryScene, level: string, brief: KitchenBrie
   scene.createNode(run as unknown as AnyNode, level as AnyNodeId)
   const modules = placeUnits(scene.api, run, units, isU ? CORNER : 0)
 
-  if (isL) addLeg(scene.api, run, modules.at(-1)!, 'right', legLength, false)
-  if (isU) addLeg(scene.api, run, modules[0]!, 'left', legLength, brief.fridge)
+  if (isL) addLeg(scene.api, run, modules.at(-1)!, 'right', legLength, [])
+  if (isU)
+    addLeg(scene.api, run, modules[0]!, 'left', legLength, [
+      ...(brief.oven && brief.ovenTower ? [OVEN_TOWER] : []),
+      ...(brief.fridge
+        ? [{ preset: 'fridge-single', width: 0.6, upper: null } satisfies Unit]
+        : []),
+    ])
   if (brief.uppers || brief.hood) addUppers(scene.api, brief, modules)
   if (!brief.uppers) removeUppers(scene.api)
   finish(scene.api, brief)
+  if (brief.toCeiling) reachCeiling(scene.api, brief.ceiling / 1000)
+  if (island) addIsland(scene, level, brief, island)
+}
+
+/** Aisles round an island: between it and the cabinets, and on every other side. */
+const AISLE = 1
+const PASSAGE = 0.8
+const ISLAND_MIN = 1.2
+const ISLAND_MAX = 2.4
+/** Room for knees on the side away from the cabinets. */
+const ISLAND_SEATS = 0.3
+
+function islandAt(W: number, D: number, isL: boolean, isU: boolean) {
+  const from = isU ? DEPTH + AISLE : PASSAGE
+  const to = W - (isL ? DEPTH + AISLE : PASSAGE)
+  if (to - from < ISLAND_MIN - 1e-9)
+    throw new LayoutError(
+      'islandTooNarrow',
+      Math.ceil((W - (to - from) + ISLAND_MIN) * 1000 - 1e-6),
+    )
+  const deep = DEPTH + AISLE + DEPTH + ISLAND_SEATS + PASSAGE
+  if (D < deep - 1e-9) throw new LayoutError('islandTooShallow', Math.ceil(deep * 1000 - 1e-6))
+  const length = Math.min(ISLAND_MAX, Math.floor((to - from) * 10 + 1e-6) / 10)
+  return { x: round((from + to) / 2), z: DEPTH + AISLE + DEPTH / 2, length }
+}
+
+/** Drawers and doors towards the cabinets, a finished back and seats towards the room. */
+function addIsland(
+  scene: MemoryScene,
+  level: string,
+  brief: KitchenBrief,
+  { x, z, length }: { x: number; z: number; length: number },
+) {
+  const run = CabinetNode.parse({
+    name: 'Island',
+    runTier: 'base',
+    // Turned round, so the run starts at its right end.
+    position: [round(x + length / 2), 0, z],
+    rotation: Math.PI,
+    depth: DEPTH,
+    carcassHeight: CARCASS,
+    plinthHeight: PLINTH,
+    boardThickness: BOARD,
+    frontThickness: FRONT,
+    frontStyle: brief.frontStyle,
+    handleStyle: brief.handle,
+    countertopThickness: WORKTOP,
+    countertopBackOverhang: ISLAND_SEATS,
+    withFinishedBack: true,
+    withFinishedEnds: true,
+  })
+  scene.createNode(run as unknown as AnyNode, level as AnyNodeId)
+  for (const module of placeUnits(scene.api, run, fillWidths(length).map(baseUnit), 0))
+    scene.api.update(
+      module.id as AnyNodeId,
+      {
+        boardThickness: BOARD,
+        frontThickness: FRONT,
+        frontStyle: brief.frontStyle,
+        handleStyle: brief.handle,
+      } as Partial<AnyNode>,
+    )
+}
+
+/** Below this a gap is closed with a strip of board: no shelf fits behind a door that low. */
+const MIN_TOP_CABINET = 0.2
+const CEILING_GAP = 0.02
+
+/** Closes the gap above wall and tall units, with cabinets where there is room for them. */
+function reachCeiling(api: SceneApi, ceiling: number) {
+  for (const node of Object.values(api.nodes()) as AnyNode[]) {
+    if (node.type !== 'cabinet-module' || isHood(node)) continue
+    const parent = node.parentId ? api.get(node.parentId as AnyNodeId) : undefined
+    const hangs =
+      parent?.type === 'cabinet-module' || (parent?.type === 'cabinet' && parent.runTier === 'wall')
+    if (!hangs && node.cabinetType !== 'tall') continue
+    let bottom = 0
+    for (let n: AnyNode | undefined = node; n && 'position' in n; ) {
+      bottom += (n.position as number[])[1] ?? 0
+      n = n.parentId ? (api.get(n.parentId as AnyNodeId) as AnyNode | undefined) : undefined
+    }
+    const gap = round(ceiling - bottom - node.carcassHeight - CEILING_GAP)
+    if (gap < 0.03) continue
+    api.update(
+      node.id as AnyNodeId,
+      {
+        topFinish: gap >= MIN_TOP_CABINET ? 'top-cabinet' : 'trim',
+        topFinishHeight: Math.min(1.2, gap),
+        topFinishDepth: node.depth,
+      } as Partial<AnyNode>,
+    )
+  }
 }
 
 const unitByModule = new WeakMap<CabinetModuleNode, Unit>()
@@ -326,7 +458,7 @@ function addLeg(
   corner: CabinetModuleNode,
   side: 'left' | 'right',
   length: number,
-  fridge: boolean,
+  tall: Unit[],
 ) {
   const firstId = addCornerRun({ module: corner, run, sceneApi: api, side })
   const first = firstId ? api.get<CabinetModuleNode>(firstId) : undefined
@@ -339,12 +471,12 @@ function addLeg(
   )
   const direction = side === 'right' ? 1 : -1
   const end = first.position[0] + (direction * first.width) / 2
-  const room = round(length - CORNER - first.width - (fridge ? 0.6 : 0))
+  const room = round(length - CORNER - first.width - tall.reduce((sum, u) => sum + u.width, 0))
   const units: Unit[] = fillWidths(room).map((width, i) => ({
     ...baseUnit(width, i + 1),
     upper: 'cabinet',
   }))
-  if (fridge) units.push({ preset: 'fridge-single', width: 0.6, upper: null })
+  units.push(...tall)
   for (const module of placeUnits(api, leg, units, round(end), direction)) {
     api.update(module.id as AnyNodeId, { metadata: first.metadata } as Partial<AnyNode>)
     if (unitByModule.get(module)?.upper)
@@ -376,7 +508,11 @@ function widenCornerUpper(api: SceneApi, first: CabinetModuleNode, direction: 1 
 
 /** Between two corners: plain cabinet, sink, dishwasher, the rest, hob, plain cabinet. */
 function uUnits(brief: KitchenBrief, length: number): Unit[] {
-  const units = mainUnits({ ...brief, fridge: false }, round(length - MIN_FILL), true)
+  const units = mainUnits(
+    { ...brief, fridge: false, oven: brief.oven && !brief.ovenTower },
+    round(length - MIN_FILL),
+    true,
+  )
   const last = units.at(-1)!
   if (last.preset !== 'base-door' && last.preset !== 'drawer-base')
     throw new LayoutError('tooNarrow', 0)
@@ -389,6 +525,9 @@ function uUnits(brief: KitchenBrief, length: number): Unit[] {
 const WARDROBE_HEIGHT = 2.4
 const WARDROBE_PLINTH = 0.08
 const WARDROBE_MAX = 0.9
+/** The two tracks of sliding doors, taken from the depth of the sections. */
+const SLIDING_SPACE = 0.1
+const SLIDING_MAX = 1
 
 /** Doors, shelves and drawers along one wall, floor to 2480 mm or as high as the ceiling allows. */
 function buildWardrobe(brief: KitchenBrief): SceneGraphLike {
@@ -397,6 +536,7 @@ function buildWardrobe(brief: KitchenBrief): SceneGraphLike {
   const scene = createMemoryScene()
   const { level } = addRoom(scene, W, D, brief.ceiling / 1000, 'Bedroom')
   addWardrobe(scene, level, W, brief)
+  if (brief.toCeiling) reachCeiling(scene.api, brief.ceiling / 1000)
   return {
     nodes: scene.nodes as unknown as SceneGraphLike['nodes'],
     rootNodeIds: scene.rootNodeIds,
@@ -408,9 +548,11 @@ export function addWardrobe(
   scene: MemoryScene,
   level: string,
   W: number,
-  brief: Pick<KitchenBrief, 'ceiling' | 'frontStyle' | 'handle'>,
+  brief: Pick<KitchenBrief, 'ceiling' | 'frontStyle' | 'handle' | 'wardrobeDoors'>,
   depth = DEPTH,
 ) {
+  const sliding = brief.wardrobeDoors !== 'hinged'
+  const inner = sliding ? round(depth - SLIDING_SPACE) : depth
   const height = Math.min(WARDROBE_HEIGHT, round(brief.ceiling / 1000 - WARDROBE_PLINTH - 0.04))
   const run = CabinetNode.parse({
     name: 'Wardrobe',
@@ -426,6 +568,12 @@ export function addWardrobe(
     frontThickness: FRONT,
     frontStyle: brief.frontStyle,
     handleStyle: brief.handle,
+    slidingDoors: sliding
+      ? {
+          count: Math.min(6, Math.max(2, Math.ceil(W / SLIDING_MAX))),
+          fill: brief.wardrobeDoors === 'mirror' ? 'mirror' : 'panel',
+        }
+      : undefined,
   })
   scene.createNode(run as unknown as AnyNode, level as AnyNodeId)
   const count = Math.ceil(W / WARDROBE_MAX)
@@ -437,7 +585,7 @@ export function addWardrobe(
       name: 'Wardrobe section',
       cabinetType: 'tall',
       width: own,
-      depth,
+      depth: inner,
       carcassHeight: height,
       plinthHeight: WARDROBE_PLINTH,
       showPlinth: false,
@@ -448,9 +596,13 @@ export function addWardrobe(
       frontStyle: brief.frontStyle,
       handleStyle: brief.handle,
       handlePosition: 'auto',
-      position: [Math.round((x + own / 2) * 1e6) / 1e6, WARDROBE_PLINTH, 0],
+      position: [
+        Math.round((x + own / 2) * 1e6) / 1e6,
+        WARDROBE_PLINTH,
+        round((inner - depth) / 2),
+      ],
       parentId: run.id,
-      stack: wardrobeStack(i, own),
+      stack: sliding ? openStack(i) : wardrobeStack(i, own),
       // Sections with drawers below hang clothes above; the others are shelves.
       metadata: { wardrobeRail: i % 2 === 0 },
     })
@@ -536,6 +688,16 @@ export function addVanity(
     handleStyle: style.handle,
   })
   scene.createNode(module as unknown as AnyNode, run.id as AnyNodeId)
+}
+
+/** Behind sliding doors there are no doors of its own. */
+function openStack(index: number): CabinetModuleNode['stack'] {
+  return index % 2 === 0
+    ? [
+        { id: 'drawers', type: 'drawer', drawerCount: 2, height: 0.44 },
+        { id: 'hanging', type: 'shelf', shelfCount: 1 },
+      ]
+    : [{ id: 'shelves', type: 'shelf', shelfCount: 6 }]
 }
 
 function wardrobeStack(index: number, width: number): CabinetModuleNode['stack'] {

@@ -138,6 +138,7 @@ import useInteractionScope, {
   useMovingNode,
 } from '../../../store/use-interaction-scope'
 import { expandSessionSelectionForNode } from '../../../store/use-session-groups'
+import { isBackdrop } from '../../../store/use-simple-mode'
 import { isViewVisible, VIEW_2D } from '../../../store/view-layout'
 import { FloorRegionControls2D } from '../../editor/floor-region-controls'
 import { startGroupPickUp } from '../../editor/group-actions'
@@ -806,6 +807,8 @@ export const FloorplanRegistryLayer = memo(function FloorplanRegistryLayer() {
   const handleSelect = useCallback(
     (id: AnyNodeId, event: React.PointerEvent<SVGGElement>) => {
       if (event.button !== 0) return
+      const node = useScene.getState().nodes[id]
+      if (node && isBackdrop(node)) return
       event.stopPropagation()
       applyEntrySelection(id, {
         shouldToggle: event.metaKey || event.ctrlKey || event.shiftKey,

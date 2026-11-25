@@ -400,6 +400,175 @@ describe('wardrobe', () => {
   })
 })
 
+describe('more cabinet types', () => {
+  const price = (g: SceneGraphLike) => buildQuote(g, SAMPLE_PRICE_BOOK, DEFAULT_PROJECT_OPTIONS)
+  const line = (g: SceneGraphLike, key: string) => price(g).lines.find((l) => l.key === key)
+
+  test('a sliding wardrobe has a track, leaves that overlap and no hinges', () => {
+    for (const roomWidth of [1800, 2400, 3333, 5000])
+      for (const wardrobeDoors of ['sliding', 'mirror'] as const) {
+        const g = buildKitchen({ ...DEFAULT_BRIEF, shape: 'wardrobe', roomWidth, wardrobeDoors })
+        const q = price(g)
+        expect(q.warnings.map((w) => w.code)).toEqual(['samplePrices'])
+        expect(q.takeoff.doors).toEqual([])
+        expect(q.takeoff.hardware.hinge).toBe(0)
+        const [system] = q.takeoff.sliding
+        expect(q.takeoff.sliding).toHaveLength(1)
+        // Leaves cover the opening between the outer sides and overlap by 30 mm.
+        const opening = roomWidth - 32
+        expect(system!.doors * system!.width - (system!.doors - 1) * 30).toBeCloseTo(opening, -1)
+        expect(system!.width).toBeLessThanOrEqual(1030)
+        expect(system!.track).toBeCloseTo(opening / 1000, 3)
+        expect(q.lines.find((l) => l.key === 'slidingDoor')?.qty).toBe(system!.doors)
+        expect(!!q.lines.find((l) => l.key === 'slidingMirror')).toBe(wardrobeDoors === 'mirror')
+        expect(!!q.lines.find((l) => l.key === 'slidingPanel')).toBe(wardrobeDoors === 'sliding')
+        // Two outer sides, every top and every bottom are cut 600 deep, the rest 500.
+        const sides = q.takeoff.parts.filter((p) => p.kind === 'side')
+        const outer = sides.filter((p) => p.width === 600).reduce((s, p) => s + p.qty, 0)
+        const inner = sides.filter((p) => p.width === 500).reduce((s, p) => s + p.qty, 0)
+        expect([outer, inner]).toEqual([2, q.takeoff.modules.length * 2 - 2])
+        for (const p of q.takeoff.parts)
+          if (p.kind === 'top' || p.kind === 'bottom') expect([588, 600]).toContain(p.width)
+      }
+  })
+
+  test('a lift door has one leaf, a lift set and no hinges or cup holes', () => {
+    const g = sceneWith([{ width: 0.8, stack: [{ ...door, doorType: 'lift' }] }])
+    const q = price(g)
+    expect(q.takeoff.lifts).toBe(1)
+    expect(q.takeoff.hardware.hinge).toBe(0)
+    expect(q.takeoff.doors).toEqual([])
+    expect(q.takeoff.parts.filter((p) => p.kind === 'door').map((p) => p.qty)).toEqual([1])
+    expect(line(g, 'lift')).toMatchObject({ qty: 1, cost: 12_000 })
+    expect(q.warnings.map((w) => w.code)).toEqual(['samplePrices'])
+  })
+
+  test('accessories are counted, and unknown ones ignored', () => {
+    const g = sceneWith([
+      { width: 0.6, stack: [door], metadata: { accessories: ['cutleryTray', 'ledLight', 'x'] } },
+      { width: 0.6, stack: [door], metadata: { accessories: ['ledLight'] } },
+    ])
+    expect(line(g, 'ledLight')).toMatchObject({ qty: 2, cost: 16_000 })
+    expect(line(g, 'cutleryTray')).toMatchObject({ qty: 1, cost: 5_000 })
+    const retail = retailBook(SAMPLE_PRICE_BOOK)
+    expect(buildQuote(g, { ...retail, marginPercent: 0 }, DEFAULT_PROJECT_OPTIONS).total).toBe(
+      price(g).total,
+    )
+  })
+
+  test('old price books get prices for the new lines', () => {
+    const { accessories, ...old } = SAMPLE_PRICE_BOOK
+    const { lift, slidingDoor, slidingTrackPerM, slidingMirrorPerM2, ...hardware } = old.hardware
+    const book = PriceBookSchema.parse({ ...old, hardware })
+    expect(book.hardware.lift).toBe(lift)
+    expect(book.accessories).toEqual(accessories)
+  })
+
+  test('cabinets go up to the ceiling, or to a strip when the gap is small', () => {
+    for (const shape of ['I', 'L', 'U'] as const)
+      for (const ceiling of [2400, 2500, 2700, 3000]) {
+        const g = buildKitchen({
+          ...DEFAULT_BRIEF,
+          shape,
+          roomWidth: 4200,
+          ceiling,
+          ovenTower: true,
+          toCeiling: true,
+        })
+        const q = price(g)
+        expect(q.hasErrors).toBe(false)
+        expect(q.takeoff.warnings).toEqual([])
+        const tops = new Map<string, number>()
+        for (const node of Object.values(g.nodes)) {
+          if (node.type !== 'cabinet-module') continue
+          const module = node as unknown as { position: number[]; carcassHeight: number }
+          const finished = node as unknown as { topFinish: string; topFinishHeight: number }
+          if (finished.topFinish === 'none') continue
+          let y = 0
+          for (
+            let n = node as typeof node | undefined;
+            n;
+            n = n.parentId ? g.nodes[n.parentId] : undefined
+          )
+            y += (n.position as number[] | undefined)?.[1] ?? 0
+          tops.set(node.id, y + module.carcassHeight + finished.topFinishHeight)
+        }
+        expect(tops.size).toBeGreaterThan(2)
+        for (const top of tops.values())
+          if (ceiling <= 3000) expect(top).toBeCloseTo(ceiling / 1000 - 0.02, 6)
+      }
+  })
+
+  test('the oven moves to a tall unit and the hob cabinet keeps its doors', () => {
+    for (const shape of ['I', 'L', 'U'] as const) {
+      const g = buildKitchen({ ...DEFAULT_BRIEF, shape, roomWidth: 4200, ovenTower: true })
+      const q = price(g)
+      expect(q.takeoff.appliances.oven).toBe(1)
+      expect(
+        q.takeoff.modules.filter((m) => m.role === 'tall' && m.appliances.includes('oven')),
+      ).toHaveLength(1)
+      expect(q.hasErrors).toBe(false)
+    }
+  })
+
+  test('an island stands clear of everything, or says how much room it needs', () => {
+    let built = 0
+    for (const shape of ['I', 'L', 'U'] as const)
+      for (const roomWidth of [3000, 3600, 4200, 5000])
+        for (const roomDepth of [3000, 3400, 4500]) {
+          const brief = {
+            ...DEFAULT_BRIEF,
+            shape,
+            roomWidth,
+            roomDepth,
+            dishwasher: false,
+            fridge: false,
+            island: true,
+          }
+          let g: SceneGraphLike
+          try {
+            g = buildKitchen(brief)
+          } catch (error) {
+            expect(error).toBeInstanceOf(LayoutError)
+            const { code, needed } = error as LayoutError
+            const bigger =
+              code === 'islandTooShallow' || code === 'tooShallow'
+                ? { ...brief, roomDepth: needed, legLength: Math.max(brief.legLength, needed) }
+                : { ...brief, roomWidth: needed }
+            // What it asks for is enough for that complaint.
+            try {
+              buildKitchen(bigger)
+            } catch (next) {
+              expect((next as LayoutError).code).not.toBe(code)
+            }
+            continue
+          }
+          built++
+          const run = Object.values(g.nodes).find(
+            (n) => n.type === 'cabinet' && n.name === 'Island',
+          )!
+          const [x, , z] = run.position as number[]
+          const length = (run.children ?? [])
+            .map((id) => (g.nodes[id] as unknown as { width: number }).width)
+            .reduce((a, b) => a + b, 0)
+          const left = x! - length
+          const aisles = {
+            I: [0.8, 0.8],
+            L: [0.8, 1.6],
+            U: [1.6, 1.6],
+          }[shape]
+          expect(left).toBeGreaterThanOrEqual(aisles[0]! - 1e-6)
+          expect(roomWidth / 1000 - x!).toBeGreaterThanOrEqual(aisles[1]! - 1e-6)
+          expect(z! - 0.3 - 0.6).toBeCloseTo(1, 6)
+          const q = price(g)
+          expect(q.hasErrors).toBe(false)
+          expect(q.takeoff.parts.some((p) => p.kind === 'backPanel')).toBe(true)
+          expect(q.warnings.map((w) => w.code)).toContain('worktopTooDeep')
+        }
+    expect(built).toBeGreaterThan(8)
+  })
+})
+
 describe('drilling', () => {
   test('cup, screws and plate line up on a 714 mm door', () => {
     const t = takeoff(sceneWith([{ width: 0.6, stack: [{ ...door, doorType: 'double' }] }]), {

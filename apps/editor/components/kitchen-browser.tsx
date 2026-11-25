@@ -33,7 +33,13 @@ function focusKitchenItem(id: AnyNodeId) {
   emitter.emit('selection:find-node', node)
 }
 
-export function KitchenBrowser({ query = '' }: { query?: string }) {
+export function KitchenBrowser({
+  query = '',
+  heading = true,
+}: {
+  query?: string
+  heading?: boolean
+}) {
   const i18n = usePascalI18n()
   const defaults = useEditor((state) => state.toolDefaults.cabinet)
   const mode = useEditor((state) => state.mode)
@@ -48,17 +54,20 @@ export function KitchenBrowser({ query = '' }: { query?: string }) {
   const active = KITCHEN_ITEMS.find((item) => item.id === defaults?.kitchenPreset)
   return (
     <div className="space-y-4">
-      <div>
-        <h3 className="text-sm font-medium">
-          {i18n._({ id: 'app.kitchenBrowser.addToKitchen', message: 'Add to kitchen' })}
-        </h3>
-        <p className="mt-1 text-xs text-muted-foreground">
-          {i18n._({
-            id: 'app.kitchenBrowser.chooseAnItemThenClickTo',
-            message: 'Choose an item, then click to place it. Appliances include their cabinetry.',
-          })}
-        </p>
-      </div>
+      {heading && (
+        <div>
+          <h3 className="text-sm font-medium">
+            {i18n._({ id: 'app.kitchenBrowser.addToKitchen', message: 'Add to kitchen' })}
+          </h3>
+          <p className="mt-1 text-xs text-muted-foreground">
+            {i18n._({
+              id: 'app.kitchenBrowser.chooseAnItemThenClickTo',
+              message:
+                'Choose an item, then click to place it. Appliances include their cabinetry.',
+            })}
+          </p>
+        </div>
+      )}
       <KitchenCollection
         query={query}
         activeId={mode === 'build' ? active?.id : null}

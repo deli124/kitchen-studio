@@ -43,7 +43,7 @@ const CabinetCompartment = z.discriminatedUnion('type', [
   z.object({
     ...compartmentBase,
     type: z.literal('door'),
-    doorType: z.enum(['single-left', 'single-right', 'double', 'glass']).optional(),
+    doorType: z.enum(['single-left', 'single-right', 'double', 'glass', 'lift']).optional(),
     shelfCount: z.number().int().min(0).max(8).optional(),
   }),
   z.object({
@@ -141,6 +141,14 @@ export const CabinetNode = BaseNode.extend({
     .optional(),
   // Countertop material dropping to the floor on exposed run ends.
   withWaterfall: z.boolean().default(false),
+  // Sliding doors across the whole run, on two tracks in front of the modules. The run is deeper
+  // than its modules by the space the tracks take.
+  slidingDoors: z
+    .object({
+      count: z.number().int().min(2).max(6),
+      fill: z.enum(['panel', 'mirror']).default('panel'),
+    })
+    .optional(),
   // Add matching decorative panels to ends that are not joined to another run.
   withFinishedEnds: z.boolean().default(false),
   ...cabinetBoxFields,

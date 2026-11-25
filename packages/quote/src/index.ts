@@ -17,6 +17,7 @@ export {
   translate,
 } from './messages'
 export * from './nesting'
+export * from './plan-trace'
 export * from './price-book'
 export * from './proposal'
 export * from './quote'

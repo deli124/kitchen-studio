@@ -23,6 +23,7 @@ import {
   useFloorplanAnnotationVisibility,
   useFloorplanMode,
   useSidebarStore,
+  useSimpleMode,
   useWallsBelowSetting,
   visibleScene,
 } from '@pascal-app/editor'
@@ -953,6 +954,7 @@ export function EditorViewerToolbarRight({
   vrLabel?: string
 }) {
   const i18n = usePascalI18n()
+  const simple = useSimpleMode((s) => s.simple)
   const label =
     vrLabel ??
     (vrActive
@@ -960,10 +962,14 @@ export function EditorViewerToolbarRight({
       : i18n._({ id: 'app.viewerToolbar.enterVr', message: 'Enter VR' }))
   return (
     <div className={TOOLBAR_CONTAINER}>
-      <LevelModeToggle />
+      {!simple && <LevelModeToggle />}
       <WallModeToggle />
-      <div className="my-1.5 w-px bg-border/50" />
-      <DisplayMenu />
+      {!simple && (
+        <>
+          <div className="my-1.5 w-px bg-border/50" />
+          <DisplayMenu />
+        </>
+      )}
       <div className="my-1.5 w-px bg-border/50" />
       <WalkthroughButton />
       {onVRToggle || vrButton

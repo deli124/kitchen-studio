@@ -3,6 +3,7 @@
 import { emitter, usePascalI18n } from '@pascal-app/core'
 import Image from 'next/image'
 import useEditor from '../../../store/use-editor'
+import { useSimpleMode } from '../../../store/use-simple-mode'
 import { visibleScene } from '../../../store/view-layout'
 import { ActionButton } from '@pascal-app/viewer/ui'
 import { FollowPascalToggle } from '@pascal-app/viewer/ui'
@@ -11,6 +12,7 @@ export function CameraActions({ hideOrbit = false }: { hideOrbit?: boolean }) {
   const i18n = usePascalI18n()
   // Orbit stays useful in 2D-only (it spins the synced floorplan view), but
   // top view only tilts the hidden 3D camera — pointless without the canvas.
+  const simple = useSimpleMode((s) => s.simple)
   const is2dOnly = useEditor((s) => visibleScene(s) === '2d')
 
   const goToTopView = () => {
@@ -66,7 +68,7 @@ export function CameraActions({ hideOrbit = false }: { hideOrbit?: boolean }) {
       )}
 
       {/* Follow Pascal */}
-      {!is2dOnly && <FollowPascalToggle />}
+      {!(is2dOnly || simple) && <FollowPascalToggle />}
 
       {/* Top View */}
       {!is2dOnly && (

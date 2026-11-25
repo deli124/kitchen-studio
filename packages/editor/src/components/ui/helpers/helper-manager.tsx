@@ -71,6 +71,7 @@ import {
 import { snapContextOf } from '../../../lib/snapping-mode'
 import { cornerHintRows, useCornerSnapHint } from '../../../store/use-corner-snap-hint'
 import useEditor, { getActiveContinuationContext } from '../../../store/use-editor'
+import { useSimpleMode } from '../../../store/use-simple-mode'
 import useInteractionScope, {
   useActiveHandleDrag,
   useMovingNode,
@@ -588,8 +589,13 @@ export function HelperManager({
     })
   }, [modifiers.command, modifiers.shift, selectedNodes])
 
+  const simple = useSimpleMode((s) => s.simple)
+
   // Helpers are keyboard-driven hints (Esc, R, etc.) — irrelevant on touch.
   if (isMobile) return null
+
+  // In simple mode only a tool in use explains itself.
+  if (simple && mode === 'select' && !activeHandleDrag) return null
 
   // First-person walkthrough has its own HUD; editor shortcut hints (e.g. the
   // Ctrl multi-select hint — Ctrl is crouch there) don't apply while walking.

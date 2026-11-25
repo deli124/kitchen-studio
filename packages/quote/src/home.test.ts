@@ -43,6 +43,7 @@ const brief = (plan: HomeBrief['plan'], scale = 1, extra: Partial<HomeBrief> = {
     furniture: true,
     frontStyle: 'slab',
     handle: 'bar',
+    wardrobeDoors: 'hinged',
     ...extra,
   }
 }

@@ -1,9 +1,9 @@
 'use client'
 
 import {
-  CabinetModuleNode,
+  type AnyNodeId,
+  type CabinetModuleNode,
   type CabinetNode,
-  createSceneApi,
   formatLinearMeasurement,
   runAsSingleSceneHistoryStep,
   usePascalI18n,
@@ -12,20 +12,12 @@ import {
 import { ActionButton } from '@pascal-app/editor'
 import { useViewer } from '@pascal-app/viewer'
 import { useState } from 'react'
-import { applyCabinetModuleInsertion, cabinetModuleForRunInsertion } from './insertion'
+import { addCabinetBeside, planCabinetBeside } from './cabinet-edit'
 import { KITCHEN_ITEM_LABELS } from './kitchen-catalog'
 import { KitchenCollection } from './kitchen-collection'
 import { type CabinetPresetId, cabinetPresetById } from './presets'
-import { moduleMaxX, moduleMinX, planRunModuleInsertion, runWallConstraints } from './run-layout'
-import {
-  bumpCabinetRunLayoutRevision,
-  cabinetModulesForRun,
-  cornerPinnedEndsForRun,
-  runModuleBaseY,
-  syncCornerRunsFromRunSources,
-} from './run-ops'
+import { cabinetModulesForRun } from './run-ops'
 import { planCabinetPresetReflow } from './run-panel'
-import { backAnchoredModuleZ } from './stack'
 
 export function KitchenModuleActions({
   node,
@@ -48,37 +40,11 @@ export function KitchenModuleActions({
   const preset = presetId ? cabinetPresetById(presetId) : null
   const presetLabel = presetId ? i18n._(KITCHEN_ITEM_LABELS[presetId]) : ''
   const patch = preset?.createPatch(run)
-  const module = patch
-    ? cabinetModuleForRunInsertion(
-        CabinetModuleNode.parse({
-          ...patch,
-          parentId: run.id,
-          position: [
-            action === 'left'
-              ? moduleMinX(node) - (patch.width ?? 0.5) / 2
-              : moduleMaxX(node) + (patch.width ?? 0.5) / 2,
-            runModuleBaseY(run),
-            backAnchoredModuleZ(node.position[2], node.depth, patch.depth ?? run.depth),
-          ],
-        }),
-        run,
-      )
-    : null
-  const insertion =
-    module && action !== 'replace'
-      ? planRunModuleInsertion({
-          modules,
-          insertion: module,
-          wallConstraints: runWallConstraints(run, modules, nodes, { widthGrowth: module.width }),
-          fillerIds: new Set(
-            modules
-              .filter((entry) => entry.moduleKind === 'corner-filler')
-              .map((entry) => entry.id),
-          ),
-          preserveEnds: cornerPinnedEndsForRun(modules),
-          anchorInsertionSide: action === 'left' ? 'right' : 'left',
-        })
+  const beside =
+    presetId && (action === 'left' || action === 'right')
+      ? planCabinetBeside({ node, run, side: action, presetId })
       : null
+  const insertion = beside?.plan ?? null
   const replacement =
     patch && action === 'replace'
       ? planCabinetPresetReflow({
@@ -107,12 +73,11 @@ export function KitchenModuleActions({
   }
   const commit = () => {
     if (!(fits && presetId)) return
-    const api = createSceneApi(useScene)
     try {
       runAsSingleSceneHistoryStep(useScene, () => {
         if (action === 'replace') onReplace(presetId)
-        else if (module && insertion?.ok) {
-          const id = applyCabinetModuleInsertion({ module, plan: insertion, run, sceneApi: api })
+        else if (action) {
+          const id = addCabinetBeside(node.id as AnyNodeId, action, presetId)
           if (!id)
             throw new Error(
               i18n._({
@@ -120,8 +85,6 @@ export function KitchenModuleActions({
                 message: 'The kitchen changed. Select an item again to refresh the preview.',
               }),
             )
-          syncCornerRunsFromRunSources({ run: api.get<CabinetNode>(run.id) ?? run, sceneApi: api })
-          bumpCabinetRunLayoutRevision(api, run)
           useViewer.getState().setSelection({ selectedIds: [id] })
         }
       })
@@ -137,7 +100,7 @@ export function KitchenModuleActions({
       )
     }
   }
-  const changedId = action === 'replace' ? node.id : module?.id
+  const changedId = action === 'replace' ? node.id : beside?.module.id
   return (
     <div className="space-y-3 px-1 pb-2">
       <div className="flex gap-2">
