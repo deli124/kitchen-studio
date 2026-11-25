@@ -26,7 +26,14 @@ import { useT } from './lang'
 export const FIELD =
   'h-9 w-full rounded-lg border border-border bg-background px-2.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
 
-type Numeric = 'roomWidth' | 'roomDepth' | 'legLength' | 'ceiling'
+type Numeric =
+  | 'roomWidth'
+  | 'roomDepth'
+  | 'legLength'
+  | 'ceiling'
+  | 'windowFrom'
+  | 'windowWidth'
+  | 'mainStart'
 
 export function KitchenWizard({
   nextNumber,
@@ -46,6 +53,9 @@ export function KitchenWizard({
     roomDepth: String(DEFAULT_BRIEF.roomDepth),
     legLength: String(DEFAULT_BRIEF.legLength),
     ceiling: String(DEFAULT_BRIEF.ceiling),
+    windowFrom: String(DEFAULT_BRIEF.windowFrom),
+    windowWidth: String(DEFAULT_BRIEF.windowWidth),
+    mainStart: String(DEFAULT_BRIEF.mainStart),
   })
   const [name, setName] = useState(
     `${t(shape === 'wardrobe' ? 'plan_wardrobe_only' : 'plan_kitchen')} ${nextNumber}`,
@@ -195,16 +205,44 @@ export function KitchenWizard({
                 numeric('legLength', 'legLength', 1100, 8000)}
               {numeric('ceiling', 'ceiling', 2200, 4000)}
             </div>
-            {(brief.shape === 'L' || brief.shape === 'U') && (
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  checked={brief.legUnderWindow}
-                  className="h-4 w-4 accent-primary"
-                  onChange={(e) => set({ legUnderWindow: e.target.checked })}
-                  type="checkbox"
+            {brief.shape !== 'wardrobe' && (
+              <>
+                <Choice
+                  label={t('windowWall')}
+                  onChange={(windowWall) => set({ windowWall })}
+                  options={[
+                    ['left', t('window_left')],
+                    ...(brief.shape === 'I'
+                      ? []
+                      : ([['leg', t('window_leg')]] as ['leg', string][])),
+                    ['main', t('window_main')],
+                    ['opposite', t('window_opposite')],
+                  ]}
+                  value={
+                    brief.shape === 'I' && brief.windowWall === 'leg' ? 'left' : brief.windowWall
+                  }
                 />
-                {t('legUnderWindow')}
-              </label>
+                {brief.windowWall === 'main' && (
+                  <div className="grid grid-cols-2 gap-3">
+                    {numeric('windowFrom', 'windowFrom', 0, 8000)}
+                    {numeric('windowWidth', 'windowWidth', 300, 4000)}
+                  </div>
+                )}
+                {brief.shape !== 'U' && (
+                  <div className="grid grid-cols-2 items-end gap-3">
+                    <Choice
+                      label={t('doorWall')}
+                      onChange={(doorWall) => set({ doorWall })}
+                      options={[
+                        ['opposite', t('door_opposite')],
+                        ['left', t('door_left')],
+                      ]}
+                      value={brief.doorWall}
+                    />
+                    {numeric('mainStart', 'mainStart', 0, 4000)}
+                  </div>
+                )}
+              </>
             )}
             {brief.shape !== 'wardrobe' && (
               <fieldset className="flex flex-col gap-2">

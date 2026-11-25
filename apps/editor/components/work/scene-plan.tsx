@@ -18,7 +18,7 @@ export function ScenePlan({
   /** Passed when the caller has already taken it off, so it is not done twice. */
   bom?: Takeoff
   label: string
-  /** Writes each base cabinet's width on it. */
+  /** Writes each base cabinet's width on it, and shades where wall units hang above. */
   widths?: boolean
   className?: string
   /** Drawn on top, in millimetres. */
@@ -72,6 +72,21 @@ export function ScenePlan({
             />
           )
         })}
+      {widths &&
+        floor.modules
+          .filter((m) => m.upper)
+          .map((m) => (
+            // Wall units: a pale band along the wall, so the cabinets and their widths still show.
+            <polygon
+              fill="#f4efe6"
+              fillOpacity={0.22}
+              key={`upper-${m.label}`}
+              points={points(m.corners)}
+              stroke="#f4efe6"
+              strokeOpacity={0.45}
+              strokeWidth={10}
+            />
+          ))}
       {floor.modules
         .filter((m) => !m.upper)
         .map((m) => {

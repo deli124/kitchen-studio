@@ -1052,7 +1052,11 @@ describe('side run under the window', () => {
       end: [number, number]
     }[]
   const build = (legUnderWindow: boolean, extra: Partial<KitchenBrief> = {}) => {
-    const graph = buildKitchen({ ...DEFAULT_BRIEF, legUnderWindow, ...extra })
+    const graph = buildKitchen({
+      ...DEFAULT_BRIEF,
+      windowWall: legUnderWindow ? 'leg' : 'left',
+      ...extra,
+    })
     return { graph, quote: buildQuote(graph, SAMPLE_PRICE_BOOK, DEFAULT_PROJECT_OPTIONS) }
   }
 
@@ -1095,5 +1099,111 @@ describe('side run under the window', () => {
           expect(quote.hasErrors).toBe(false)
           expect(quote.takeoff.warnings.filter((w) => w.code === 'unknownMesh')).toEqual([])
         }
+  })
+})
+
+describe('a window in the wall the cabinets stand along', () => {
+  const xOf = (graph: SceneGraphLike, id: string) => {
+    const node = graph.nodes[id]!
+    return (node.position as number[])[0]!
+  }
+  /** What stands on the floor along the main wall, as [left, right, module] in millimetres. */
+  const floor = (graph: SceneGraphLike) => {
+    const quote = buildQuote(graph, SAMPLE_PRICE_BOOK, DEFAULT_PROJECT_OPTIONS)
+    const run = Object.values(graph.nodes).find((n) => n.name === 'Kitchen run')!
+    return {
+      quote,
+      row: quote.takeoff.modules
+        .filter((m) => graph.nodes[m.id]!.parentId === run.id)
+        .map((m) => {
+          const x = Math.round(xOf(graph, m.id) * 1000)
+          const above = (graph.nodes[m.id]!.children ?? []).length > 0
+          return { from: x - m.width / 2, to: x + m.width / 2, module: m, above }
+        }),
+    }
+  }
+  const window = { windowWall: 'main', windowFrom: 1300, windowWidth: 1200 } as const
+  const behind = (r: { from: number; to: number }) => r.from < 2500 - 1 && r.to > 1300 + 1
+
+  test('nothing hangs in front of it, and the hob stands clear of it', () => {
+    const graph = buildKitchen({ ...DEFAULT_BRIEF, shape: 'I', roomWidth: 4200, ...window })
+    const { quote, row } = floor(graph)
+    expect(quote.hasErrors).toBe(false)
+    expect(row.filter(behind).length).toBeGreaterThan(1)
+    for (const r of row.filter(behind)) expect(r.above).toBe(false)
+    // Elsewhere the wall units are still there.
+    expect(row.some((r) => !behind(r) && r.above)).toBe(true)
+    const hob = row.find((r) => r.module.appliances.includes('cooktopInduction'))!
+    expect(behind(hob)).toBe(false)
+    expect(quote.takeoff.appliances.hood).toBe(1)
+    // The window itself is as wide as it was asked for.
+    const node = Object.values(graph.nodes).find((n) => n.type === 'window')!
+    expect(node.width).toBeCloseTo(1.2, 6)
+  })
+
+  test('tall units move out of its way: to the far end, or to the side run', () => {
+    // Straight: the window is at the left end, where the fridge would stand.
+    const straight = floor(
+      buildKitchen({
+        ...DEFAULT_BRIEF,
+        shape: 'I',
+        roomWidth: 4200,
+        windowWall: 'main',
+        windowFrom: 200,
+        windowWidth: 1000,
+      }),
+    )
+    const fridge = straight.row.find((r) => r.module.appliances.includes('fridge'))!
+    expect(fridge.from).toBeGreaterThan(1200 - 1)
+    // With a corner at the far end the fridge goes to the end of the side run instead.
+    const graph = buildKitchen({
+      ...DEFAULT_BRIEF,
+      roomWidth: 3600,
+      roomDepth: 3200,
+      legLength: 3200,
+      windowWall: 'main',
+      windowFrom: 200,
+      windowWidth: 1000,
+    })
+    const corner = floor(graph)
+    expect(corner.quote.hasErrors).toBe(false)
+    expect(corner.quote.takeoff.appliances.fridge).toBe(1)
+    expect(corner.row.some((r) => r.module.appliances.includes('fridge'))).toBe(false)
+    // A window as wide as the wall leaves a fridge nowhere to go in a straight kitchen.
+    expect(() =>
+      buildKitchen({
+        ...DEFAULT_BRIEF,
+        shape: 'I',
+        roomWidth: 3600,
+        windowWall: 'main',
+        windowFrom: 0,
+        windowWidth: 3600,
+      }),
+    ).toThrow(LayoutError)
+    expect(() =>
+      buildKitchen({ ...DEFAULT_BRIEF, windowWall: 'main', windowFrom: 3000, windowWidth: 1200 }),
+    ).toThrow(LayoutError)
+  })
+
+  test('the left end can be kept free, and the door can be in the left wall', () => {
+    const { quote, row } = floor(
+      buildKitchen({ ...DEFAULT_BRIEF, shape: 'I', roomWidth: 4200, mainStart: 900 }),
+    )
+    expect(quote.hasErrors).toBe(false)
+    expect(Math.min(...row.map((r) => r.from))).toBe(900)
+    expect(Math.max(...row.map((r) => r.to))).toBe(4200)
+    // Next to a corner the row still meets the corner, and gives way at its free end.
+    const bent = floor(buildKitchen({ ...DEFAULT_BRIEF, roomWidth: 4270, mainStart: 900 }))
+    expect(bent.quote.hasErrors).toBe(false)
+    expect(Math.min(...bent.row.map((r) => r.from))).toBeGreaterThanOrEqual(900)
+    expect(Math.max(...bent.row.map((r) => r.to))).toBe(4270 - 600)
+    expect(bent.quote.takeoff.modules.some((m) => m.role === 'filler')).toBe(false)
+
+    const graph = buildKitchen({ ...DEFAULT_BRIEF, doorWall: 'left' })
+    const door = Object.values(graph.nodes).find((n) => n.type === 'door')!
+    const wall = graph.nodes[door.wallId as string] as unknown as { start: number[]; end: number[] }
+    // The left wall: both ends at x = -half a wall.
+    expect(wall.start[0]).toBeLessThan(0)
+    expect(wall.end[0]).toBeLessThan(0)
   })
 })

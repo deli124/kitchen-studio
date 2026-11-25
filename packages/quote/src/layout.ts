@@ -49,10 +49,18 @@ export const KitchenBriefSchema = z.object({
   island: z.boolean(),
   wardrobeDoors: z.enum(['hinged', 'sliding', 'mirror']),
   /**
-   * The side run stands under the window, as it does in most flats where the window is at the end
-   * of the room: base cabinets and worktop only, nothing hung on that wall.
+   * Where the window is. `leg`: in the wall of the side run, as in most flats where the window is
+   * at the end of the room; that run is base cabinets and worktop only. `main`: in the wall the
+   * cabinets stand along; nothing is hung and nothing tall stands in front of it.
    */
-  legUnderWindow: z.boolean().default(false),
+  windowWall: z.enum(['left', 'leg', 'main', 'opposite']).default('left'),
+  /** `main` only: from the left corner of that wall to the window, and how wide the window is. */
+  windowFrom: z.number().int().min(0).max(8000).default(900),
+  windowWidth: z.number().int().min(300).max(4000).default(1200),
+  /** `left`: the door is in the left wall, at its far end, instead of opposite the cabinets. */
+  doorWall: z.enum(['opposite', 'left']).default('opposite'),
+  /** Kept free at the left end of the main wall: a door, a pipe or a radiator is there. */
+  mainStart: z.number().int().min(0).max(4000).default(0),
 })
 export type KitchenBrief = z.infer<typeof KitchenBriefSchema>
 
@@ -74,7 +82,11 @@ export const DEFAULT_BRIEF: KitchenBrief = {
   toCeiling: false,
   island: false,
   wardrobeDoors: 'hinged',
-  legUnderWindow: false,
+  windowWall: 'left',
+  windowFrom: 900,
+  windowWidth: 1200,
+  doorWall: 'opposite',
+  mainStart: 0,
 }
 
 const BOARD = 0.016
@@ -101,7 +113,13 @@ type Unit = {
 
 export class LayoutError extends Error {
   constructor(
-    readonly code: 'tooNarrow' | 'tooShallow' | 'islandTooNarrow' | 'islandTooShallow',
+    readonly code:
+      | 'tooNarrow'
+      | 'tooShallow'
+      | 'islandTooNarrow'
+      | 'islandTooShallow'
+      | 'windowInTheWay'
+      | 'windowOffWall',
     /** Smallest length that would work, in mm. */
     readonly needed: number,
   ) {
@@ -227,11 +245,31 @@ const OVEN_TOWER: Unit = {
   },
 }
 
+type Span = [number, number]
+const overlaps = (a: Span, b: Span | null) => b !== null && a[0] < b[1] - 1e-6 && a[1] > b[0] + 1e-6
+const TALL = new Set<CabinetPresetId>(['fridge-single', 'oven-tower'])
+
+type MainPlan = {
+  units: Unit[]
+  /** Where the first unit begins, along the wall. */
+  start: number
+  /** Tall units that found no place on this wall, for the end of the side run. */
+  tallForLeg: Unit[]
+}
+
 /**
- * `end` says what the row meets where it does not meet a corner: with a corner at its right end the
- * strip stands at the left wall, beside the fridge, and otherwise at the right wall.
+ * The row along the main wall. `end` says what it meets where it does not meet a corner: with a
+ * corner at its right end the strip stands at the left wall, beside the fridge, and otherwise at
+ * the right wall. `origin` is where the wall is free from; `window` is a window in this wall.
  */
-function mainUnits(brief: KitchenBrief, length: number, corner: boolean, end: RowEnd): Unit[] {
+function mainUnits(
+  brief: KitchenBrief,
+  length: number,
+  corner: boolean,
+  end: RowEnd,
+  origin = 0,
+  window: Span | null = null,
+): MainPlan {
   const fridge: Unit[] = brief.fridge ? [{ preset: 'fridge-single', width: 0.6, upper: null }] : []
   const tower: Unit[] = brief.oven && brief.ovenTower ? [OVEN_TOWER] : []
   const sink: Unit = { preset: 'sink-base', width: 0.6, upper: 'cabinet' }
@@ -252,39 +290,103 @@ function mainUnits(brief: KitchenBrief, length: number, corner: boolean, end: Ro
           }
         : undefined,
   }
-  const fixed = [...fridge, ...tower, sink, ...dishwasher, hob]
-  const used = fixed.reduce((sum, u) => sum + u.width, 0)
-  // A prep cabinet between sink and hob is not optional.
-  if (length - used < MIN_FILL - 1e-9) throw new LayoutError('tooNarrow', 0)
-  const gap = round(length - used)
-  // The unit next to a corner must be a plain cabinet, so there are two prep cabinets when both
-  // fit, and otherwise the only one goes to the corner side.
-  // Without a corner the same holds from 700 mm: one cabinet would leave the hob against the wall.
-  const two = gap >= (corner ? MIN_FILL * 2 : 0.7) - 1e-9
-  const { widths, strip } = fillRow(gap, end, two ? 2 : 1)
-  const fills = widths.map(baseUnit)
-  const atWall = strip > 0 ? [stripUnit(strip)] : []
-  if (corner && fills.length === 1)
-    return [...atWall, ...fridge, ...tower, sink, ...dishwasher, hob, ...fills]
-  const between = Math.max(1, Math.ceil(fills.length / 2))
-  return [
-    ...(corner ? atWall : []),
-    ...fridge,
-    ...tower,
-    sink,
-    ...dishwasher,
-    ...fills.slice(0, between),
-    hob,
-    ...fills.slice(between),
-    ...(corner ? [] : atWall),
-  ]
+  const tall = [...fridge, ...tower]
+  const spans = (units: Unit[], start: number) => {
+    let x = start
+    return units.map((unit) => {
+      const span: Span = [x, x + unit.width]
+      x += unit.width
+      return { unit, span }
+    })
+  }
+
+  /** The row with the tall units at its start, at its far end, or not in it at all. */
+  const arrange = (tallAt: 'start' | 'end' | 'leg'): MainPlan | null => {
+    const here = tallAt === 'leg' ? [] : tall
+    const fixed = [...here, sink, ...dishwasher, hob]
+    const used = fixed.reduce((sum, u) => sum + u.width, 0)
+    // A prep cabinet between sink and hob is not optional.
+    if (length - used < MIN_FILL - 1e-9) return null
+    const gap = round(length - used)
+    // The unit next to a corner must be a plain cabinet, so there are two prep cabinets when both
+    // fit, and otherwise the only one goes to the corner side.
+    // Without a corner the same holds from 700 mm: one cabinet would leave the hob against the wall.
+    const two = gap >= (corner ? MIN_FILL * 2 : 0.7) - 1e-9
+    const { widths, strip } = fillRow(gap, end, two ? 2 : 1)
+    const fills = widths.map(baseUnit)
+    const atWall = strip > 0 ? [stripUnit(strip)] : []
+    const first = tallAt === 'start' ? here : []
+    const last = tallAt === 'end' ? [...here].reverse() : []
+    const row = (between: number) =>
+      corner && fills.length === 1
+        ? [...atWall, ...first, sink, ...dishwasher, hob, ...fills]
+        : [
+            ...(corner ? atWall : []),
+            ...first,
+            sink,
+            ...dishwasher,
+            ...fills.slice(0, between),
+            hob,
+            ...fills.slice(between),
+            ...last,
+            ...(corner ? [] : atWall),
+          ]
+    // A row that ends with nothing to close stops short of the wall; next to a corner it is the
+    // start that gives way, so the row still meets the corner.
+    const total = row(1).reduce((sum, u) => sum + u.width, 0)
+    const start = round(origin + (corner ? length - total : 0))
+    // The hob goes where no window is behind it, as near the middle of the prep cabinets as it can.
+    const usual = Math.max(1, Math.ceil(fills.length / 2))
+    const most = corner ? Math.max(1, fills.length - 1) : fills.length
+    let best = { between: usual, cost: Number.POSITIVE_INFINITY }
+    for (let between = 1; between <= most; between++) {
+      const at = spans(row(between), start).find((entry) => entry.unit === hob)!
+      const cost = (overlaps(at.span, window) ? 100 : 0) + Math.abs(between - usual)
+      if (cost < best.cost) best = { between, cost }
+    }
+    const units = row(best.between)
+    if (
+      spans(units, start).some(({ unit, span }) => TALL.has(unit.preset) && overlaps(span, window))
+    )
+      return null
+    return { units, start, tallForLeg: tallAt === 'leg' ? tall : [] }
+  }
+
+  // With a corner the far end is the corner, so tall units that the window pushes out go to the
+  // end of the side run instead.
+  const places =
+    tall.length === 0 ? (['start'] as const) : (['start', corner ? 'leg' : 'end'] as const)
+  for (const place of places) {
+    const plan = arrange(place)
+    if (plan) return plan
+  }
+  throw new LayoutError(window ? 'windowInTheWay' : 'tooNarrow', 0)
+}
+
+/** Nothing hangs in front of a window: neither wall units nor the hood. */
+function bareUnderWindow(units: Unit[], start: number, window: Span | null) {
+  let x = start
+  for (const unit of units) {
+    if (overlaps([x, x + unit.width], window)) unit.upper = null
+    x += unit.width
+  }
 }
 
 export type MemoryScene = ReturnType<typeof createMemoryScene>
 
+type Openings = {
+  /** `main` is the wall along z = 0, `leg` the one at x = W. */
+  window: 'left' | 'leg' | 'main' | 'opposite'
+  /** For `main`: where the window is along that wall. */
+  span?: Span
+  door: 'opposite' | 'left'
+  /** Something stands against the right wall, so the door opposite keeps to the left. */
+  legAtRight: boolean
+}
+
 /**
- * Four walls, floor, ceiling, a door opposite the furniture and a window: on the left, or with
- * `windowAtLeg` on the right, above the side run, with its sill clear of the worktop.
+ * Four walls, floor, ceiling, a door and a window. Over cabinets the window sits higher, with its
+ * sill clear of the worktop.
  */
 function addRoom(
   scene: MemoryScene,
@@ -292,7 +394,7 @@ function addRoom(
   D: number,
   height: number,
   name: string,
-  windowAtLeg = false,
+  openings: Openings = { window: 'left', door: 'opposite', legAtRight: false },
 ) {
   const add = <T extends { id: string }>(node: T, parent?: string): T => {
     scene.createNode(node as unknown as AnyNode, parent as AnyNodeId | undefined)
@@ -324,6 +426,7 @@ function addRoom(
     [W + half, D + half],
     [-half, D + half],
   ]
+  // In order: along the cabinets, the right wall, the wall opposite, the left wall.
   const walls = corners.map((start, i) =>
     add(WallNode.parse({ start, end: corners[(i + 1) % 4]!, thickness: WALL, height }), level.id),
   )
@@ -337,23 +440,41 @@ function addRoom(
   add(CeilingNode.parse({ polygon: inside, height }), level.id)
   // Named here so the editor shows "Kitchen" in the user's language instead of "Room 1".
   add(ZoneNode.parse({ name, polygon: inside }), level.id)
-  // Wall-local x runs along the wall from its start.
+  // Wall-local x runs along the wall from its start, which is half a wall outside the room.
+  const doorWall = walls[openings.door === 'left' ? 3 : 2]!
   add(
     DoorNode.parse({
-      position: [Math.min(1, W / 2), 1.05, 0],
-      wallId: walls[2]!.id,
+      position: [
+        openings.door === 'left'
+          ? // At the far end of the left wall, away from the cabinets.
+            half + Math.min(0.75, D / 2)
+          : openings.legAtRight
+            ? // The wall opposite runs from the right corner: keep clear of the side run there.
+              half + Math.max(W - 1, W / 2)
+            : half + Math.min(1, W / 2),
+        1.05,
+        0,
+      ],
+      wallId: doorWall.id,
       width: 0.9,
       height: 2.1,
     }),
-    walls[2]!.id,
+    doorWall.id,
   )
-  const windowWall = walls[windowAtLeg ? 1 : 3]!
+  const overCabinets = openings.window === 'main' || openings.window === 'leg'
+  const windowWall = walls[{ main: 0, leg: 1, opposite: 2, left: 3 }[openings.window]]!
+  const span: Span =
+    openings.window === 'main' && openings.span
+      ? openings.span
+      : openings.window === 'opposite'
+        ? [W / 2 - Math.min(1.5, W * 0.5) / 2, W / 2 + Math.min(1.5, W * 0.5) / 2]
+        : [D / 2 - Math.min(1.5, D * 0.5) / 2, D / 2 + Math.min(1.5, D * 0.5) / 2]
   add(
     WindowNode.parse({
-      position: [D / 2, windowAtLeg ? 1.65 : 1.5, 0],
+      position: [half + (span[0] + span[1]) / 2, overCabinets ? 1.65 : 1.5, 0],
       wallId: windowWall.id,
-      width: Math.min(1.5, D * 0.5),
-      height: windowAtLeg ? 1.3 : 1.4,
+      width: span[1] - span[0],
+      height: overCabinets ? 1.3 : 1.4,
     }),
     windowWall.id,
   )
@@ -361,19 +482,27 @@ function addRoom(
   return { level: level.id, add }
 }
 
+/** The window in the main wall, in metres along it, or null when it is in another wall. */
+function windowSpan(brief: KitchenBrief): Span | undefined {
+  if (brief.windowWall !== 'main') return undefined
+  return [brief.windowFrom / 1000, (brief.windowFrom + brief.windowWidth) / 1000]
+}
+
 /** Builds a furnished kitchen from measurements. Throws LayoutError when it cannot fit. */
 export function buildKitchen(input: KitchenBrief): SceneGraphLike {
   const brief = KitchenBriefSchema.parse(input)
   if (brief.shape === 'wardrobe') return buildWardrobe(brief)
   const scene = createMemoryScene()
-  const { level } = addRoom(
-    scene,
-    brief.roomWidth / 1000,
-    brief.roomDepth / 1000,
-    brief.ceiling / 1000,
-    'Kitchen',
-    brief.legUnderWindow && brief.shape !== 'I',
-  )
+  const W = brief.roomWidth / 1000
+  const side = brief.shape !== 'I'
+  const { level } = addRoom(scene, W, brief.roomDepth / 1000, brief.ceiling / 1000, 'Kitchen', {
+    // A straight kitchen has no side run for the window to be over.
+    window: brief.windowWall === 'leg' && !side ? 'left' : brief.windowWall,
+    span: windowSpan(brief),
+    // In a U the left wall is taken by cabinets too.
+    door: brief.shape === 'U' ? 'opposite' : brief.doorWall,
+    legAtRight: side,
+  })
   addKitchen(scene, level, brief)
   return {
     nodes: scene.nodes as unknown as SceneGraphLike['nodes'],
@@ -390,18 +519,33 @@ export function addKitchen(scene: MemoryScene, level: string, brief: KitchenBrie
   const D = brief.roomDepth / 1000
   const isL = brief.shape === 'L' || brief.shape === 'U'
   const isU = brief.shape === 'U'
-  const mainLength = isU ? W - CORNER * 2 : isL ? W - CORNER : W
+  // A U runs corner to corner, so there is no left end to keep free.
+  const kept = isU ? 0 : brief.mainStart / 1000
+  const mainLength = round((isU ? W - CORNER * 2 : isL ? W - CORNER : W) - kept)
+  const window = windowSpan(brief) ?? null
+  if (window && window[1] > W + 1e-6) throw new LayoutError('windowOffWall', Math.ceil(W * 1000))
   // In a U the tall units stand at the end of the left side, and both corners need a plain cabinet.
   const tall = Number(brief.fridge) + Number(brief.oven && brief.ovenTower)
   const fixed = 0.6 * (2 + (isU ? 0 : tall) + Number(brief.dishwasher)) + MIN_FILL * (isU ? 2 : 1)
-  if (mainLength < fixed - 1e-9)
-    throw new LayoutError('tooNarrow', Math.ceil((fixed + CORNER * (isU ? 2 : isL ? 1 : 0)) * 1000))
-  const legMin = CORNER + LEG_FIRST + (isU ? 0.6 * tall : 0)
+  // A window in the main wall can send the tall units to the side run, which leaves more room.
+  const least = window && isL && !isU ? fixed - 0.6 * tall : fixed
+  if (mainLength < least - 1e-9)
+    throw new LayoutError(
+      'tooNarrow',
+      Math.ceil((least + kept + CORNER * (isU ? 2 : isL ? 1 : 0)) * 1000),
+    )
   const legLength = Math.min(brief.legLength / 1000, D)
-  if (isL && legLength < legMin) throw new LayoutError('tooShallow', Math.ceil(legMin * 1000))
 
   const island = brief.island ? islandAt(W, D, isL, isU) : null
-  const units = isU ? uUnits(brief, mainLength) : mainUnits(brief, mainLength, isL, 'wall')
+  const plan = isU
+    ? uUnits(brief, mainLength, window)
+    : // Where the left end is kept free there is no wall for a strip to close against.
+      mainUnits(brief, mainLength, isL, isL && kept > 0 ? 'free' : 'wall', kept, window)
+  const { units } = plan
+  bareUnderWindow(units, plan.start, window)
+  // Tall units the window pushed off the main wall stand at the end of the side run.
+  const legMin = CORNER + LEG_FIRST + 0.6 * (isU ? tall : plan.tallForLeg.length)
+  if (isL && legLength < legMin) throw new LayoutError('tooShallow', Math.ceil(legMin * 1000))
   // A side run that stops short of the far wall has nothing to close.
   const legEnd: RowEnd = legLength >= D - 1e-6 ? 'wall' : 'free'
   const run = CabinetNode.parse({
@@ -418,10 +562,19 @@ export function addKitchen(scene: MemoryScene, level: string, brief: KitchenBrie
     countertopThickness: WORKTOP,
   })
   scene.createNode(run as unknown as AnyNode, level as AnyNodeId)
-  const modules = placeUnits(scene.api, run, units, isU ? CORNER : 0)
+  const modules = placeUnits(scene.api, run, units, plan.start)
 
   if (isL)
-    addLeg(scene.api, run, modules.at(-1)!, 'right', legLength, [], legEnd, !brief.legUnderWindow)
+    addLeg(
+      scene.api,
+      run,
+      modules.at(-1)!,
+      'right',
+      legLength,
+      plan.tallForLeg,
+      legEnd,
+      brief.windowWall !== 'leg',
+    )
   if (isU)
     addLeg(
       scene.api,
@@ -693,20 +846,26 @@ function widenCornerUpper(api: SceneApi, first: CabinetModuleNode, direction: 1 
 }
 
 /** Between two corners: plain cabinet, sink, dishwasher, the rest, hob, plain cabinet. */
-function uUnits(brief: KitchenBrief, length: number): Unit[] {
-  const units = mainUnits(
+function uUnits(brief: KitchenBrief, length: number, window: Span | null): MainPlan {
+  const plan = mainUnits(
     { ...brief, fridge: false, oven: brief.oven && !brief.ovenTower },
     round(length - MIN_FILL),
     true,
     'held',
+    CORNER + MIN_FILL,
+    window,
   )
-  const last = units.at(-1)!
+  const last = plan.units.at(-1)!
   if (last.preset !== 'base-door' && last.preset !== 'drawer-base')
     throw new LayoutError('tooNarrow', 0)
-  return [
-    { preset: 'base-door', width: MIN_FILL, patch: doorStack(MIN_FILL), upper: 'cabinet' },
-    ...units,
-  ]
+  return {
+    units: [
+      { preset: 'base-door', width: MIN_FILL, patch: doorStack(MIN_FILL), upper: 'cabinet' },
+      ...plan.units,
+    ],
+    start: CORNER,
+    tallForLeg: [],
+  }
 }
 
 const WARDROBE_HEIGHT = 2.4
