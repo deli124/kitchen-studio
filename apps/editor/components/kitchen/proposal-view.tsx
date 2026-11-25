@@ -4,6 +4,7 @@ import { formatDate, formatMoney, formatQty, type MessageKey } from '@kitchen/qu
 import { Box, Check, MessageCircle, Phone } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { CustomerProposal } from '@/lib/proposal-store'
+import { CrewSection } from '../market/crew-section'
 import { LangPicker, useT } from './lang'
 
 /** What a customer sees on a phone: no account, nothing to install. */
@@ -215,6 +216,7 @@ export function ProposalView({
         </div>
         {p.company.address && <p className="kp-dim">{p.company.address}</p>}
       </section>
+      <CrewSection phone="" token={token} />
     </main>
   )
 }

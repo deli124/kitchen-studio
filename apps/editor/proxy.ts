@@ -1,5 +1,5 @@
 import { type NextRequest, NextResponse } from 'next/server'
-import { accountsEnabled, requestSession } from '@/lib/accounts'
+import { accountsEnabled, kindOf, requestSession } from '@/lib/accounts'
 import { editorLocale, LANG_COOKIE, LANG_HEADER, resolveLang } from '@/lib/kitchen-lang'
 import { resolveAuthMode, sessionPrincipal } from '@/lib/self-host-auth'
 import { PASCAL_LOCALE_HEADER } from '@/lib/ui-locale'
@@ -17,7 +17,14 @@ const OPEN_PATHS = new Set([
   '/api/auth/logout',
 ])
 // A customer with an AR code or a proposal is not signed in; the random token in the address is the key.
-const OPEN_PREFIXES = ['/embed/', '/ar/', '/api/kitchen/ar/model/', '/p/', '/api/p/']
+const OPEN_PREFIXES = [
+  '/embed/',
+  '/ar/',
+  '/api/kitchen/ar/model/',
+  '/p/',
+  '/api/p/',
+  '/api/market/files/',
+]
 const SELF_GUARDED_API_PREFIXES = ['/api/scenes', '/api/artifacts']
 
 export function proxy(request: NextRequest) {
@@ -41,9 +48,18 @@ function gateAccounts(request: Request, url: URL): NextResponse | null {
   if (
     pathname === '/login' ||
     pathname === '/api/health' ||
-    ['/join/', '/api/auth/', '/ar/', '/api/kitchen/ar/model/', '/p/', '/api/p/'].some((prefix) =>
-      pathname.startsWith(prefix),
-    )
+    // Asking to join is for people who have no account yet; a supplier's pictures are for everyone.
+    pathname === '/partners' ||
+    pathname === '/api/market/apply' ||
+    [
+      '/join/',
+      '/api/auth/',
+      '/ar/',
+      '/api/kitchen/ar/model/',
+      '/p/',
+      '/api/p/',
+      '/api/market/files/',
+    ].some((prefix) => pathname.startsWith(prefix))
   )
     return null
   const api = pathname.startsWith('/api/')
@@ -57,7 +73,17 @@ function gateAccounts(request: Request, url: URL): NextResponse | null {
   const inside = (...prefixes: string[]) =>
     prefixes.some((p) => pathname === p || pathname.startsWith(`${p}/`))
   const { role } = session.user
-  const allowed = inside('/admin', '/api/admin')
+  // A crew or a supplier has its own desk and nothing of a shop's: no projects, prices or customers.
+  if (kindOf(session.shop) !== 'shop') {
+    if (inside('/partner', '/api/market/me', '/account')) return null
+    if (api) return NextResponse.json({ error: 'forbidden' }, { status: 403 })
+    return NextResponse.redirect(new URL('/partner', request.url))
+  }
+  if (inside('/partner', '/api/market/me')) {
+    if (api) return NextResponse.json({ error: 'forbidden' }, { status: 403 })
+    return NextResponse.redirect(new URL('/', request.url))
+  }
+  const allowed = inside('/admin', '/api/admin', '/api/market/admin')
     ? role === 'admin'
     : inside('/settings', '/setup', '/import', '/embed')
       ? false

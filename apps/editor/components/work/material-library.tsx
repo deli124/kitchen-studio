@@ -7,6 +7,7 @@ import ksItems from '@pascal-app/editor/items/ks'
 import { useState } from 'react'
 import swatches from '@/lib/finish-swatches.json'
 import { useT } from '../kitchen/lang'
+import { SupplierCatalog, useSupplierCatalog } from '../market/supplier-catalog'
 
 type Model = {
   id: string
@@ -27,7 +28,8 @@ export function MaterialLibrary({
   canEdit: boolean
 }) {
   const { lang, t } = useT()
-  const [tab, setTab] = useState<'finishes' | 'models'>('finishes')
+  const [tab, setTab] = useState<'finishes' | 'models' | 'suppliers'>('finishes')
+  const supplied = useSupplierCatalog()
   const [hidden, setHidden] = useState(() => new Set(initial))
   const [failed, setFailed] = useState(false)
   const toggle = async (ref: string) => {
@@ -46,7 +48,7 @@ export function MaterialLibrary({
     <div className="mx-auto max-w-6xl">
       <h1 className="font-semibold text-lg">{t('materialsPage')}</h1>
       <div className="mt-4 mb-5 flex gap-1.5" role="tablist">
-        {(['finishes', 'models'] as const).map((id) => (
+        {(['finishes', 'models', 'suppliers'] as const).map((id) => (
           <button
             aria-selected={tab === id}
             className="rounded-lg border border-border px-4 py-1.5 text-sm hover:bg-accent aria-selected:border-amber-400/60 aria-selected:bg-amber-400/10"
@@ -55,9 +57,19 @@ export function MaterialLibrary({
             role="tab"
             type="button"
           >
-            {t(id === 'finishes' ? 'finishesTab' : 'modelsTab')}{' '}
+            {t(
+              id === 'finishes'
+                ? 'finishesTab'
+                : id === 'models'
+                  ? 'modelsTab'
+                  : 'm_supplierCatalog',
+            )}{' '}
             <span className="text-muted-foreground">
-              {id === 'finishes' ? FINISHES.length : MODELS.length}
+              {id === 'finishes'
+                ? FINISHES.length
+                : id === 'models'
+                  ? MODELS.length
+                  : supplied.length}
             </span>
           </button>
         ))}
@@ -109,6 +121,8 @@ export function MaterialLibrary({
             </section>
           ))}
         </>
+      ) : tab === 'suppliers' ? (
+        <SupplierCatalog products={supplied} />
       ) : (
         (['furniture', 'appliance', 'bathroom', 'kitchen', 'outdoor'] as const).map((category) => (
           <section className="mb-7" key={category}>

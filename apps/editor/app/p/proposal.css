@@ -40,3 +40,21 @@ body:has(.kp) { background: #fbf9f5; }
 .kp-done { display: flex; gap: 12px; align-items: flex-start; font-weight: 600; }
 .kp-done small { font-weight: 400; }
 .kp :focus-visible { outline: 3px solid #8a6424; outline-offset: 2px; }
+/* Crews: who can fit and renovate, and the customer's conversation with each. */
+.kp-crews { margin-top: 28px; }
+.kp-crews > ul { display: flex; flex-direction: column; gap: 14px; margin-top: 12px; }
+.kp-crew { display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 16px; background: #f1ebdf; }
+.kp-about { white-space: pre-line; margin-top: 6px; font-size: 15px; }
+.kp-stars { display: inline-flex; vertical-align: -3px; color: #8a6424; }
+.kp-deal, .kp-word { display: flex; flex-direction: column; gap: 12px; }
+.kp-word label { display: flex; flex-direction: column; gap: 4px; flex: 1 1 140px; font-size: 14px; color: #4a453d; }
+.kp-word input, .kp-word textarea { padding: 10px 12px; border: 1px solid #bbb0a0; border-radius: 10px; background: #fff; color: #1c1a17; font-size: 16px; font-family: inherit; }
+.kp-word input { height: 46px; padding-block: 0; }
+.kp-row { display: flex; flex-wrap: wrap; gap: 10px; }
+.kp-thread { display: flex; flex-direction: column; gap: 8px; }
+.kp-thread li { align-self: flex-start; max-width: 88%; padding: 8px 12px; border-radius: 14px; background: #fff; overflow-wrap: anywhere; }
+.kp-thread li.kp-mine { align-self: flex-end; background: #e3d9c4; }
+.kp-thread small { display: block; color: #6b6459; font-size: 12px; }
+.kp-link { align-self: flex-start; color: #6b6459; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; min-height: 44px; }
+.kp-rate { display: flex; gap: 4px; color: #8a6424; }
+.kp-rate button { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; }

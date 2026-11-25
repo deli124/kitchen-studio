@@ -4,9 +4,10 @@
 // `<ClientBootstrap>` in `app/(studio)/layout.tsx` — no per-page side-effect
 // import here.
 import type { SceneGraphLike } from '@kitchen/quote'
-import { type MessageDescriptor, usePascalI18n, useScene } from '@pascal-app/core'
+import { type AssetInput, type MessageDescriptor, usePascalI18n, useScene } from '@pascal-app/core'
 import {
   applySceneGraphToEditor,
+  CATALOG_ITEMS,
   Editor,
   ItemsPanel,
   type SceneGraph,
@@ -50,6 +51,7 @@ import { useT } from './kitchen/lang'
 import { LiveQuoteProvider } from './kitchen/live-quote'
 import { QuotePanel } from './kitchen/quote-panel'
 import { KitchenCommands } from './kitchen-browser'
+import { useSupplierCatalog } from './market/supplier-catalog'
 import { PaintPanel } from './paint-panel'
 import { EditorViewerToolbarLeft, EditorViewerToolbarRight } from './viewer-toolbar'
 
@@ -70,7 +72,36 @@ export interface SceneMeta {
 // so the item source chips and tag filters add nothing — drop them and keep
 // the panel to plain categories.
 function EditorItemsPanel() {
-  return <ItemsPanel showSourceFilter={false} showTagFilters={false} />
+  const supplied = useSupplierCatalog()
+  // What suppliers sell stands in the same list as the built-in furniture, named after who sells it.
+  const items = useMemo(
+    () =>
+      supplied.length === 0
+        ? undefined
+        : [
+            ...CATALOG_ITEMS,
+            ...supplied
+              .filter((product) => product.modelUrl && product.shape === 'object')
+              .map(
+                (product): AssetInput => ({
+                  id: `market-${product.id}`,
+                  category:
+                    product.category === 'sanitary'
+                      ? 'bathroom'
+                      : product.category === 'hardware' || product.category === 'worktop'
+                        ? 'kitchen'
+                        : 'furniture',
+                  name: `${product.name} · ${product.supplier.name}`,
+                  thumbnail: product.photoUrl ?? '/icons/couch.webp',
+                  src: product.modelUrl!,
+                  dimensions: [product.width / 1000, product.height / 1000, product.depth / 1000],
+                  tags: ['supplier'],
+                }),
+              ),
+          ],
+    [supplied],
+  )
+  return <ItemsPanel items={items} showSourceFilter={false} showTagFilters={false} />
 }
 
 const SIDEBAR_TABS: (Omit<SidebarTab, 'label'> & {

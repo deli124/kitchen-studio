@@ -24,7 +24,7 @@ const KNOWN = [
   'forbidden',
 ]
 
-type NewAccount = { url: string; login: string; password: string }
+export type NewAccount = { url: string; login: string; password: string }
 
 async function post(
   url: string,
@@ -279,7 +279,7 @@ export function SignOutEverywhere() {
 }
 
 /** A new login and password, ready to pass on. Shown once: only a hash is kept. */
-function AccountCard({ account, title }: { account: NewAccount; title: string }) {
+export function AccountCard({ account, title }: { account: NewAccount; title: string }) {
   const { t } = useT()
   const [copied, setCopied] = useState(false)
   const text = t('accountText', { u: account.url, l: account.login, p: account.password })
@@ -323,7 +323,7 @@ function AccountCard({ account, title }: { account: NewAccount; title: string })
 }
 
 /** Sends one change and keeps the account it may hand back. */
-function useAccountAction(url: string) {
+export function useAccountAction(url: string) {
   const router = useRouter()
   const problem = useProblem()
   const [error, setError] = useState<string | null>(null)

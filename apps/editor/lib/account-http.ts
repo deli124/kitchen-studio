@@ -63,6 +63,20 @@ export function allowProposalAnswer(request: Request, token: string, now = Date.
   return byAddress && byLink
 }
 
+/** Asking to join: a handful of tries from one place, so the list an administrator reads stays short. */
+export function allowJoinRequest(request: Request, now = Date.now()): boolean {
+  forgetOld(now)
+  return take(`mj:${addressOf(request)}`, 6, now)
+}
+
+/** A customer writing to crews: generous for a conversation, tight for a script. */
+export function allowCustomerWord(request: Request, token: string, now = Date.now()): boolean {
+  forgetOld(now)
+  const byAddress = take(`mw:${addressOf(request)}`, 120, now)
+  const byLink = take(`ml:${token}`, 60, now)
+  return byAddress && byLink
+}
+
 /** Opening a page is counted, but not endlessly. */
 export function allowProposalView(request: Request, now = Date.now()): boolean {
   forgetOld(now)

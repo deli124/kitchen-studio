@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { headers } from 'next/headers'
+import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { AppCard } from '@/components/app-shell'
 import { AccountLogin } from '@/components/kitchen/account-forms'
@@ -33,6 +34,11 @@ export default async function LoginPage({
           <LangPicker />
         </div>
         <AccountLogin next={safeNextPath(next, origin)} />
+        <p className="mt-5 text-center text-muted-foreground text-xs">
+          <Link className="underline-offset-2 hover:underline" href="/partners">
+            {t('m_becomePartner')}
+          </Link>
+        </p>
       </AppCard>
     )
   }
