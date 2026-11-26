@@ -271,6 +271,24 @@ cd gpu-server && pip install -r requirements.txt && AI_SERVER_TOKEN=长随机串
 主程序加两个环境变量：`AI_SERVER_URL`、`AI_SERVER_TOKEN`。不设置时不显示 AI 那一栏，其他功能不受影响。
 只有点"生成"时，才会把效果图和文字发给你自己的 GPU 服务器，不发客户姓名、电话、价格。
 
+## 检查和发布
+
+改完代码，按这个顺序，前一步不过就不用跑后一步：
+
+```bash
+bash scripts/check.sh      # 规范、类型、单元测试，约 1.5 分钟
+bash deploy/build.sh       # 打包，约 3 分钟；失败时不会留下旧包
+bash scripts/e2e.sh        # 用真浏览器把主要流程走一遍，约 4 分钟；加 --slow 再跑效果图和漫游
+bash scripts/verify.sh     # 上面三步加权限安全测试，一条命令全跑
+```
+
+- 每个包都有名字：提交号（改过没提交的带 `+`）加打包时间，写在 `deploy/out/BUILD`，运行中的程序在 `/api/health` 的 `build` 里报出来。
+  `deploy/push.sh` 上传后会核对线上报的名字和刚打的包是不是同一个，不是就提醒"可能还在跑旧版"。
+- `scripts/e2e.sh` 只测包，不测工作目录；包和 `BUILD` 对不上就拒绝跑。
+- 这几个脚本都在 `/tmp` 的副本里跑，所以文件夹名里的中文和空格不再造成假失败。
+- 浏览器场景在 `e2e/scenarios.mjs`：厨房向导到报价、施工图和 CAD、装修施工报价、铺材质和上传素材、BIM 导出，
+  以及慢的两项（效果图、整套漫游到客户手机端）。失败时的截图在 `e2e/out/`。需要本机装了 Google Chrome。
+
 ## 代码在哪
 
 | 位置 | 内容 |

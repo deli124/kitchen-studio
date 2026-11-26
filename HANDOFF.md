@@ -101,14 +101,16 @@ Kitchen Studio：给哈萨克斯坦/中亚定制家具店用的设计 + 报价�
 
 - 命令前先 `export PATH="$PWD/.tools/node_modules/.bin:$PATH"`，git 提交钩子也靠它。
 - 改 `packages/{core,viewer,nodes}` 后要在各自目录 `bun run build`；`editor`、`quote` 直接用源码。
-- 路径有中文：`packages/core` 5 项、`apps/editor` 2 项测试会失败，其他必须全过。
+- 路径有中文会让一些工具和测试假失败。所以检查、打包、回归都在 `/tmp` 的副本里跑：`bash scripts/check.sh` 必须全绿，没有"已知会失败"的项了
+  （以前记的类型 2 处、`apps/editor` 2 项、viewer 1 项，都是路径造成的，在副本里全过）。
 - 改账号、存储、接口后必须跑 `bun scripts/accounts-e2e.ts <解包后的运行目录> <node>`，2026-11-26 第十四轮后 1056 项全过（含门店素材、全景备注、16 张图的检查）。
 - zod 4 里 `.default()` 的字段再 `.partial()` 会带回默认值，曾经清空收款记录。
-- Next 构建不检查类型，`apps/editor` 要自己跑 `bunx tsc --noEmit`（`PageProps` 两条报错是正常的）。
+- Next 构建不检查类型，类型由 `scripts/check.sh` 查（它先跑 `next typegen`，所以 `PageProps` 不再报错）。
 - WebGPU 截图要用有界面的 Chrome（Playwright + CDP），无头模式是黑的。
 - 量帧率前先看电量：这台 Mac 电量低时连首页也只有 30 帧，量不出真实帧率。
   浏览器被限到 30 帧时，`adaptive-resolution.tsx` 降两档不见快就恢复清晰度，不再一路降到 0.75。
-- 走查脚本在临时目录里，重启会丢：用 Playwright 开有界面的 Chrome，从首页点到带三档的报价单，共 9 次点击、5 个输入框。
+- 界面回归在仓库的 `e2e/` 里，`bash scripts/e2e.sh` 跑（测的是 `deploy/out` 的包，不是工作目录）。发布前一条命令：`bash scripts/verify.sh`。
+  `deploy/build.sh` 失败时会先删掉旧包；每个包有名字（`deploy/out/BUILD`，运行时在 `/api/health` 的 `build`）。
 - `packages/viewer` 的 `live-walkthrough-controller.test.tsx` 有 1 项失败，和我们的改动无关（没查原因）。
 - 预览浏览器读不了 ~/Desktop：先 `cp -Rc` 到临时目录再跑。临时目录重启会清空。
 
