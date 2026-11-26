@@ -125,6 +125,6 @@ export const config = {
   // live, never by a file extension, since dynamic route segments accept dots.
   // Keep this in sync with the folders in `public/`.
   matcher: [
-    '/((?!_next/|favicon\\.ico$|(?:decoders|fonts|icons|items|material|oidn)/|[^/]+\\.svg$).*)',
+    '/((?!_next/|favicon\\.ico$|(?:decoders|fonts|icons|items|material|ocr|oidn)/|[^/]+\\.svg$).*)',
   ],
 }

@@ -109,25 +109,33 @@ node scripts/backup.mjs data 备份文件夹 14
 读法在 `packages/quote/src/plan-read.ts`（`readPlan`）和 `room-finder.ts`（`bridgeGaps`），和基准跑分用的是同一套；
 在 48 套真实的开发商户型图上，现在大约一半的房间能被正确分出来（见 `ROADMAP.md`），所以生成后一定要看一遍、缺的隔墙手动补。
 
-**读图上的字（可选，按量付费）。** 开发商的户型图上每个房间都印着名字和面积。服务器配了 `ANTHROPIC_API_KEY` 后，
-对话框一打开就把图发给 Anthropic 的视觉模型读这些字，读到两个以上的室内房间时：
+**读图上的字（默认在浏览器里读，免费）。** 开发商的户型图上每个房间都印着名字和面积。对话框一打开，
+就在用户自己的浏览器里读这些字（PaddleOCR 的移动版模型，跑在 onnxruntime-web 上），**图不离开浏览器，不花钱**。
+第一次打开要下载约 28 MB 的模型和运行库（应用自己提供，不访问别的网站），之后浏览器会缓存；读一张图普通笔记本上约 3 秒。
+读到两个以上的室内房间时：
 
 - 不用再点两下标长度，比例直接按印的面积算出来（自己标了长度就以自己标的为准）；
 - 一个房间里落了两个名字，说明中间的墙没读出来，按两边的面积补一道，在图上画成红色虚线——位置是推出来的，没有门，要自己核对；
 - 生成的房间直接叫"厨房""卧室"等，接着点"自动设计"就按这个用途布置。
 
-设置写在服务器的 `/etc/kitchen.env`，改完 `sudo systemctl restart kitchen`：
+读不出字时对话框会直说，这时照旧标一段已知长度，房间用途在自动设计里自己选。
+在 48 套基准户型上，它读回了 macOS 系统识别结果里 94% 的房间标注（见 `ROADMAP.md`）。认俄文、哈萨克文、英文和数字，不认中文。
+模型文件、来源、许可和校验值见 `apps/editor/public/ocr/README.md`；代码在 `apps/editor/lib/plan-ocr.ts`（读字）、
+`packages/quote/src/print-words.ts`（把名字和面积配对，基准用的是同一个函数）和 `packages/quote/src/plan-labels.ts`（拿到标签之后怎么用）。
+
+**付费模型做后备（可选）。** 浏览器里读到的室内房间不足两个、并且服务器配了 `ANTHROPIC_API_KEY` 时，
+才把图发给 Anthropic 的视觉模型再读一次。设置写在服务器的 `/etc/kitchen.env`，改完 `sudo systemctl restart kitchen`：
 
 | 变量 | 作用 | 默认 |
 |---|---|---|
-| `ANTHROPIC_API_KEY` | 不设就不读字，其他功能不受影响 | 空 |
+| `ANTHROPIC_API_KEY` | 不设就只在浏览器里读，其他功能不受影响 | 空 |
 | `PLAN_READER_MODEL` | 用哪个模型 | `claude-opus-5-5` |
 | `PLAN_READER_EFFORT` | 模型花多少力气：`low` / `medium` / `high` | `medium` |
 | `PLAN_READER_DAILY` | 每天最多读几张，到数就停，防止费用失控 | 200 |
 
 每读一张，服务日志里有一行 `[plan-print] 模型 in … out …`（输入和输出的 token 数），费用按它算。
 **发出去的只有那张户型图**，不带店名、客户、价格；图会经过 Anthropic 的服务器，介意的客户图不要开这个功能。
-代码在 `apps/editor/lib/plan-print-server.ts`（服务端）和 `packages/quote/src/plan-labels.ts`（拿到标签之后怎么用）。
+代码在 `apps/editor/lib/plan-print-server.ts`。
 
 ## 导入 CAD 户型（DXF）
 

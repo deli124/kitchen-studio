@@ -76,3 +76,5 @@ og-test
 /demo/out
 /benchmark/plans/
 /benchmark/out/
+# Python writes these next to a script that another imports
+__pycache__/

@@ -41,6 +41,18 @@ const labels = JSON.parse(readFileSync(join(root, 'labels.json'), 'utf8')) as Re
   string,
   Label[]
 >
+/**
+ * What the reading is given as the plan's print. By default the answers themselves; with
+ * BENCH_LABELS_IN=<file> (same shape) what another reader made of the pictures, while the plans
+ * are still held to benchmark/labels.json. Where it read fewer than two rooms of a plan, the plan
+ * is read without the print at a scale someone measured, as the app does then.
+ */
+const given = process.env.BENCH_LABELS_IN
+  ? (JSON.parse(readFileSync(resolve(process.env.BENCH_LABELS_IN), 'utf8')) as Record<
+      string,
+      Label[]
+    >)
+  : labels
 /** What a printed name allows a room to be taken for. Balconies and loggias are not rooms here. */
 const MEANS: Record<string, RoomKind[]> = {
   kitchenLiving: ['kitchenLiving'],
@@ -219,68 +231,78 @@ for (const plan of plans) {
           width * scale,
           height * scale,
         )
-        // Once more, reading the plan with its print. The scale first, then the walls again at
-        // that scale, then the walls that two names in one room say are missing.
-        const {
-          metersPerPixel: by,
-          walls: lines,
-          added,
-          seal,
-          labels: placed,
-        } = printedPlan(
-          reader,
-          printed as PrintedLabel[],
-          width,
-          height,
-          // As in the app, where no catalogue says how large the flat is: its printed rooms do.
-          areaScale(reader, printedArea(printed), drawnExtent(gray, width, height), SEAL),
-          { seal: SEAL },
-        )
-        const all = [...lines, ...added]
-        const scene2 = planScene(all, 2.7, seal)
-        const drawn2 = drawnRooms(scene2)
-        const named = placed.filter((label) => label.kind !== 'outside')
-        const uses = Object.fromEntries(
-          drawn2.map((room) => {
-            const polygon = scene2.nodes[room.id]!.polygon as [number, number][]
-            const own = named.filter((label) => within(polygon, label.at[0], label.at[1]))
-            return [room.id, (own.length === 1 ? labelUse(own[0]!) : null) ?? room.kind]
-          }),
-        )
-        const design2 = autoDesign(scene2, uses, assets, names)
-        const priced =
-          design2.done.length > 0 &&
-          !buildQuote(design2.graph, SAMPLE_PRICE_BOOK, DEFAULT_PROJECT_OPTIONS).hasErrors
-        row.withPrint = {
-          ...against(
-            outlined(scene2, drawn2, uses),
-            design2.done,
-            printed,
-            width * by,
-            height * by,
-          ),
-          priced,
-        }
-        if (process.env.BENCH_DUMP) {
-          writeFileSync(
-            join(out, 'gray', `${plan.id}.print.walls.json`),
-            JSON.stringify({ metersPerPixel: by, width, height, walls: all }),
+        const input = (given[String(plan.id)] ?? []).filter((label) => label.area > 0)
+        if (input.filter((label) => label.kind !== 'outside').length < 2) {
+          row.withPrint = {
+            ...row.printed,
+            priced:
+              design.done.length > 0 &&
+              !buildQuote(design.graph, SAMPLE_PRICE_BOOK, DEFAULT_PROJECT_OPTIONS).hasErrors,
+          }
+        } else {
+          // Once more, reading the plan with its print. The scale first, then the walls again at
+          // that scale, then the walls that two names in one room say are missing.
+          const {
+            metersPerPixel: by,
+            walls: lines,
+            added,
+            seal,
+            labels: placed,
+          } = printedPlan(
+            reader,
+            input as PrintedLabel[],
+            width,
+            height,
+            // As in the app, where no catalogue says how large the flat is: its printed rooms do.
+            areaScale(reader, printedArea(input), drawnExtent(gray, width, height), SEAL),
+            { seal: SEAL },
           )
-          writeFileSync(
-            join(out, 'gray', `${plan.id}.print.design.json`),
-            JSON.stringify({
-              rooms: drawn2.map((room) => ({
-                ...room,
-                kind: uses[room.id],
-                polygon: scene2.nodes[room.id]?.polygon,
-                done: design2.done.includes(room.id),
-                skipped: design2.skipped.find((skip) => skip.id === room.id)?.reason,
-              })),
-              items: Object.values(design2.graph.nodes)
-                .filter((node) => node.type === 'item' || node.type === 'cabinet')
-                .map((node) => node.position),
+          const all = [...lines, ...added]
+          const scene2 = planScene(all, 2.7, seal)
+          const drawn2 = drawnRooms(scene2)
+          const named = placed.filter((label) => label.kind !== 'outside')
+          const uses = Object.fromEntries(
+            drawn2.map((room) => {
+              const polygon = scene2.nodes[room.id]!.polygon as [number, number][]
+              const own = named.filter((label) => within(polygon, label.at[0], label.at[1]))
+              return [room.id, (own.length === 1 ? labelUse(own[0]!) : null) ?? room.kind]
             }),
           )
+          const design2 = autoDesign(scene2, uses, assets, names)
+          const priced =
+            design2.done.length > 0 &&
+            !buildQuote(design2.graph, SAMPLE_PRICE_BOOK, DEFAULT_PROJECT_OPTIONS).hasErrors
+          row.withPrint = {
+            ...against(
+              outlined(scene2, drawn2, uses),
+              design2.done,
+              printed,
+              width * by,
+              height * by,
+            ),
+            priced,
+          }
+          if (process.env.BENCH_DUMP) {
+            writeFileSync(
+              join(out, 'gray', `${plan.id}.print.walls.json`),
+              JSON.stringify({ metersPerPixel: by, width, height, walls: all }),
+            )
+            writeFileSync(
+              join(out, 'gray', `${plan.id}.print.design.json`),
+              JSON.stringify({
+                rooms: drawn2.map((room) => ({
+                  ...room,
+                  kind: uses[room.id],
+                  polygon: scene2.nodes[room.id]?.polygon,
+                  done: design2.done.includes(room.id),
+                  skipped: design2.skipped.find((skip) => skip.id === room.id)?.reason,
+                })),
+                items: Object.values(design2.graph.nodes)
+                  .filter((node) => node.type === 'item' || node.type === 'cabinet')
+                  .map((node) => node.position),
+              }),
+            )
+          }
         }
       }
       // And what became of it: every room's outline, its use, and where the furniture stands.

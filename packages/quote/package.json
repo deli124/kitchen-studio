@@ -22,6 +22,7 @@
     "./plan-trace": "./src/plan-trace.ts",
     "./plan-read": "./src/plan-read.ts",
     "./plan-labels": "./src/plan-labels.ts",
+    "./print-words": "./src/print-words.ts",
     "./room-finder": "./src/room-finder.ts",
     "./proposal": "./src/proposal.ts",
     "./types": "./src/types.ts"

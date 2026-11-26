@@ -174,14 +174,17 @@ export function PlanDialog({
             <X className="h-4 w-4" />
           </button>
         </div>
-        <p className="text-sm">
+        <p className="text-sm" data-testid="plan-status">
           {bySize && mark.length === 0
             ? t('h_printSized', { n: read.rooms.length })
             : t(
                 mark.length === 0
                   ? print === null
                     ? 'h_printReading'
-                    : 'h_markFirst'
+                    : // Read, and nothing came of it: said, so the person knows why it is theirs to do.
+                      print.length === 0
+                      ? 'h_printNone'
+                      : 'h_markFirst'
                   : mark.length === 1
                     ? 'h_markSecond'
                     : metersPerPixel === null

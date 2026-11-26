@@ -270,6 +270,67 @@ export const scenarios = {
     await page.screenshot({ path: join(OUT, 'print-built.png') })
   },
 
+  /**
+   * The same flat with its rooms' names and areas written on it in Russian, read in the browser by
+   * the app's own reader: nothing is intercepted and nothing leaves the page. Nobody measures
+   * anything, and the rooms come out named.
+   */
+  async ocr({ page, check }, base) {
+    await page.goto(base, { waitUntil: 'networkidle' })
+    await page.locator('[data-start=blank]').click()
+    await page.locator('dialog[open] button', { hasText: '创建' }).click()
+    await page.waitForURL(/\/project\//, { timeout: 90_000 })
+    await page.waitForSelector('[data-surface=icon-rail]', { timeout: 90_000 })
+    await sleep(6000)
+    const id = new URL(page.url()).pathname.split('/').pop()
+    let asked = 0
+    page.on('request', (request) => request.url().includes('/api/kitchen/plan-print') && request.method() === 'POST' && asked++)
+    const png = await page.evaluate(async () => {
+      const canvas = document.createElement('canvas')
+      canvas.width = 1000
+      canvas.height = 800
+      const context = canvas.getContext('2d')
+      context.fillStyle = '#fff'
+      context.fillRect(0, 0, 1000, 800)
+      context.fillStyle = '#111'
+      const bars = [
+        [150, 200, 250, 220], [410, 200, 600, 220], [740, 200, 850, 220],
+        [150, 580, 300, 600], [390, 580, 650, 600], [740, 580, 850, 600],
+        [150, 200, 170, 600], [830, 200, 850, 600],
+      ]
+      for (const [x0, y0, x1, y1] of bars) context.fillRect(x0, y0, x1 - x0, y1 - y0)
+      // As a developer prints them: the name, and the area under it.
+      context.font = '600 26px Arial, Helvetica, sans-serif'
+      context.textAlign = 'center'
+      for (const [name, area, x] of [['Кухня', '11,9', 335], ['Спальня', '11,8', 665]]) {
+        context.fillText(name, x, 385)
+        context.fillText(area, x, 422)
+      }
+      const blob = await new Promise((done) => canvas.toBlob(done, 'image/png'))
+      return [...new Uint8Array(await blob.arrayBuffer())]
+    })
+    await page.locator('[data-surface=icon-rail] button', { hasText: '户型' }).click()
+    await page.locator('[data-testid=plan-file]').setInputFiles({ name: 'flat.png', mimeType: 'image/png', buffer: Buffer.from(png) })
+    await page.waitForSelector('[data-testid=plan-picture]', { timeout: 20_000 })
+    // The models are fetched from the app the first time: give the reading its time.
+    await page.waitForFunction(() => /\d/.test(document.querySelector('[data-testid=plan-found]')?.textContent ?? '') && !/正在读/.test(document.querySelector('[data-testid=plan-status]')?.textContent ?? ''), null, { timeout: 90_000 })
+    const status = await page.locator('[data-testid=plan-status]').innerText()
+    check('the dialog read the two rooms off the picture itself and sized the plan by them', status.includes('2 个房间'), status)
+    const found = await page.locator('[data-testid=plan-found]').innerText()
+    check('with nothing measured it reads four walls, two doors, two windows, and adds a wall', (found.match(/\d+/g) ?? []).join() === '4,2,2,1', found)
+    await page.screenshot({ path: join(OUT, 'ocr-read.png') })
+    await page.locator('button', { hasText: '生成墙' }).click()
+    await sleep(8000)
+    const nodes = Object.values((await savedScene(page, id)).graph.nodes)
+    const walls = nodes.filter((node) => node.type === 'wall')
+    const long = walls.map((wall) => Math.hypot(wall.end[0] - wall.start[0], wall.end[1] - wall.start[1])).sort((a, b) => b - a)[0]
+    check('five walls stand, at the size the printed areas give, within a tenth', walls.length === 5 && Math.abs(long / 6.8 - 1) < 0.1, [walls.length, long])
+    const rooms = nodes.filter((node) => node.type === 'zone').map((zone) => zone.name).sort()
+    check('and the rooms are called what the print says', rooms.join() === ['卧室', '厨房'].sort().join(), rooms)
+    check('the picture was never sent to be read', asked === 0, asked)
+    await page.screenshot({ path: join(OUT, 'ocr-built.png') })
+  },
+
   async auto({ page, check }, base) {
     const source = await newHome(page, base)
     // The same flat as it would have been drawn: walls, doors, windows and unnamed rooms.

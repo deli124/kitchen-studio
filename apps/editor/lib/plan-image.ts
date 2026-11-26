@@ -8,8 +8,10 @@ import {
 } from '@kitchen/quote/plan-labels'
 import { drawnExtent, readPlan } from '@kitchen/quote/plan-read'
 import type { TracedWall } from '@kitchen/quote/plan-trace'
+import { printWords } from '@kitchen/quote/print-words'
 import { bridgeGaps } from '@kitchen/quote/room-finder'
 import { type GuideNode, generateId } from '@pascal-app/core'
+import { createPlanOcr, type Ort, type PlanOcr, readPlanWords } from './plan-ocr'
 import { type PlanPrint, readingSize } from './plan-print'
 
 /** Wide enough to read a wall by, small enough to store and to trace in a moment. */
@@ -55,26 +57,94 @@ export async function planJpeg(file: Blob): Promise<Blob> {
   return jpeg((await draw(file, within(STORED_SIDE))).canvas, 0.86)
 }
 
+/** Where the reader's runtime and models are served from: the app's own files, nothing outside. */
+const OCR = '/ocr/'
+/** The longest side a picture is read at: the detector enlarges small ones itself, up to this. */
+const READ_SIDE = 2560
+let reader: Promise<PlanOcr> | null = null
+
 /**
- * The rooms printed on a plan's picture: names, areas and where each label stands. Read on the
- * server, where that is set up; none where it is not, or when the reading fails. The plan is
- * then read by its lines alone, as it always could be.
+ * The browser's own reader, loaded the first time a plan is read (28 MB, then cached by the
+ * browser) and kept for the page. One thread: the page is not cross-origin isolated.
+ */
+function localReader(): Promise<PlanOcr> {
+  reader ??= (async () => {
+    const url = `${OCR}ort.wasm.min.mjs`
+    const ort = (await import(/* webpackIgnore: true */ /* turbopackIgnore: true */ url)) as Ort & {
+      env: { wasm: { wasmPaths: string; numThreads: number }; logLevel: string }
+    }
+    ort.env.wasm.wasmPaths = OCR
+    ort.env.wasm.numThreads = 1
+    // The converted models carry unused weights the runtime reports as it drops them: not faults.
+    ort.env.logLevel = 'error'
+    const get = async (name: string) => {
+      const response = await fetch(`${OCR}${name}`)
+      if (!response.ok) throw new Error(`${name}: ${response.status}`)
+      return response
+    }
+    const [det, rec, dict] = await Promise.all([
+      get('ppocrv5-mobile-det.onnx').then(async (r) => new Uint8Array(await r.arrayBuffer())),
+      get('ppocrv5-mobile-cyrillic-rec.onnx').then(
+        async (r) => new Uint8Array(await r.arrayBuffer()),
+      ),
+      get('ppocrv5-cyrillic-dict.txt').then((r) => r.text()),
+    ])
+    return createPlanOcr(ort, det, rec, dict, {
+      executionProviders: ['wasm'],
+      logSeverityLevel: 3,
+    })
+  })()
+  reader.catch(() => {
+    reader = null
+  })
+  return reader
+}
+
+/** The rooms printed on the picture, read in the browser: nothing leaves the page, nothing is paid. */
+async function readHere(picture: Blob): Promise<PlanPrint['labels']> {
+  const ocr = await localReader()
+  const { canvas, context } = await draw(picture, within(READ_SIDE))
+  const pixels = context.getImageData(0, 0, canvas.width, canvas.height)
+  return printWords(await readPlanWords(ocr, pixels))
+}
+
+/** The same from the paid reading model, where the server has one set up; none otherwise. */
+async function readOnServer(picture: Blob): Promise<PlanPrint['labels']> {
+  const asked = await fetch('/api/kitchen/plan-print', { cache: 'no-store' })
+  if (!asked.ok || !((await asked.json()) as { available?: boolean }).available) return []
+  const { canvas } = await draw(picture, ({ width, height }) => readingSize(width, height))
+  const response = await fetch('/api/kitchen/plan-print', {
+    method: 'POST',
+    headers: { 'Content-Type': 'image/jpeg' },
+    body: await jpeg(canvas, 0.9),
+  })
+  if (!response.ok) return []
+  return ((await response.json()) as Partial<PlanPrint>).labels ?? []
+}
+
+const indoors = (labels: PlanPrint['labels']) =>
+  labels.filter((label) => label.kind !== 'outside').length
+
+/**
+ * The rooms printed on a plan's picture: names, areas and where each label stands. Read in the
+ * browser first, for nothing. Only where that finds fewer than two rooms, and the server has the
+ * paid model set up, is the picture sent there. None when neither reads anything: the plan is then
+ * read by its lines alone, as it always could be.
  */
 export async function planPrint(picture: Blob): Promise<PlanPrint['labels']> {
+  let here: PlanPrint['labels'] = []
   try {
-    const asked = await fetch('/api/kitchen/plan-print', { cache: 'no-store' })
-    if (!asked.ok || !((await asked.json()) as { available?: boolean }).available) return []
-    const { canvas } = await draw(picture, ({ width, height }) => readingSize(width, height))
-    const response = await fetch('/api/kitchen/plan-print', {
-      method: 'POST',
-      headers: { 'Content-Type': 'image/jpeg' },
-      body: await jpeg(canvas, 0.9),
-    })
-    if (!response.ok) return []
-    return ((await response.json()) as Partial<PlanPrint>).labels ?? []
+    here = await readHere(picture)
+    if (indoors(here) >= 2) return here
+  } catch (error) {
+    console.error('[plan-print] local', error)
+  }
+  try {
+    const paid = await readOnServer(picture)
+    return indoors(paid) > indoors(here) ? paid : here
   } catch (error) {
     console.error('[plan-print]', error)
-    return []
+    return here
   }
 }
 
