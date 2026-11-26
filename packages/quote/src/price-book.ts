@@ -46,6 +46,12 @@ const SAMPLE_WORKS = {
   ceilingBand: 6_000,
   electricPoint: 4_500,
   light: 2_500,
+  cable15: 900,
+  cable25: 1_200,
+  cable6: 2_300,
+  breaker: 4_500,
+  rcd: 15_000,
+  panel: 45_000,
   doorInstall: 18_000,
 }
 
@@ -140,6 +146,13 @@ export const PriceBookSchema = z.object({
       ceilingBand: money.default(6_000),
       electricPoint: money.default(4_500),
       light: money.default(2_500),
+      /** Cable by the metre with its conduit, laid: 3×1.5, 3×2.5 and 3×6 mm². */
+      cable15: money.default(900),
+      cable25: money.default(1_200),
+      cable6: money.default(2_300),
+      breaker: money.default(4_500),
+      rcd: money.default(15_000),
+      panel: money.default(45_000),
       doorInstall: money.default(18_000),
     })
     .default(() => ({ ...SAMPLE_WORKS })),

@@ -3,6 +3,7 @@ import type { Quote } from './quote'
 import { BORDER_WIDTH, type SitePlan } from './site'
 import type { RoomTiling } from './tiling'
 import type { BoardGroup, DrillPanel, NestedSheet, PartKind } from './types'
+import type { Wiring } from './wiring'
 
 /** Excel in Russian and Kazakh locales expects `;` and a BOM. */
 export function partsCsv(
@@ -129,9 +130,14 @@ const ELECTRIC_CODE = { socket: 'S', socketDouble: '2S', power: 'P', switch: 'SW
  * The builders' plan for a CAD program: walls and openings, the rooms with their sizes and ceiling
  * heights, every ceiling light as a circle, every socket and switch as a square with its height.
  * Layers: WALL, OPENING, ROOM, CEILING, LIGHT, ELECTRIC, DIMENSION, TEXT, and TILE for the joints of
- * the floors that are laid piece by piece. Millimetres.
+ * the floors that are laid piece by piece, and PANEL and WIRING for the circuits, each line named by
+ * its circuit with its breaker and cable. Millimetres.
  */
-export function siteDxf(site: SitePlan, tilings: readonly RoomTiling[] = []): string {
+export function siteDxf(
+  site: SitePlan,
+  tilings: readonly RoomTiling[] = [],
+  wiring?: Wiring,
+): string {
   const { line, rect, circle, text, end } = dxf()
   const { floor } = site
   const at = ([px, py]: [number, number]): [number, number] => [
@@ -146,6 +152,21 @@ export function siteDxf(site: SitePlan, tilings: readonly RoomTiling[] = []): st
   for (const opening of floor.openings) path('OPENING', opening.corners)
   for (const m of floor.modules) if (!m.upper) path('CARCASS', m.corners)
   for (const laid of tilings) for (const tile of laid.tiling.tiles) path('TILE', tile.corners)
+  if (wiring?.panel) {
+    const [px, py] = at(wiring.panel.at)
+    rect('PANEL', px - 150, py - 100, 300, 200)
+    for (const circuit of wiring.circuits) {
+      for (let i = 1; i < circuit.path.length; i++)
+        line('WIRING', ...at(circuit.path[i - 1]!), ...at(circuit.path[i]!))
+      const [tx, ty] = at(circuit.path[Math.min(circuit.path.length - 1, 2)]!)
+      text(
+        tx + 60,
+        ty + 60,
+        70,
+        `${circuit.id} ${circuit.breaker}A 3x${circuit.cable} ${circuit.length}m`,
+      )
+    }
+  }
   for (const [i, room] of site.rooms.entries()) {
     const [x0, y1] = at(room.min)
     const [x1, y0] = at(room.max)

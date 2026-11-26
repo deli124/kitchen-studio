@@ -11,6 +11,12 @@ export const WORK_KEYS = [
   'ceilingBand',
   'electricPoint',
   'light',
+  'cable15',
+  'cable25',
+  'cable6',
+  'breaker',
+  'rcd',
+  'panel',
   'doorInstall',
 ] as const
 export type WorkKey = (typeof WORK_KEYS)[number]
@@ -25,6 +31,12 @@ export const WORK_UNITS: Record<WorkKey, 'm2' | 'm' | 'pcs'> = {
   ceilingBand: 'm',
   electricPoint: 'pcs',
   light: 'pcs',
+  cable15: 'm',
+  cable25: 'm',
+  cable6: 'm',
+  breaker: 'pcs',
+  rcd: 'pcs',
+  panel: 'pcs',
   doorInstall: 'pcs',
 }
 

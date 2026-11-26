@@ -6,6 +6,7 @@ import {
   type MessageKey,
   type RoomTiling,
   type SitePlan,
+  type Wiring,
 } from '@kitchen/quote'
 import type { ReactNode } from 'react'
 import { Dimension, textSize } from './drawing-sheet'
@@ -167,6 +168,136 @@ export function TileLegend({ tilings }: { tilings: RoomTiling[] }) {
           </li>
         ))}
       </ul>
+    </div>
+  )
+}
+
+/** One colour to a kind of circuit, so a line on the drawing can be followed back to the panel. */
+const CIRCUIT_COLOUR: Record<Wiring['circuits'][number]['kind'], string> = {
+  light: '#b8730a',
+  socket: '#1d5fa8',
+  kitchen: '#1f8a4c',
+  wet: '#0e8f96',
+  hob: '#b3261e',
+  oven: '#b3261e',
+  dishwasher: '#7a3fb0',
+  washer: '#7a3fb0',
+}
+
+/**
+ * The circuits from the panel to their points. Every circuit is one line in its kind's colour,
+ * named where it leaves the panel's neighbourhood; the lines run along the walls' directions and
+ * show what is fed from what, not where the electrician must chase the wall.
+ */
+export function WiringPlan({
+  site,
+  wiring,
+  title,
+}: {
+  site: SitePlan
+  wiring: Wiring
+  title: string
+}) {
+  const { panel, circuits } = wiring
+  return (
+    <Base furniture site={site} title={title}>
+      {(size) => (
+        <g data-testid="wiring-plan">
+          {circuits.map((circuit, n) => {
+            // Lines that share a stretch are set a little apart, so each can be told from the next.
+            const shift = ((n % 7) - 3) * size * 0.16
+            const points = circuit.path.map(([x, y]) => `${x + shift},${y + shift}`).join(' ')
+            const tag = circuit.path[Math.min(circuit.path.length - 1, 2)]!
+            return (
+              <g data-circuit={circuit.id} key={circuit.id}>
+                <polyline
+                  points={points}
+                  style={{
+                    fill: 'none',
+                    stroke: CIRCUIT_COLOUR[circuit.kind],
+                    strokeWidth: circuit.cable === '6' ? 2.4 : circuit.cable === '2.5' ? 1.6 : 1,
+                    strokeDasharray: circuit.kind === 'light' ? '5 3' : undefined,
+                  }}
+                />
+                {circuit.path.slice(1).map(([x, y], i) => (
+                  <circle
+                    cx={x + shift}
+                    cy={y + shift}
+                    // biome-ignore lint/suspicious/noArrayIndexKey: the points of one circuit, drawn together
+                    key={i}
+                    r={size * 0.14}
+                    style={{ fill: CIRCUIT_COLOUR[circuit.kind], stroke: 'none' }}
+                  />
+                ))}
+                <text
+                  className="kd-label"
+                  fontSize={size * 0.62}
+                  style={{ fill: CIRCUIT_COLOUR[circuit.kind] }}
+                  x={tag[0] + shift + size * 0.3}
+                  y={tag[1] + shift - size * 0.3}
+                >
+                  {circuit.id}
+                </text>
+              </g>
+            )
+          })}
+          {panel && (
+            <g data-testid="wiring-panel">
+              <rect
+                height={size * 1.1}
+                style={{ fill: '#1c1a17', stroke: '#1c1a17' }}
+                width={size * 1.7}
+                x={panel.at[0] - size * 0.85}
+                y={panel.at[1] - size * 0.55}
+              />
+              <text
+                fontSize={size * 0.7}
+                style={{ fill: '#fff', fontWeight: 700 }}
+                textAnchor="middle"
+                x={panel.at[0]}
+                y={panel.at[1] + size * 0.25}
+              >
+                ЩР
+              </text>
+            </g>
+          )}
+        </g>
+      )}
+    </Base>
+  )
+}
+
+/** The panel's schedule: every circuit with what it feeds, its breaker, its cable and its length. */
+export function WiringLegend({ wiring }: { wiring: Wiring }) {
+  const { t } = useT()
+  return (
+    <div className="kd-legend" data-testid="wiring-legend">
+      <ul>
+        {wiring.circuits.map((circuit) => (
+          <li key={circuit.id}>
+            <b style={{ color: CIRCUIT_COLOUR[circuit.kind] }}>{circuit.id}</b>
+            {t(`wc_${circuit.kind}`)}
+            {circuit.rooms.length > 0 && circuit.points > 1 ? ` (${circuit.rooms.join(', ')})` : ''}
+            :{' '}
+            {t('wiringLine', {
+              a: circuit.breaker,
+              s: circuit.cable.replace('.', ','),
+              m: circuit.length,
+              r: circuit.rcd ? ` + ${t('l_w_rcd')}` : '',
+            })}
+          </li>
+        ))}
+      </ul>
+      <p>
+        {t('wiringTotal', {
+          a: wiring.cable['1.5'],
+          b: wiring.cable['2.5'],
+          c: wiring.cable['6'],
+          n: wiring.breakers,
+          r: wiring.rcds,
+        })}{' '}
+        {t('wiringNote')}
+      </p>
     </div>
   )
 }

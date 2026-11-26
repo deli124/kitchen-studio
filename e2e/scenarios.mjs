@@ -221,8 +221,8 @@ export const scenarios = {
     await sheet.goto(`${base}/drawings/${id}`, { waitUntil: 'networkidle' })
     await sheet.waitForSelector('.kd-page', { timeout: 30_000 })
     const titles = await sheet.locator('.kd-page .kd-stamp').allInnerTexts()
-    check('plan, sizes, ceiling, sockets, tiles, then an elevation for every room', titles.length === 9, titles.length)
-    for (const title of ['平面尺寸图', '吊顶布置图', '开关插座布置图', '排砖图'])
+    check('plan, sizes, ceiling, sockets, wiring, tiles, then an elevation for every room', titles.length === 10, titles.length)
+    for (const title of ['平面尺寸图', '吊顶布置图', '开关插座布置图', '电路回路图', '排砖图'])
       check(`there is a sheet "${title}"`, titles.some((text) => text.includes(title)))
     const legend = await sheet.locator('.kd-legend ul').first().innerText()
     check('the legend counts sockets and switches', /插座/.test(legend) && /开关/.test(legend) && number(legend) > 0, legend)
@@ -231,6 +231,13 @@ export const scenarios = {
     await sheet.locator('label.kd-setting', { hasText: '灯距' }).locator('input').fill('900')
     await sleep(800)
     check('lights set closer together are more of them', (await lights()) > before, [before, await lights()])
+    // The circuits behind the sockets and lights: a panel, a line to a circuit, and its schedule.
+    const circuits = await sheet.locator('[data-circuit]').count()
+    const schedule = await sheet.locator('[data-testid=wiring-legend] li').allInnerTexts()
+    check('the wiring is drawn from a panel, circuit by circuit', (await sheet.locator('[data-testid=wiring-panel]').count()) === 1 && circuits >= 6, circuits)
+    check('every circuit is in the schedule with its breaker and cable', schedule.length === circuits && schedule.every((line) => / A/.test(line) && /mm²/.test(line)), schedule.slice(0, 2))
+    check('lights and sockets are on circuits of their own', schedule.some((line) => line.includes('照明') && line.includes('10 A')) && schedule.some((line) => line.includes('插座') && line.includes('16 A')))
+    await sheet.locator('.kd-page', { has: sheet.locator('[data-testid=wiring-plan]') }).screenshot({ path: join(OUT, 'wiring-sheet.png') })
     // The tiled floors, piece by piece: how many to buy, and more of them when laid at an angle.
     const toBuy = async () =>
       (await sheet.locator('[data-testid=tile-legend] li').allInnerTexts())
@@ -248,7 +255,7 @@ export const scenarios = {
     ])
     const dxf = readFileSync(await download.path(), 'utf8')
     const layers = new Set(dxf.split(/\r?\n/).filter((_, i, all) => i > 0 && all[i - 1].trim() === '8'))
-    for (const layer of ['WALL', 'ROOM', 'LIGHT', 'ELECTRIC', 'TILE'])
+    for (const layer of ['WALL', 'ROOM', 'LIGHT', 'ELECTRIC', 'TILE', 'PANEL', 'WIRING'])
       check(`the CAD file has the layer ${layer}`, layers.has(layer), [...layers])
     check('the CAD file is closed properly', dxf.trimEnd().endsWith('EOF'))
     await sleep(1500)
@@ -271,7 +278,7 @@ export const scenarios = {
     const after = number(await page.locator('[data-testid=quote-total]').innerText())
     check('builders work adds to the total', after > before, [before, after])
     const lines = await page.locator('[data-fold=price] li').allInnerTexts()
-    for (const work of ['铺木地板', '铺地砖', '批灰刷漆', '吊顶', '电路点位', '室内门安装'])
+    for (const work of ['铺木地板', '铺地砖', '批灰刷漆', '吊顶', '电路点位', '电线 3×2.5', '断路器', '配电箱', '室内门安装'])
       check(`the quote lists "${work}"`, lines.some((line) => line.includes(work)))
     await sleep(1500)
     const [sheet] = await Promise.all([

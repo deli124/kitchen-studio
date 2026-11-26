@@ -18,6 +18,7 @@ import {
   TILE_STARTS,
   type TilingOptions,
   widthChain,
+  wiringPlan,
 } from '@kitchen/quote'
 import { Download, Printer } from 'lucide-react'
 import { type ReactNode, useMemo, useState } from 'react'
@@ -31,6 +32,8 @@ import {
   SizePlan,
   TileLegend,
   TilePlan,
+  WiringLegend,
+  WiringPlan,
 } from './site-drawings'
 import { useClientQuote } from './use-client-quote'
 import { useKitchenData } from './use-kitchen-data'
@@ -288,6 +291,7 @@ export function DrawingSheet({ project, today }: { project: KitchenProject; toda
       floor: plan(project.graph, quote.takeoff),
       site: laidOut,
       tilings: floorTilings(laidOut, site.tile ?? DEFAULT_TILING, project.surfaces),
+      wiring: wiringPlan(laidOut),
     }
   }, [project, quote, site])
   if (error) return <p className="p-8 text-red-700">{error}</p>
@@ -309,6 +313,15 @@ export function DrawingSheet({ project, today }: { project: KitchenProject; toda
       drawing: <ElectricPlan site={drawn.site} title={t('siteElectric')} />,
       below: <ElectricLegend site={drawn.site} />,
     },
+    ...(drawn.wiring.circuits.length > 0
+      ? [
+          {
+            title: t('siteWiring'),
+            drawing: <WiringPlan site={drawn.site} title={t('siteWiring')} wiring={drawn.wiring} />,
+            below: <WiringLegend wiring={drawn.wiring} />,
+          },
+        ]
+      : []),
     ...(drawn.tilings.length > 0
       ? [
           {
@@ -344,7 +357,7 @@ export function DrawingSheet({ project, today }: { project: KitchenProject; toda
             download(
               `kitchen-${project.id.slice(0, 8)}-site.dxf`,
               'application/dxf',
-              siteDxf(drawn.site, drawn.tilings),
+              siteDxf(drawn.site, drawn.tilings, drawn.wiring),
             )
           }
           type="button"

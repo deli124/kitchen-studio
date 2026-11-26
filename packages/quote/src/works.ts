@@ -1,5 +1,6 @@
 import { BORDER_WIDTH, type SitePlan } from './site'
 import { floorTilings, type TilingOptions } from './tiling'
+import { wiringPlan } from './wiring'
 import { isTileFinish, type SurfacePrice, WORK_KEYS, WORK_UNITS, type WorkKey } from './work-keys'
 
 export * from './work-keys'
@@ -105,6 +106,14 @@ export function renovation(
   qty.electricPoint =
     site.counts.socket + site.counts.socketDouble + site.counts.power + site.counts.switch
   qty.light = site.lights
+  // The wiring behind them: cable by its size, a breaker to a circuit, and the panel they sit in.
+  const wiring = wiringPlan(site)
+  qty.cable15 = wiring.cable['1.5']
+  qty.cable25 = wiring.cable['2.5']
+  qty.cable6 = wiring.cable['6']
+  qty.breaker = wiring.breakers
+  qty.rcd = wiring.rcds
+  qty.panel = wiring.circuits.length > 0 ? 1 : 0
   qty.doorInstall = site.floor.openings.filter((o) => o.kind === 'door').length
   return WORK_KEYS.filter((key) => qty[key] > 0).map((key) => {
     const amount = WORK_UNITS[key] === 'pcs' ? qty[key] : Math.round(qty[key] * 10) / 10
