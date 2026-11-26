@@ -66,6 +66,18 @@ Kitchen Studio：给哈萨克斯坦/中亚定制家具店用的设计 + 报价�
 - **线上还是旧版**（2026-11-25 用 curl 核对过：静态文件和最新包不同，也没有 brotli）。
   网址 https://kitchen.3-65-33-24.sslip.io ，AWS 法兰克福 t3.micro。更新：用户自己运行 `bash deploy/push.sh`。
 
+## AOCI-CODE（2026-11-26 用户要求必须用）
+
+- 是什么：github.com/aoci-spec/aoci-code，给 AI 编程助手建"每个文件一行"的代码索引的本地工具（Go 写的 CLI + MCP 服务）。
+  许可是 FSL-1.1-MIT（源码可见，两年后转 MIT），不是严格意义的开源。装的是预发布版 v0.2.0-rc4，只核对了 SHA256，没验签名。
+- 装在哪：`.tools/aoci/aoci`（`.tools/` 已加进 `.gitignore`）。`aoci init --locale zh-CN --agent claude` 写了 `AGENTS.md` 末尾的 aoci 区块
+  （`CLAUDE.md` 是它的软链接，所以对每个会话都生效）、`.mcp.json`（本机路径，不进 Git）、`aoci.txt` / `aoci.meta.txt` / `aoci.code.txt`、`.aoci/`。
+- 范围是用户两次确认的"整个仓库"：3580 个文件要写条目，约 73 轮、要读约 81 万行；估算索引 45.2 万 token，超过工具默认上限 40 万，
+  所以把预算调成了 46 万 / 50 万 / 56 万（`aoci scope budget show`）。我两次建议只索引自己的代码（约 230 个文件、2.6 万 token），用户都选了全部。
+- 现状：基线已建（`aoci scan`），条目 0，`authoring_required`。写条目只能通过 MCP 工具（`aoci_maintain` → `aoci_update_entry`），
+  而 MCP 服务要新开会话才会加载，所以要在新会话里建。可中断续跑：每轮落地后再调 `aoci_maintain` 就接着来。
+- 用法：`.tools/aoci/aoci --repo . status`、`doctor`、`verify`、`index agent guide --agent claude --json`。
+
 ## 方向（用户 2026-11-25 定的）
 
 1. **现在只做一件事：实际操作上的实用性**，要比 Coohom 更好用（不抄它）。标准是销售当着客户的面，不用培训就能从量尺做到报价、合同。
