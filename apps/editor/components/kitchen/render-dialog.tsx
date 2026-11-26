@@ -32,9 +32,9 @@ const HEIGHT = 900
 const SAMPLES = 24
 /** A full turn of the room: how wide the picture is, and how many passes make it clean enough. */
 const PANORAMAS = [
-  { name: '2K', width: 2048, samples: 16 },
-  { name: '4K', width: 4096, samples: 16 },
-  { name: '6K', width: 6144, samples: 20 },
+  { name: '2K', width: 2048, samples: 24 },
+  { name: '4K', width: 4096, samples: 24 },
+  { name: '6K', width: 6144, samples: 24 },
 ] as const
 /** What the server keeps of one picture. */
 const MAX_KEPT_BYTES = 6 * 1024 * 1024

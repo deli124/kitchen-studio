@@ -75,12 +75,12 @@ const LIGHTS = {
     panel: 1.4,
     spot: 2.5,
     window: { color: 0xdcebff, strength: 26 },
-    sun: 260,
+    sun: 110,
     zenith: [0.3, 0.5, 1],
     horizon: [1.3, 1.36, 1.45],
     ground: [0.32, 0.3, 0.28],
     background: 0xdfe8f2,
-    exposure: 0.85,
+    exposure: 0.86,
   },
   night: {
     lamp: 0xffd9a8,
@@ -458,14 +458,12 @@ export async function openRenderStudio(options: Options): Promise<RenderStudio> 
       return [pane]
     })
     /** Whether a room has a window of its own. One without has its lights on by day as well. */
-    const daylit = (space: typeof room) =>
-      windows.some(
-        ({ position }) =>
-          position.x > space.minX - 0.4 &&
-          position.x < space.maxX + 0.4 &&
-          position.z > space.minZ - 0.4 &&
-          position.z < space.maxZ + 0.4,
-      )
+    const near = (position: { x: number; z: number }, space: typeof room) =>
+      position.x > space.minX - 0.4 &&
+      position.x < space.maxX + 0.4 &&
+      position.z > space.minZ - 0.4 &&
+      position.z < space.maxZ + 0.4
+    const daylit = (space: typeof room) => windows.some(({ position }) => near(position, space))
     const sun = new THREE.DirectionalLight(0xfff0dc, LIGHTS.day.sun)
     const shine = () => {
       const [sx, sy, sz] = sunward()
@@ -474,7 +472,15 @@ export async function openRenderStudio(options: Options): Promise<RenderStudio> 
       sun.position.set(cx + sx * 30, sy * 30, cz + sz * 30)
       sun.target.position.set(cx, 0, cz)
     }
-    const traceOnly = [...windows, sun, sun.target]
+    /**
+     * What is added for the traced picture: the sun, and the sky at the windows of the room one
+     * stands in. Other rooms keep their ceiling glow; every light more is noise in a short render.
+     */
+    const outdoors = () => [
+      ...windows.filter(({ position }) => near(position, room)),
+      sun,
+      sun.target,
+    ]
     const backdrop = new THREE.Color()
     let now: Daylight = 'day'
     // The preview has no bounced light, so a soft fill stands in for it.
@@ -536,7 +542,7 @@ export async function openRenderStudio(options: Options): Promise<RenderStudio> 
           renderer.setSize(options.width, options.height, false)
         scene.environment = null
         scene.background = backdrop
-        scene.remove(...traceOnly)
+        scene.remove(...windows, sun, sun.target)
         scene.add(...previewOnly)
         renderer.setRenderTarget(null)
         camera.updateMatrixWorld()
@@ -638,7 +644,8 @@ export async function openRenderStudio(options: Options): Promise<RenderStudio> 
       scene.environment = sky
       // Out of the window: the sky itself, lighter towards the horizon.
       scene.background = sky
-      scene.add(...traceOnly)
+      scene.remove(...windows)
+      scene.add(...outdoors())
       // The tracer reads the sun's direction from where it and its target were last placed.
       scene.updateMatrixWorld(true)
       through.updateMatrixWorld()
