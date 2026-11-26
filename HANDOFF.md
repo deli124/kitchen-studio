@@ -78,6 +78,11 @@ Kitchen Studio：给哈萨克斯坦/中亚定制家具店用的设计 + 报价�
   自带的砖按 `ProjectOptions.site.tile` 的尺寸）。图纸页多一张排砖图（`site-drawings.tsx` 的 `TilePlan` / `TileLegend`），
   `siteDxf(site, tilings)` 多 `TILE` 图层，`surfaceLines()` 对按块卖的地砖用排出来的块数 × 1.03。
   `isTileFinish` 搬到了轻量的 `work-keys.ts`（`price-book.ts` 现在引 `tiling.ts`，它只能引轻量文件和类型）。房间都按矩形处理。
+  第二十二轮（2026-11-26，用户："你好像还没有实现全自动化设计"）：**任意户型一键自动设计。** `packages/quote/src/auto-design.ts`：
+  `drawnRooms()` 从场景读房间（区域的外接矩形、墙厚算净空、门窗落在哪条边）并猜用途，`autoDesign()` 在场景副本上对空房间跑
+  内置户型用的同一个 `Furnisher`（`home.ts` 新导出 `furnishRooms`，`Room` 可直接给净空矩形），结果是新图，原图不改。
+  界面是"户型"页的 `auto-design.tsx`：读服务器上保存的场景 → 列房间可改用途 → POST 成新项目并打开。
+  10 个内置户型去掉名字和家具后，7 个猜得和原设计一样，3 个把厨房放在另一间（也能住）。只认轴对齐的矩形房间。
 - **线上还是旧版**（2026-11-25 用 curl 核对过：静态文件和最新包不同，也没有 brotli）。
   网址 https://kitchen.3-65-33-24.sslip.io ，AWS 法兰克福 t3.micro。更新：用户自己运行 `bash deploy/push.sh`。
 
@@ -125,6 +130,8 @@ Coohom 的功能按它官网和评测页核对过；不抄它的界面、代码�
 | 吊顶造型、背景墙、线条的专门工具 | ⚠️ 只有吊顶下吊和周边吊边 |
 | 水路图 | ❌ |
 | AI 一键整屋换风格 | ⚠️ 只能对效果图换风格 |
+
+全自动设计：内置户型一键整套 ✅；任意户型自动判断用途并布置 ✅（第二十二轮，只认矩形房间）；按风格整屋换材质 ❌；户型图一步到设计（描墙后自动接上自动设计）❌。
 
 Snaptrude 那一侧（设计时数据是活的）：实时报价 ✅、三档对比 ✅、装修工程量随户型变 ✅、预算模式 ✅（第二十轮）、
 房间与饰面明细表 ❌（数据已有：`works.ts` 的 `roomSurfaces`）、同一项目多个方案并排比 ❌。

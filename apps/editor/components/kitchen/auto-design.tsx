@@ -1,0 +1,159 @@
+'use client'
+
+import {
+  autoDesign,
+  type DrawnRoom,
+  drawnRooms,
+  type RoomKind,
+  type SceneGraphLike,
+} from '@kitchen/quote'
+import { Sparkles } from 'lucide-react'
+import { useParams } from 'next/navigation'
+import { useMemo, useState } from 'react'
+import { ASSETS, KINDS, useCreateProject } from '../work/new-project'
+import { useT } from './lang'
+
+const BUTTON =
+  'flex min-h-9 items-center justify-center gap-2 rounded-lg border border-border px-3 text-sm transition-colors hover:bg-accent disabled:opacity-40'
+
+/**
+ * A whole design for the plan that is open: every empty room is given a use, which the person may
+ * change, and furnished. The answer is a new project, so what was drawn stays as it was.
+ */
+export function AutoDesign() {
+  const { id } = useParams<{ id: string }>()
+  const { lang, t } = useT()
+  const { busy, error, create } = useCreateProject()
+  const [plan, setPlan] = useState<{
+    name: string
+    graph: SceneGraphLike
+    rooms: DrawnRoom[]
+  } | null>(null)
+  const [kinds, setKinds] = useState<Record<string, RoomKind | null>>({})
+  const [problem, setProblem] = useState<'ad_none' | 'ad_failed' | 'createFailed' | null>(null)
+  const [reading, setReading] = useState(false)
+  const names = useMemo(
+    () =>
+      Object.fromEntries(KINDS.map((kind) => [kind, t(`room_${kind}`)])) as Record<
+        RoomKind,
+        string
+      >,
+    [t],
+  )
+  const assets = useMemo(
+    () =>
+      Object.fromEntries(
+        Object.entries(ASSETS).map(([key, asset]) => [
+          key,
+          {
+            ...asset,
+            name:
+              (asset as { names?: Partial<Record<string, string>> }).names?.[lang] ?? asset.name,
+          },
+        ]),
+      ),
+    [lang],
+  )
+  // The plan as the server has it: what was drawn a moment ago is saved within a second or two.
+  const read = async () => {
+    setProblem(null)
+    setReading(true)
+    const response = await fetch(`/api/scenes/${id}`, { cache: 'no-store' }).catch(() => null)
+    setReading(false)
+    if (!response?.ok) return setProblem('createFailed')
+    const scene = (await response.json()) as { name: string; graph: SceneGraphLike }
+    const rooms = drawnRooms(scene.graph)
+    if (!rooms.some((room) => room.state === 'ready')) return setProblem('ad_none')
+    setKinds(
+      Object.fromEntries(rooms.map((room) => [room.id, room.state === 'ready' ? room.kind : null])),
+    )
+    setPlan({ name: scene.name, graph: scene.graph, rooms })
+  }
+  const make = () => {
+    if (!plan) return
+    setProblem(null)
+    try {
+      const result = autoDesign(plan.graph, kinds, assets, names)
+      if (result.done.length === 0) return setProblem('ad_failed')
+      void create(t('ad_name', { name: plan.name }), result.graph)
+    } catch (cause) {
+      console.error('[auto design]', cause)
+      setProblem('ad_failed')
+    }
+  }
+  return (
+    <section
+      className="flex flex-col gap-3 rounded-xl border border-border p-3"
+      data-testid="auto-design"
+    >
+      <h3 className="font-medium">{t('ad_title')}</h3>
+      <p className="text-muted-foreground text-xs">{t('ad_hint')}</p>
+      {plan ? (
+        <>
+          <ul className="flex flex-col gap-1.5">
+            {plan.rooms.map((room, index) => (
+              <li className="flex items-center justify-between gap-2" key={room.id}>
+                <span className="min-w-0 truncate">
+                  {room.name || `${t('h_room')} ${index + 1}`}
+                  <span className="text-muted-foreground text-xs">
+                    {' '}
+                    {room.area} {t('m2')}
+                  </span>
+                </span>
+                {room.state === 'ready' ? (
+                  <select
+                    aria-label={room.name || `${t('h_room')} ${index + 1}`}
+                    className="h-8 max-w-[55%] rounded-lg border border-border bg-background px-1 text-xs"
+                    data-auto-room={index}
+                    onChange={(event) =>
+                      setKinds({
+                        ...kinds,
+                        [room.id]: (event.target.value || null) as RoomKind | null,
+                      })
+                    }
+                    value={kinds[room.id] ?? ''}
+                  >
+                    {KINDS.map((kind) => (
+                      <option key={kind} value={kind}>
+                        {t(`room_${kind}`)}
+                      </option>
+                    ))}
+                    <option value="">{t('ad_skip')}</option>
+                  </select>
+                ) : (
+                  <span className="shrink-0 text-muted-foreground text-xs">
+                    {t(room.state === 'furnished' ? 'ad_furnished' : 'ad_shape')}
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+          <button
+            className={`${BUTTON} border-transparent bg-primary text-primary-foreground hover:bg-primary/90`}
+            data-testid="auto-design-make"
+            disabled={busy}
+            onClick={make}
+            type="button"
+          >
+            <Sparkles className="h-4 w-4" /> {t('ad_make')}
+          </button>
+        </>
+      ) : (
+        <button
+          className={BUTTON}
+          data-testid="auto-design-read"
+          disabled={reading}
+          onClick={() => void read()}
+          type="button"
+        >
+          <Sparkles className="h-4 w-4" /> {t('ad_read')}
+        </button>
+      )}
+      {(problem || error) && (
+        <p className="text-red-600 text-xs" role="alert">
+          {problem ? t(problem) : error}
+        </p>
+      )}
+    </section>
+  )
+}

@@ -1,3 +1,4 @@
+export * from './auto-design'
 export * from './budget'
 export * from './compare'
 export * from './contract'

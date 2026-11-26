@@ -28,6 +28,7 @@ import { activateBuildTool } from '@/lib/build-palette'
 import { placedPlan, planJpeg, tracedNodes } from '@/lib/plan-image'
 import { useSupplierCatalog } from '../market/supplier-catalog'
 import { SurfacePicker } from '../market/supplier-surfaces'
+import { AutoDesign } from './auto-design'
 import { useT } from './lang'
 import { type PlanAnswer, PlanDialog } from './plan-dialog'
 
@@ -110,6 +111,7 @@ export function HousePanel() {
   return (
     <div className="flex h-full flex-col gap-5 overflow-y-auto p-3 text-sm">
       <SurfacePicker products={supplied} />
+      <AutoDesign />
       <section className="flex flex-col gap-3 rounded-xl border border-border p-3">
         <h3 className="font-medium">{t('h_fromPlan')}</h3>
         <input

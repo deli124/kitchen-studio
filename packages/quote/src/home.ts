@@ -141,13 +141,15 @@ class Room {
   readonly doors: Record<Side, Span[]> = { N: [], S: [], W: [], E: [] }
   readonly windows: Record<Side, Span[]> = { N: [], S: [], W: [], E: [] }
 
+  /** `clear`: the space between the walls as measured, for a room that was drawn and not planned. */
   constructor(
     readonly plan: RoomPlan,
     home: HomePlan,
+    clear?: Box,
   ) {
     const inset = (at: number, edge: number) =>
       at < EPS || at > edge - EPS ? OUTER / 2 : INNER / 2
-    this.box = {
+    this.box = clear ?? {
       x0: round(plan.x + inset(plan.x, home.w)),
       x1: round(plan.x + plan.w - inset(plan.x + plan.w, home.w)),
       z0: round(plan.z + inset(plan.z, home.d)),
@@ -1034,6 +1036,54 @@ class Furnisher {
         break
     }
   }
+}
+
+/** A room as it stands in a scene: where its walls' middles are, and the clear space between them. */
+export type StandingRoom = {
+  plan: RoomPlan
+  clear: { x0: number; z0: number; x1: number; z1: number }
+}
+/** The least a room of each kind needs inside, in metres. */
+export const roomNeeds = (kind: RoomKind) => MIN_SIDE[kind]
+
+/**
+ * Furnishes rooms that are already in a scene, the way a planned home is furnished. `home` only
+ * has to say where the doors and windows are. A room in which the furniture cannot be arranged is
+ * left as it was and named in the answer.
+ */
+export function furnishRooms(
+  scene: ReturnType<typeof createMemoryScene>,
+  level: string,
+  rooms: StandingRoom[],
+  home: HomePlan,
+  style: Partial<Pick<HomeBrief, 'frontStyle' | 'handle' | 'wardrobeDoors'>> & { ceiling: number },
+  assets: Record<string, AssetInput>,
+): RoomPlan[] {
+  const brief = HomeBriefSchema.parse({
+    plan: 'one',
+    width: 6000,
+    depth: 6000,
+    mirror: false,
+    furniture: true,
+    frontStyle: 'slab',
+    handle: 'bar',
+    wardrobeDoors: 'sliding',
+    ...style,
+    ceiling: Math.min(4000, Math.max(2200, Math.round(style.ceiling))),
+  })
+  const failed: RoomPlan[] = []
+  // Kitchens first: their finishing pass goes over every cabinet there is.
+  const order = [...rooms].sort(
+    (a, b) => Number(b.plan.kind.startsWith('kitchen')) - Number(a.plan.kind.startsWith('kitchen')),
+  )
+  for (const room of order)
+    try {
+      new Furnisher(scene, level, new Room(room.plan, home, room.clear), brief, assets).run()
+    } catch (error) {
+      if (!(error instanceof LayoutError)) throw error
+      failed.push(room.plan)
+    }
+  return failed
 }
 
 const round6 = (n: number) => Math.round(n * 1e6) / 1e6

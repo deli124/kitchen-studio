@@ -52,6 +52,61 @@ export const scenarios = {
     )
   },
 
+  /** A plan somebody drew, empty: every room gets a use and its furniture, in a project of its own. */
+  async auto({ page, check }, base) {
+    const source = await newHome(page, base)
+    // The same flat as it would have been drawn: walls, doors, windows and unnamed rooms.
+    const drawn = await page.evaluate(async (id) => {
+      const scene = await fetch(`/api/scenes/${id}`, { cache: 'no-store' }).then((r) => r.json())
+      const nodes = scene.graph.nodes
+      const gone = new Set()
+      const drop = (key) => {
+        gone.add(key)
+        for (const child of nodes[key]?.children ?? []) drop(child)
+      }
+      for (const node of Object.values(nodes)) if (node.type === 'item' || node.type === 'cabinet') drop(node.id)
+      const kept = Object.fromEntries(
+        Object.entries(nodes)
+          .filter(([key]) => !gone.has(key))
+          .map(([key, node]) => [
+            key,
+            {
+              ...node,
+              ...(Array.isArray(node.children) ? { children: node.children.filter((child) => !gone.has(child)) } : {}),
+              ...(node.type === 'zone' ? { name: '' } : {}),
+            },
+          ]),
+      )
+      const made = await fetch('/api/scenes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: 'Drawn plan', graph: { ...scene.graph, nodes: kept } }),
+      }).then((r) => r.json())
+      return made.id
+    }, source)
+    await page.goto(`${base}/project/${drawn}`, { waitUntil: 'networkidle' })
+    await page.waitForSelector('[data-surface=icon-rail]', { timeout: 90_000 })
+    await sleep(5000)
+    await page.locator('[data-surface=icon-rail] button', { hasText: '户型' }).click()
+    await page.locator('[data-testid=auto-design-read]').click()
+    await page.waitForSelector('[data-auto-room]', { timeout: 20_000 })
+    const uses = await page.locator('[data-auto-room]').evaluateAll((all) => all.map((one) => one.value))
+    check('every room of the plan is given a use', uses.length >= 4 && uses.every(Boolean), uses)
+    check('one of them to cook in', uses.some((use) => use.startsWith('kitchen')), uses)
+    await page.locator('[data-testid=auto-design-make]').click()
+    await page.waitForURL((url) => /\/project\//.test(url.pathname) && !url.pathname.endsWith(drawn), { timeout: 60_000 })
+    await page.waitForSelector('[data-testid=quote-chip]', { timeout: 90_000 })
+    const made = new URL(page.url()).pathname.split('/').pop()
+    const nodes = Object.values((await savedScene(page, made)).graph.nodes)
+    const count = (type) => nodes.filter((node) => node.type === type).length
+    check('the new project has cabinets and furniture in it', count('cabinet') >= 2 && count('item') >= 10, [count('cabinet'), count('item')])
+    check('its rooms are named', nodes.filter((node) => node.type === 'zone').every((zone) => zone.name), nodes.filter((node) => node.type === 'zone').map((zone) => zone.name))
+    const total = number(await page.locator('[data-testid=quote-chip]').innerText())
+    check('and it has a price', total > 100000, total)
+    const before = Object.values((await savedScene(page, drawn)).graph.nodes)
+    check('what was drawn is left as it was', !before.some((node) => node.type === 'item' || node.type === 'cabinet'))
+  },
+
   /** A customer's budget: held against the price, and what it buys found from the price list. */
   async budget({ page, check }, base) {
     const id = await newKitchen(page, base)

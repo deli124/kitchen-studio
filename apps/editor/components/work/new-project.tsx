@@ -28,7 +28,7 @@ import { Choice, FIELD, Field, KitchenWizard } from '../kitchen/wizard'
 import { ScenePlan } from './scene-plan'
 import type { Start } from './start-gallery'
 
-const KINDS: RoomKind[] = [
+export const KINDS: RoomKind[] = [
   'living',
   'kitchenLiving',
   'kitchen',
@@ -40,7 +40,7 @@ const KINDS: RoomKind[] = [
   'hall',
   'wardrobe',
 ]
-const ASSETS = Object.fromEntries(
+export const ASSETS = Object.fromEntries(
   [...ksItems, ...cc0Items].map((item) => [item.id, item as unknown as AssetInput]),
 ) as Record<string, AssetInput>
 
