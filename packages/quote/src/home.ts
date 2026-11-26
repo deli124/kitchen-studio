@@ -14,6 +14,7 @@ import {
   ZoneNode,
 } from '@pascal-app/core'
 import { z } from 'zod'
+import { dress } from './dress'
 import {
   fitPlan,
   HOME_IDS,
@@ -1136,6 +1137,7 @@ export function buildHome(
   )
   for (const room of order)
     new Furnisher(scene, level.id, new Room(room, plan), brief, assets).run()
+  if (brief.furniture) dress(scene, level.id, assets, height)
   return {
     nodes: scene.nodes as unknown as SceneGraphLike['nodes'],
     rootNodeIds: scene.rootNodeIds,

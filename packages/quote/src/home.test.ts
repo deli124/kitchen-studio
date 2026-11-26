@@ -520,3 +520,73 @@ describe("the builders' work", () => {
     expect(lights(closer)).toBeGreaterThan(lights(before))
   })
 })
+
+describe('the small things in a room', () => {
+  const decor = JSON.parse(
+    readFileSync(
+      new URL('../../editor/src/components/ui/item-catalog/cc0-items.json', import.meta.url),
+      'utf8',
+    ),
+  ) as AssetInput[]
+  const everything = { ...assets, ...Object.fromEntries(decor.map((asset) => [asset.id, asset])) }
+  type Placed = { type: string; position: number[]; asset?: { id: string } }
+  const placed = (graph: { nodes: Record<string, unknown> }, id: string) =>
+    (Object.values(graph.nodes) as Placed[]).filter(
+      (node) => node.type === 'item' && node.asset?.id === id,
+    )
+
+  test('a flat is dressed: worktop, table and chest, and a lamp over the table', () => {
+    const graph = buildHome(brief('euro2'), everything, names)
+    const bare = buildHome(brief('euro2'), assets, names)
+    // The kettle stands on the worktop, inside the flat.
+    const [kettle] = placed(graph, 'cc0-vintage-electric-kettle')
+    expect(kettle).toBeDefined()
+    expect(kettle!.position[1]).toBeCloseTo(0.858, 2)
+    expect(placed(graph, 'cc0-wooden-cutting-board')).toHaveLength(1)
+    // On the dining table, at its height, and a lamp hanging from the ceiling above it.
+    const [table] = (Object.values(graph.nodes) as Placed[]).filter((node) =>
+      node.asset?.id.startsWith('ks-dining-table'),
+    )
+    const [vase] = placed(graph, 'cc0-ceramic-vase-02')
+    expect(vase!.position[1]).toBeCloseTo(0.75, 2)
+    expect(
+      Math.hypot(
+        vase!.position[0]! - table!.position[0]!,
+        vase!.position[2]! - table!.position[2]!,
+      ),
+    ).toBeLessThan(0.5)
+    const [lamp] = placed(graph, 'cc0-modern-ceiling-lamp-01')
+    expect(lamp!.position[1]).toBeCloseTo(2.7, 2)
+    expect(lamp!.position[0]).toBeCloseTo(table!.position[0]!, 2)
+    // Nothing else moved, and the price is the same: these are not cabinets.
+    const count = (g: typeof graph) => Object.values(g.nodes).length
+    expect(count(graph)).toBeGreaterThan(count(bare) + 8)
+    const price = (g: typeof graph) =>
+      buildQuote(g, SAMPLE_PRICE_BOOK, DEFAULT_PROJECT_OPTIONS).total
+    expect(price(graph)).toBe(price(bare))
+  })
+
+  test('without the models, or without furniture, nothing is added', () => {
+    const bare = buildHome(brief('euro2'), assets, names)
+    expect(placed(bare, 'cc0-vintage-electric-kettle')).toHaveLength(0)
+    const empty = buildHome(brief('euro2', 1, { furniture: false }), everything, names)
+    expect((Object.values(empty.nodes) as Placed[]).filter((n) => n.type === 'item')).toHaveLength(
+      0,
+    )
+  })
+
+  test('a kitchen from the wizard has its worktop dressed, the same every time', () => {
+    const one = buildKitchen(DEFAULT_BRIEF, everything)
+    const two = buildKitchen(DEFAULT_BRIEF, everything)
+    const spots = (g: typeof one) =>
+      (Object.values(g.nodes) as Placed[])
+        .filter((n) => n.type === 'item')
+        .map((n) => `${n.asset?.id}@${n.position.join(',')}`)
+        .sort()
+    expect(spots(one).length).toBeGreaterThan(2)
+    expect(spots(one)).toEqual(spots(two))
+    expect(
+      Object.values(buildKitchen(DEFAULT_BRIEF).nodes).some((n) => (n as Placed).type === 'item'),
+    ).toBe(false)
+  })
+})

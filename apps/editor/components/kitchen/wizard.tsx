@@ -16,12 +16,19 @@ import {
   SAMPLE_PRICE_BOOK,
   type SceneGraphLike,
 } from '@kitchen/quote'
+import type { AssetInput } from '@pascal-app/core'
+import cc0Items from '@pascal-app/editor/items/cc0'
 import { X } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { type ReactNode, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { PRIMARY_PILL, SECONDARY_PILL } from '@/components/app-shell'
 import { ScenePlan } from '../work/scene-plan'
 import { useT } from './lang'
+
+/** The small things a worktop is dressed with, from the CC0 models the app ships. */
+const DECOR = Object.fromEntries(
+  cc0Items.map((item) => [item.id, item as unknown as AssetInput]),
+) as Record<string, AssetInput>
 
 export const FIELD =
   'h-9 w-full rounded-lg border border-border bg-background px-2.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
@@ -98,7 +105,7 @@ export function KitchenWizard({
     const parsed = KitchenBriefSchema.safeParse(JSON.parse(key))
     if (!parsed.success) return { graph: null, quote: null, problem: t('badNumber') }
     try {
-      const graph = buildKitchen(parsed.data)
+      const graph = buildKitchen(parsed.data, DECOR)
       return {
         graph,
         quote: buildQuote(graph, book ?? SAMPLE_PRICE_BOOK, DEFAULT_PROJECT_OPTIONS),

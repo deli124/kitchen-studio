@@ -274,6 +274,23 @@ export async function openRenderStudio(options: Options): Promise<RenderStudio> 
     const scene = new THREE.Scene()
     scene.add(model)
     model.updateMatrixWorld(true)
+    // Models packed small keep their corners as whole numbers with a scale beside them. The tracer
+    // reads the numbers as they stand, which puts such a model anywhere but where it is, so every
+    // corner is written out in full first.
+    const plain = new Set<Mesh['geometry']>()
+    model.traverse((object) => {
+      const { geometry, isMesh } = object as Mesh
+      if (!isMesh || plain.has(geometry)) return
+      plain.add(geometry)
+      for (const [name, attribute] of Object.entries(geometry.attributes)) {
+        if (attribute.array instanceof Float32Array && !('data' in attribute)) continue
+        const { count, itemSize } = attribute
+        const values = new Float32Array(count * itemSize)
+        for (let i = 0; i < count; i++)
+          for (let k = 0; k < itemSize; k++) values[i * itemSize + k] = attribute.getComponent(i, k)
+        geometry.setAttribute(name, new THREE.BufferAttribute(values, itemSize))
+      }
+    })
     // What things are made of, said more plainly than the editor's quick view needs: a floor with
     // a sheen, satin fronts, metal that is metal, a mirror that mirrors, a lampshade that glows.
     // One material is often shared by parts of different kinds, so each kind gets its own copy.

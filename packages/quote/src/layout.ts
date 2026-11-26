@@ -1,6 +1,7 @@
 import {
   type AnyNode,
   type AnyNodeId,
+  type AssetInput,
   BuildingNode,
   CabinetModuleNode,
   CabinetNode,
@@ -23,6 +24,7 @@ import {
   wallChildOf,
 } from '@pascal-app/nodes/kitchen'
 import { z } from 'zod'
+import { dress } from './dress'
 import { createMemoryScene } from './memory-scene'
 import type { SceneGraphLike } from './types'
 
@@ -489,7 +491,11 @@ function windowSpan(brief: KitchenBrief): Span | undefined {
 }
 
 /** Builds a furnished kitchen from measurements. Throws LayoutError when it cannot fit. */
-export function buildKitchen(input: KitchenBrief): SceneGraphLike {
+/** With `assets`, the worktop is dressed with the small things a kitchen in use has on it. */
+export function buildKitchen(
+  input: KitchenBrief,
+  assets?: Record<string, AssetInput>,
+): SceneGraphLike {
   const brief = KitchenBriefSchema.parse(input)
   if (brief.shape === 'wardrobe') return buildWardrobe(brief)
   const scene = createMemoryScene()
@@ -504,6 +510,7 @@ export function buildKitchen(input: KitchenBrief): SceneGraphLike {
     legAtRight: side,
   })
   addKitchen(scene, level, brief)
+  if (assets) dress(scene, level, assets, brief.ceiling / 1000)
   return {
     nodes: scene.nodes as unknown as SceneGraphLike['nodes'],
     rootNodeIds: scene.rootNodeIds,
