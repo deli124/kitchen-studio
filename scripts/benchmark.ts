@@ -16,7 +16,7 @@ import type { RoomKind } from '../packages/quote/src/home-plans'
 import { darkThreshold, tracePlan } from '../packages/quote/src/plan-trace'
 import { DEFAULT_PROJECT_OPTIONS, SAMPLE_PRICE_BOOK } from '../packages/quote/src/price-book'
 import { buildQuote } from '../packages/quote/src/quote'
-import { bridgeGaps, findRooms, planScene } from '../packages/quote/src/room-finder'
+import { bridgeGaps, enclosedArea, findRooms, planScene } from '../packages/quote/src/room-finder'
 
 const root = resolve(import.meta.dir, '..', 'benchmark')
 const out = join(root, 'out')
@@ -47,7 +47,12 @@ const kinds: RoomKind[] = [
 ]
 const names = Object.fromEntries(kinds.map((kind) => [kind, kind])) as Record<RoomKind, string>
 
+/** How wide a crack between walls is closed when rooms are looked for: twice this, in metres. */
+const SEAL = Number(process.env.BENCH_SEAL ?? 0.15)
+
 type Row = Plan & {
+  /** Half the plans are looked at while the readers are worked on; the other half only to check. */
+  set: 'dev' | 'held'
   walls: number
   found: number
   foundArea: number
@@ -77,6 +82,7 @@ for (const plan of plans) {
   const metersPerPixel = Math.sqrt(plan.area / Math.max(1, (x1 - x0) * (y1 - y0) * 0.85))
   const row: Row = {
     ...plan,
+    set: plans.indexOf(plan) % 2 === 0 ? 'dev' : 'held',
     walls: 0,
     found: 0,
     foundArea: 0,
@@ -98,7 +104,14 @@ for (const plan of plans) {
       const box = (Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys))
       if (box > 1) scale = metersPerPixel * Math.sqrt(plan.area / (box * 0.85))
     }
-    const walls = bridgeGaps(tracePlan(gray, width, height, scale, darkThreshold(gray)))
+    let walls = bridgeGaps(tracePlan(gray, width, height, scale, darkThreshold(gray)))
+    // And once more from the floor the outer walls enclose, which is right for a flat of any shape:
+    // a box round an L-shaped flat is a third larger than the flat.
+    const inside = enclosedArea(walls, 0.05, SEAL)
+    if (inside > 5) {
+      scale *= Math.sqrt((plan.area * 1.1) / inside)
+      walls = bridgeGaps(tracePlan(gray, width, height, scale, darkThreshold(gray)))
+    }
     row.walls = walls.length
     // For looking at what went wrong: the walls as they were read, to lay over the picture.
     if (process.env.BENCH_DUMP)
@@ -112,12 +125,12 @@ for (const plan of plans) {
           walls,
         }),
       )
-    const rooms = findRooms(walls)
+    const rooms = findRooms(walls, 0.05, SEAL)
     row.found = rooms.length
     row.foundArea = Math.round(rooms.reduce((sum, room) => sum + room.area, 0) * 10) / 10
     row.rect = rooms.filter((room) => room.fill >= 0.9).length
     if (walls.length > 0) {
-      const scene = planScene(walls)
+      const scene = planScene(walls, 2.7, SEAL)
       const drawn = drawnRooms(scene)
       const design = autoDesign(
         scene,
@@ -147,18 +160,23 @@ for (const plan of plans) {
 const share = (pick: (row: Row) => boolean, of = rows) =>
   `${of.filter(pick).length} / ${of.length} (${Math.round((of.filter(pick).length / of.length) * 100)}%)`
 const mark = (ok: boolean) => (ok ? '✓' : '·')
+const dev = rows.filter((row) => row.set === 'dev')
+const held = rows.filter((row) => row.set === 'held')
+const stage = (name: string, pick: (row: Row) => boolean) =>
+  `| ${name} | ${share(pick, dev)} | ${share(pick, held)} | ${share(pick)} |`
 const lines = [
   `# Benchmark: ${rows.length} floor plans from developers' catalogues`,
   '',
   `Run on ${new Date().toISOString().slice(0, 10)}. A plan is a picture; what it should come to is what the catalogue says of the flat.`,
+  'Half the plans are worked with, the other half held back to check that what was learnt holds.',
   '',
-  '| stage | passed |',
-  '|---|---|',
-  `| walls read off the picture (4 or more) | ${share((row) => row.ok.walls)} |`,
-  `| rooms found between them (as many as such a flat has) | ${share((row) => row.ok.rooms)} |`,
-  `| the flat comes out at its size (within a quarter) | ${share((row) => row.ok.area)} |`,
-  `| rooms furnished and priced | ${share((row) => row.ok.furnished)} |`,
-  `| **all of it, nothing done by hand** | **${share((row) => row.ok.all)}** |`,
+  '| stage | worked with | held back | all |',
+  '|---|---|---|---|',
+  stage('walls read off the picture (4 or more)', (row) => row.ok.walls),
+  stage('rooms found between them (as many as such a flat has)', (row) => row.ok.rooms),
+  stage('the rooms come to the size of the flat (within a quarter)', (row) => row.ok.area),
+  stage('rooms furnished and priced', (row) => row.ok.furnished),
+  `| **all of it, nothing done by hand** | **${share((row) => row.ok.all, dev)}** | **${share((row) => row.ok.all, held)}** | **${share((row) => row.ok.all)}** |`,
   '',
   ...[1, 2, 3, 4].map(
     (n) =>
@@ -168,14 +186,14 @@ const lines = [
       )}`,
   ),
   '',
-  '| plan | city | rooms | area | walls | found | area found | rectangles | furnished | walls | rooms | area | furnished | note |',
-  '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|',
+  '| plan | set | city | rooms | area | walls | found | area found | rectangles | furnished | walls | rooms | area | furnished | note |',
+  '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|',
   ...rows.map(
     (row) =>
-      `| ${row.id} | ${row.city} | ${row.rooms} | ${row.area} | ${row.walls} | ${row.found} | ${row.foundArea} | ${row.rect} | ${row.furnished} | ${mark(row.ok.walls)} | ${mark(row.ok.rooms)} | ${mark(row.ok.area)} | ${mark(row.ok.furnished)} | ${row.note} |`,
+      `| ${row.id} | ${row.set} | ${row.city} | ${row.rooms} | ${row.area} | ${row.walls} | ${row.found} | ${row.foundArea} | ${row.rect} | ${row.furnished} | ${mark(row.ok.walls)} | ${mark(row.ok.rooms)} | ${mark(row.ok.area)} | ${mark(row.ok.furnished)} | ${row.note} |`,
   ),
   '',
 ]
 writeFileSync(join(out, 'result.md'), lines.join('\n'))
 writeFileSync(join(out, 'result.json'), JSON.stringify(rows, null, 1))
-console.log(lines.slice(4, 16).join('\n'))
+console.log(lines.slice(5, 18).join('\n'))

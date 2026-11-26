@@ -9,7 +9,7 @@ import { buildHome } from './home'
 import { HOME_IDS, HOME_PLANS, type RoomKind } from './home-plans'
 import { DEFAULT_PROJECT_OPTIONS, SAMPLE_PRICE_BOOK } from './price-book'
 import { buildQuote } from './quote'
-import { bridgeGaps, findRooms, planScene } from './room-finder'
+import { bridgeGaps, enclosedArea, findRooms, planScene } from './room-finder'
 import { DEFAULT_SITE, sitePlan } from './site'
 
 const list = JSON.parse(
@@ -110,6 +110,42 @@ describe('rooms between walls', () => {
     // What is already whole comes back as it was.
     const { plan } = walled('euro2')
     expect(findRooms(bridgeGaps(plan.walls))).toHaveLength(findRooms(plan.walls).length)
+  })
+
+  test('a crack between walls that do not quite meet does not let the outside in', () => {
+    const wall = (start: [number, number], end: [number, number]) => ({
+      start,
+      end,
+      thickness: 0.1,
+      openings: [],
+    })
+    // Two rooms side by side; the wall between them stops 0.3 short of the top wall, and the
+    // bottom and right walls leave the corner between them open, as walls read off a picture do.
+    const read = [
+      wall([0, 0], [8, 0]),
+      wall([0, 3], [7.8, 3]),
+      wall([0, 0], [0, 3]),
+      wall([8, 0], [8, 2.75]),
+      wall([4, 0.4], [4, 3]),
+    ]
+    expect(findRooms(read)).toHaveLength(0)
+    const rooms = findRooms(read, 0.05, 0.25)
+    expect(rooms).toHaveLength(2)
+    for (const room of rooms) expect(room.area).toBeGreaterThan(10)
+    expect(rooms.reduce((sum, room) => sum + room.area, 0)).toBeCloseTo(7.8 * 2.9, 0)
+    expect(enclosedArea(read, 0.05, 0.25)).toBeGreaterThan(23)
+    // Walls that close are found the same with or without it.
+    for (const id of ['euro2', 'three'] as const) {
+      const { plan } = walled(id)
+      const plain = findRooms(plan.walls)
+        .map((room) => room.area)
+        .sort((a, b) => a - b)
+      const sealed = findRooms(plan.walls, 0.05, 0.25)
+        .map((room) => room.area)
+        .sort((a, b) => a - b)
+      expect(sealed).toHaveLength(plain.length)
+      for (const [i, area] of sealed.entries()) expect(Math.abs(area - plain[i]!)).toBeLessThan(0.3)
+    }
   })
 
   test('a drawing becomes a furnished design without the editor: the demo, start to end', () => {

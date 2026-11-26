@@ -1,7 +1,7 @@
 {
   "version": 1,
   "created_at": "2026-11-26T01:53:58Z",
-  "updated_at": "2026-11-26T06:53:17Z",
+  "updated_at": "2026-11-26T07:04:11Z",
   "files": {
     ".claude/settings.json": {
       "role": "index",
@@ -131,9 +131,9 @@
     },
     "ROADMAP.md": {
       "role": "index",
-      "sha256": "7e5b67f50b908d5a6234bf5f46c699a28e0a66b6d316aa7d79ba92d29fe97ba0",
-      "size": 10290,
-      "normalized_sha256": "7e5b67f50b908d5a6234bf5f46c699a28e0a66b6d316aa7d79ba92d29fe97ba0"
+      "sha256": "3c9e0eb98681e6d9b19b97bc5ad13a75b02494f07c38514ffa5fc0f0c9d0dfa6",
+      "size": 10794,
+      "normalized_sha256": "3c9e0eb98681e6d9b19b97bc5ad13a75b02494f07c38514ffa5fc0f0c9d0dfa6"
     },
     "SECURITY.md": {
       "role": "index",
@@ -161,9 +161,9 @@
     },
     "aoci.code.txt": {
       "role": "index",
-      "sha256": "8771d705c6ff520ab90075c945ce6996fbea5fdf4d7f53f90d4bd8867c598302",
-      "size": 117449,
-      "normalized_sha256": "8771d705c6ff520ab90075c945ce6996fbea5fdf4d7f53f90d4bd8867c598302"
+      "sha256": "d3fc0b012002fb537f9e2354764abcb0270ca4911fa30ac752ae6e209629eb49",
+      "size": 117571,
+      "normalized_sha256": "d3fc0b012002fb537f9e2354764abcb0270ca4911fa30ac752ae6e209629eb49"
     },
     "aoci.meta.txt": {
       "role": "index",
@@ -2023,15 +2023,15 @@
     },
     "packages/quote/src/room-finder.test.ts": {
       "role": "observe",
-      "sha256": "f6dbcb9cec4c9cec9ba4c7c861627528e6b4c47daac7f0be1d70f0458da61213",
-      "size": 5654,
-      "normalized_sha256": "f6dbcb9cec4c9cec9ba4c7c861627528e6b4c47daac7f0be1d70f0458da61213"
+      "sha256": "d4b82c4450664d94e12e15e2c603bed3d8475b2b57229b9d862da998c9eca694",
+      "size": 7146,
+      "normalized_sha256": "d4b82c4450664d94e12e15e2c603bed3d8475b2b57229b9d862da998c9eca694"
     },
     "packages/quote/src/room-finder.ts": {
       "role": "index",
-      "sha256": "e5e41b727227d18afa1a626164b97434990cfa05b6d55a69794f253b8b039379",
-      "size": 10274,
-      "normalized_sha256": "e5e41b727227d18afa1a626164b97434990cfa05b6d55a69794f253b8b039379"
+      "sha256": "adab3720f02b98f7f7086a491374d4b9918434eb4e35fceabc8445aa5855d4b5",
+      "size": 12943,
+      "normalized_sha256": "adab3720f02b98f7f7086a491374d4b9918434eb4e35fceabc8445aa5855d4b5"
     },
     "packages/quote/src/rooms.ts": {
       "role": "index",
@@ -2179,9 +2179,9 @@
     },
     "scripts/benchmark.ts": {
       "role": "index",
-      "sha256": "0651b52d8a4ef232cfceb0dea7f9f7cb84468a8c053bab17cb2893fdb1de7b4a",
-      "size": 7493,
-      "normalized_sha256": "0651b52d8a4ef232cfceb0dea7f9f7cb84468a8c053bab17cb2893fdb1de7b4a"
+      "sha256": "86a4a1866881bcb7c712887d6b6fa88bca4cd4af5bdd8dd94705f73d88085f60",
+      "size": 8703,
+      "normalized_sha256": "86a4a1866881bcb7c712887d6b6fa88bca4cd4af5bdd8dd94705f73d88085f60"
     },
     "scripts/biome/cross-package-src-in-tests.grit": {
       "role": "index",

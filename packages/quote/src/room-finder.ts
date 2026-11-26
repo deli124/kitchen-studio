@@ -32,17 +32,37 @@ export type FoundRoom = {
  * The rooms the walls close off. The plan is laid on a grid; whatever a flood from outside the
  * walls cannot reach is inside a room, and every patch of it that hangs together is one room.
  * Doors and windows are part of their walls here, so a door does not join two rooms into one.
+ *
+ * `seal` closes cracks: walls read off a picture seldom meet exactly, and one crack lets the flood
+ * into every room. With it, only the floor further than `seal` from any wall is flooded and told
+ * apart, which no crack narrower than twice that lets through, and each patch then takes back the
+ * floor up to its walls. A room narrower than twice `seal` is lost to it, so it is kept small.
  */
-export function findRooms(walls: TracedWall[], cell = 0.05): FoundRoom[] {
-  if (walls.length === 0) return []
+export function findRooms(walls: TracedWall[], cell = 0.05, seal = 0): FoundRoom[] {
+  return segment(walls, cell, seal).rooms
+}
+
+/** The floor inside the outermost walls, rooms and the walls between them together, in m². */
+export function enclosedArea(walls: TracedWall[], cell = 0.05, seal = 0): number {
+  return segment(walls, cell, seal).inside
+}
+
+function segment(
+  walls: TracedWall[],
+  cell: number,
+  seal: number,
+): { rooms: FoundRoom[]; inside: number } {
+  if (walls.length === 0) return { rooms: [], inside: 0 }
   const xs = walls.flatMap((w) => [w.start[0], w.end[0]])
   const ys = walls.flatMap((w) => [w.start[1], w.end[1]])
-  const pad = 0.6
+  const pad = 0.6 + seal
   const [x0, y0] = [Math.min(...xs) - pad, Math.min(...ys) - pad]
   const cols = Math.ceil((Math.max(...xs) + pad - x0) / cell)
   const rows = Math.ceil((Math.max(...ys) + pad - y0) / cell)
-  if (cols * rows > 4_000_000) return []
-  // 1: wall. 2: outside. 3 and up: a room.
+  if (cols * rows > 4_000_000) return { rooms: [], inside: 0 }
+  const WALL = 1
+  const OUTSIDE = 2
+  // 0: floor not yet told apart. 1: wall. 2: outside. 3 and up: a room.
   const grid = new Uint16Array(cols * rows)
   for (const wall of walls) {
     const half = wall.thickness / 2
@@ -55,51 +75,91 @@ export function findRooms(walls: TracedWall[], cell = 0.05): FoundRoom[] {
     const c1 = Math.min(cols - 1, Math.ceil((bx - x0) / cell) - 1)
     const r0 = Math.max(0, Math.floor((ay - y0) / cell))
     const r1 = Math.min(rows - 1, Math.ceil((by - y0) / cell) - 1)
-    for (let r = r0; r <= r1; r++) grid.fill(1, r * cols + c0, r * cols + c1 + 1)
+    for (let r = r0; r <= r1; r++) grid.fill(WALL, r * cols + c0, r * cols + c1 + 1)
+  }
+  const near = (at: number): number[] => {
+    const c = at % cols
+    const out: number[] = []
+    if (c > 0) out.push(at - 1)
+    if (c < cols - 1) out.push(at + 1)
+    if (at >= cols) out.push(at - cols)
+    if (at < grid.length - cols) out.push(at + cols)
+    return out
+  }
+  // Floor within `seal` of a wall is kept out of the flood: steps from the nearest wall, by rings.
+  const reach = Math.round(seal / cell)
+  const shut = new Uint8Array(grid.length)
+  if (reach > 0) {
+    let ring: number[] = []
+    for (let at = 0; at < grid.length; at++) if (grid[at] === WALL) ring.push(at)
+    for (let step = 0; step < reach && ring.length > 0; step++) {
+      const next: number[] = []
+      for (const at of ring)
+        for (const beside of near(at))
+          if (grid[beside] === 0 && shut[beside] === 0) {
+            shut[beside] = 1
+            next.push(beside)
+          }
+      ring = next
+    }
   }
   const flood = (from: number, mark: number) => {
     const stack = [from]
     grid[from] = mark
-    let count = 0
-    let [cMin, cMax, rMin, rMax] = [cols, 0, rows, 0]
-    while (stack.length > 0) {
-      const at = stack.pop()!
-      count++
-      const c = at % cols
-      const r = (at - c) / cols
-      if (c < cMin) cMin = c
-      if (c > cMax) cMax = c
-      if (r < rMin) rMin = r
-      if (r > rMax) rMax = r
-      if (c > 0 && grid[at - 1] === 0) {
-        grid[at - 1] = mark
-        stack.push(at - 1)
-      }
-      if (c < cols - 1 && grid[at + 1] === 0) {
-        grid[at + 1] = mark
-        stack.push(at + 1)
-      }
-      if (r > 0 && grid[at - cols] === 0) {
-        grid[at - cols] = mark
-        stack.push(at - cols)
-      }
-      if (r < rows - 1 && grid[at + cols] === 0) {
-        grid[at + cols] = mark
-        stack.push(at + cols)
-      }
-    }
-    return { count, cMin, cMax, rMin, rMax }
+    while (stack.length > 0)
+      for (const beside of near(stack.pop()!))
+        if (grid[beside] === 0 && shut[beside] === 0) {
+          grid[beside] = mark
+          stack.push(beside)
+        }
   }
-  flood(0, 2)
+  flood(0, OUTSIDE)
+  let mark = OUTSIDE
+  for (let at = 0; at < grid.length && mark < 65_000; at++)
+    if (grid[at] === 0 && shut[at] === 0) flood(at, ++mark)
+  // Each patch takes back the floor it was kept from, a ring at a time, so two patches meet in
+  // the middle of whatever lies between them.
+  if (reach > 0) {
+    let ring: number[] = []
+    for (let at = 0; at < grid.length; at++) if (grid[at]! >= OUTSIDE) ring.push(at)
+    while (ring.length > 0) {
+      const next: number[] = []
+      for (const at of ring)
+        for (const beside of near(at))
+          if (grid[beside] === 0) {
+            grid[beside] = grid[at]!
+            next.push(beside)
+          }
+      ring = next
+    }
+  }
+  const boxes = new Map<
+    number,
+    { count: number; cMin: number; cMax: number; rMin: number; rMax: number }
+  >()
+  let outside = 0
+  for (let at = 0; at < grid.length; at++) {
+    const label = grid[at]!
+    if (label === OUTSIDE) outside++
+    if (label <= OUTSIDE) continue
+    const c = at % cols
+    const r = (at - c) / cols
+    const box = boxes.get(label)
+    if (!box) boxes.set(label, { count: 1, cMin: c, cMax: c, rMin: r, rMax: r })
+    else {
+      box.count++
+      if (c < box.cMin) box.cMin = c
+      if (c > box.cMax) box.cMax = c
+      if (r < box.rMin) box.rMin = r
+      if (r > box.rMax) box.rMax = r
+    }
+  }
+  const round = (n: number) => Math.round(n * 1000) / 1000
   const rooms: FoundRoom[] = []
-  let mark = 3
-  for (let at = 0; at < grid.length && mark < 65_000; at++) {
-    if (grid[at] !== 0) continue
-    const found = flood(at, mark++)
+  for (const found of boxes.values()) {
     const area = found.count * cell * cell
     // Smaller than a cupboard: a crack between two lines, not a room.
     if (area < 0.6) continue
-    const round = (n: number) => Math.round(n * 1000) / 1000
     const min: Point = [round(x0 + found.cMin * cell), round(y0 + found.rMin * cell)]
     const max: Point = [round(x0 + (found.cMax + 1) * cell), round(y0 + (found.rMax + 1) * cell)]
     rooms.push({
@@ -109,7 +169,9 @@ export function findRooms(walls: TracedWall[], cell = 0.05): FoundRoom[] {
       fill: Math.round((area / ((max[0] - min[0]) * (max[1] - min[1]))) * 100) / 100,
     })
   }
-  return rooms
+  // With no room found the walls do not close, and what is not outside is only the walls.
+  const inside = rooms.length > 0 ? (grid.length - outside) * cell * cell : 0
+  return { rooms, inside: Math.round(inside * 100) / 100 }
 }
 
 /**
@@ -183,7 +245,7 @@ function flipped(wall: TracedWall, axis: 0 | 1): TracedWall {
  * close off, its outline on the middle lines of the walls round it. Rooms that are not near
  * enough to rectangles are left without an outline of their own and so are not furnished.
  */
-export function planScene(walls: TracedWall[], ceiling = 2.7): SceneGraphLike {
+export function planScene(walls: TracedWall[], ceiling = 2.7, seal = 0): SceneGraphLike {
   const scene = createMemoryScene()
   const add = <T extends { id: string }>(node: T, parent?: string): T => {
     scene.createNode(node as unknown as AnyNode, parent as AnyNodeId | undefined)
@@ -256,7 +318,7 @@ export function planScene(walls: TracedWall[], ceiling = 2.7): SceneGraphLike {
     return near ? near.start[axis] : at
   }
   let number = 0
-  for (const room of findRooms(walls)) {
+  for (const room of findRooms(walls, 0.05, seal)) {
     if (room.fill < 0.9) continue
     const left = lineBeyond(0, room.min[0], -1, room.min[1], room.max[1])
     const right = lineBeyond(0, room.max[0], 1, room.min[1], room.max[1])
