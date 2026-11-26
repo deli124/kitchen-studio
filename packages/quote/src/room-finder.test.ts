@@ -112,6 +112,47 @@ describe('rooms between walls', () => {
     expect(findRooms(bridgeGaps(plan.walls))).toHaveLength(findRooms(plan.walls).length)
   })
 
+  test('a door or window at a corner closes the room: the wall is taken on, or joined across', () => {
+    const wall = (start: [number, number], end: [number, number], thickness = 0.2) => ({
+      start,
+      end,
+      thickness,
+      openings: [],
+    })
+    // A room 4 by 3 with the door in its top right corner: the top wall stops a metre short of
+    // the right one, which runs on past it, so the two are not on one line.
+    const door = [
+      wall([0, 0], [3, 0]),
+      wall([4, -0.5], [4, 3]),
+      wall([0, 3], [4, 3]),
+      wall([0, 0], [0, 3]),
+    ]
+    expect(findRooms(door, 0.05, 0.15)).toHaveLength(0)
+    const shut = bridgeGaps(door)
+    expect(shut).toHaveLength(5)
+    const piece = shut.at(-1)!
+    expect([piece.start, piece.end]).toEqual([
+      [3, 0],
+      [4, 0],
+    ])
+    expect(piece.openings).toEqual([{ kind: 'door', at: 0.5, width: 1 }])
+    expect(findRooms(shut, 0.05, 0.15)).toHaveLength(1)
+    // A window the whole of the left side, between two walls that both stop where it begins.
+    const window = [wall([0, 0], [4, 0]), wall([4, 0], [4, 2.4]), wall([0, 2.4], [4, 2.4])]
+    const closed = bridgeGaps(window)
+    expect(closed).toHaveLength(4)
+    expect(closed.at(-1)!.openings).toEqual([{ kind: 'window', at: 1.2, width: 2.4 }])
+    const rooms = findRooms(closed, 0.05, 0.15)
+    expect(rooms).toHaveLength(1)
+    expect(rooms[0]!.area).toBeCloseTo(3.8 * 2.2, 0)
+    // A short or thin stroke inside the room is a letter or a piece of furniture: not taken on.
+    const stroke = wall([1, 1], [1.6, 1], 0.06)
+    const table = wall([1, 1.8], [2.5, 1.8], 0.06)
+    const kept = bridgeGaps([...closed, stroke, table])
+    expect(kept).toHaveLength(6)
+    expect(findRooms(kept, 0.05, 0.15)).toHaveLength(1)
+  })
+
   test('a crack between walls that do not quite meet does not let the outside in', () => {
     const wall = (start: [number, number], end: [number, number]) => ({
       start,

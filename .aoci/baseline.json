@@ -1,7 +1,7 @@
 {
   "version": 1,
   "created_at": "2026-11-26T01:53:58Z",
-  "updated_at": "2026-11-26T19:08:14Z",
+  "updated_at": "2026-11-26T19:24:59Z",
   "files": {
     ".claude/settings.json": {
       "role": "index",
@@ -107,9 +107,9 @@
     },
     "HANDOFF.md": {
       "role": "index",
-      "sha256": "5116643256f17fca939bf2843857ddf00385c6ecb83a1eeaf0aa68f074e9b3a8",
-      "size": 34044,
-      "normalized_sha256": "5116643256f17fca939bf2843857ddf00385c6ecb83a1eeaf0aa68f074e9b3a8"
+      "sha256": "9ae448c6927adea1915618bb64424add53748bf3c9e6b678414efa90606ff7d4",
+      "size": 35932,
+      "normalized_sha256": "9ae448c6927adea1915618bb64424add53748bf3c9e6b678414efa90606ff7d4"
     },
     "LICENSE": {
       "role": "index",
@@ -131,9 +131,9 @@
     },
     "ROADMAP.md": {
       "role": "index",
-      "sha256": "ce4a7335ae684e99000d432643d11fe325fd3ead675a75e12eeee5127601399e",
-      "size": 15394,
-      "normalized_sha256": "ce4a7335ae684e99000d432643d11fe325fd3ead675a75e12eeee5127601399e"
+      "sha256": "1833a62fc5cfd816f914e3675ed706d85b81364bc0a2d4cfad081c3ec27136b7",
+      "size": 17548,
+      "normalized_sha256": "1833a62fc5cfd816f914e3675ed706d85b81364bc0a2d4cfad081c3ec27136b7"
     },
     "SECURITY.md": {
       "role": "index",
@@ -161,9 +161,9 @@
     },
     "aoci.code.txt": {
       "role": "index",
-      "sha256": "15ca805dc876acb3fd8982ee657f4d991db7ad61bcbe47e2a8b36f1d4927503c",
-      "size": 126232,
-      "normalized_sha256": "15ca805dc876acb3fd8982ee657f4d991db7ad61bcbe47e2a8b36f1d4927503c"
+      "sha256": "25b46e3ab9fa24cbcc2a5b3a58201f1055bc76df929073291d6fbeedf75ce687",
+      "size": 126462,
+      "normalized_sha256": "25b46e3ab9fa24cbcc2a5b3a58201f1055bc76df929073291d6fbeedf75ce687"
     },
     "aoci.meta.txt": {
       "role": "index",
@@ -2089,15 +2089,15 @@
     },
     "packages/quote/src/room-finder.test.ts": {
       "role": "observe",
-      "sha256": "547f0dbcc1b3135f607c707ac37fc260f0312e3222a2487cd5b4c67788da5e75",
-      "size": 9866,
-      "normalized_sha256": "547f0dbcc1b3135f607c707ac37fc260f0312e3222a2487cd5b4c67788da5e75"
+      "sha256": "089b3a5cc36ad07a7a417a8dac3976c4aef92a5c5ee5066ab371b190a1eb66a8",
+      "size": 11633,
+      "normalized_sha256": "089b3a5cc36ad07a7a417a8dac3976c4aef92a5c5ee5066ab371b190a1eb66a8"
     },
     "packages/quote/src/room-finder.ts": {
       "role": "index",
-      "sha256": "62b1d3315d95eb2898115b262c74c22da17d183b6998cf04bdc806b41b4b46dd",
-      "size": 15592,
-      "normalized_sha256": "62b1d3315d95eb2898115b262c74c22da17d183b6998cf04bdc806b41b4b46dd"
+      "sha256": "3afc620ba82a4da134112216aebe9dd917d4a4d879644b736049084518aee58e",
+      "size": 20141,
+      "normalized_sha256": "3afc620ba82a4da134112216aebe9dd917d4a4d879644b736049084518aee58e"
     },
     "packages/quote/src/rooms.ts": {
       "role": "index",

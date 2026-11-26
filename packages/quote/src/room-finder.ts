@@ -288,6 +288,116 @@ export function bridgeGaps(walls: TracedWall[], most = 2.6): TracedWall[] {
       out.push(run)
     }
   }
+  return closeCorners(out, most)
+}
+
+/** How far a point is from a wall's middle line, the wall's thickness left out. */
+const offWall = (point: Point, wall: TracedWall) => {
+  const [ax, ay] = wall.start
+  const [bx, by] = wall.end
+  const x = Math.min(Math.max(point[0], Math.min(ax, bx)), Math.max(ax, bx))
+  const y = Math.min(Math.max(point[1], Math.min(ay, by)), Math.max(ay, by))
+  return Math.hypot(point[0] - x, point[1] - y) - wall.thickness / 2
+}
+const lengthOf = (wall: TracedWall) =>
+  Math.abs(wall.end[0] - wall.start[0]) + Math.abs(wall.end[1] - wall.start[1])
+const runsAlong = (wall: TracedWall): 0 | 1 =>
+  Math.abs(wall.end[0] - wall.start[0]) >= Math.abs(wall.end[1] - wall.start[1]) ? 0 : 1
+
+/**
+ * The gaps at corners. A door or a window at the corner of a room, or where a wall meets another
+ * in a T, leaves a wall ending short of the one it meets, and not on its line, so the gap is not
+ * bridged above. A wall end that touches no other wall is taken on along its own line to the first
+ * wall across it within `most`; or, where none is, joined straight across to the loose end of a
+ * wall beside it that stops at the same place, as the two walls either side of a corner window do.
+ * The piece put in is all opening: a door when it is as narrow as one, a window otherwise.
+ */
+export function closeCorners(walls: TracedWall[], most = 2.6): TracedWall[] {
+  const out = [...walls]
+  const loose = (point: Point, self: TracedWall) =>
+    !out.some((wall) => wall !== self && offWall(point, wall) < 0.1)
+  const opening = (length: number): TracedWall['openings'] =>
+    length > 0.3
+      ? [
+          {
+            kind: length <= 1.05 ? 'door' : 'window',
+            at: Math.round((length / 2) * 1000) / 1000,
+            width: Math.round(length * 1000) / 1000,
+          },
+        ]
+      : []
+  // Only walls: a short or thin stroke is a letter or a piece of furniture, and taken on it cuts
+  // rooms into pieces.
+  const real = (wall: TracedWall) => lengthOf(wall) >= 1 && wall.thickness >= 0.1
+  for (const wall of walls) {
+    if (!real(wall)) continue
+    const axis = runsAlong(wall)
+    const other = axis === 0 ? 1 : 0
+    for (const [end, from] of [
+      [wall.end, wall.start],
+      [wall.start, wall.end],
+    ] as const) {
+      if (!loose(end, wall)) continue
+      const way = Math.sign(end[axis] - from[axis]) || 1
+      // On along its line: the nearest wall standing across it.
+      let reach = most
+      let met: number | null = null
+      for (const across of out) {
+        if (across === wall || runsAlong(across) !== other || lengthOf(across) < 1) continue
+        const gap = (across.start[axis] - end[axis]) * way
+        const lo = Math.min(across.start[other], across.end[other]) - across.thickness / 2
+        const hi = Math.max(across.start[other], across.end[other]) + across.thickness / 2
+        if (gap > 0.05 && gap <= reach && end[other] > lo - 0.1 && end[other] < hi + 0.1) {
+          reach = gap
+          met = across.start[axis]
+        }
+      }
+      if (met !== null) {
+        const to: Point = [...end]
+        to[axis] = met
+        out.push({
+          start: [...end],
+          end: to,
+          thickness: wall.thickness,
+          openings: opening(reach),
+        })
+        continue
+      }
+      // Across to a wall beside it that stops where it does, its end loose too.
+      let near: { at: Point; length: number } | null = null
+      for (const beside of out) {
+        if (beside === wall || runsAlong(beside) !== axis || !real(beside)) continue
+        for (const [tip, back] of [
+          [beside.end, beside.start],
+          [beside.start, beside.end],
+        ] as const) {
+          const length = Math.abs(tip[other] - end[other])
+          if (
+            Math.abs(tip[axis] - end[axis]) < 0.15 &&
+            Math.sign(tip[axis] - back[axis]) === way &&
+            length > 0.3 &&
+            length <= most &&
+            (!near || length < near.length) &&
+            loose(tip, beside)
+          )
+            near = { at: tip, length }
+        }
+      }
+      if (near) {
+        const line = Math.round(((end[axis] + near.at[axis]) / 2) * 1000) / 1000
+        const start: Point = [...end]
+        const stop: Point = [...near.at]
+        start[axis] = stop[axis] = line
+        const [a, b] = start[other] <= stop[other] ? [start, stop] : [stop, start]
+        out.push({
+          start: a,
+          end: b,
+          thickness: Math.max(wall.thickness, 0.1),
+          openings: opening(near.length),
+        })
+      }
+    }
+  }
   return out
 }
 
