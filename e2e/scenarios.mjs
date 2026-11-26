@@ -412,6 +412,75 @@ export const scenarios = {
     check('and can be removed again', !left.products.some((product) => product.name === name))
   },
 
+  /** A model from another program: read, measured, stood up, resized and kept as the shop's own. */
+  async models({ page, check }, base) {
+    await newHome(page, base)
+    await page.locator('[data-surface=icon-rail] button', { hasText: '户型' }).click()
+    await page.waitForSelector('[data-testid=surface-picker]', { timeout: 15_000 })
+    await page.locator('[data-surface-tab=mine]').click()
+    await page.waitForSelector('[data-testid=own-assets]')
+    // A table drawn in millimetres: a top 1200 by 600 at 750 high on four legs, in an oak brown.
+    const boxes = [[0, 710, 0, 1200, 750, 600], ...[[0, 0], [1150, 0], [0, 550], [1150, 550]].map(([x, z]) => [x, 0, z, x + 50, 710, z + 50])]
+    const obj = ['mtllib table.mtl', 'usemtl oak']
+    boxes.forEach(([x0, y0, z0, x1, y1, z1], n) => {
+      for (const [x, y, z] of [[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0], [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]]) obj.push(`v ${x} ${y} ${z}`)
+      const o = n * 8
+      for (const face of [[1, 2, 3, 4], [5, 8, 7, 6], [1, 5, 6, 2], [2, 6, 7, 3], [3, 7, 8, 4], [4, 8, 5, 1]]) obj.push(`f ${face.map((i) => i + o).join(' ')}`)
+    })
+    const name = `回归桌-${Date.now() % 100000}`
+    const files = [
+      { name: `${name}.obj`, mimeType: 'text/plain', buffer: Buffer.from(obj.join('\n')) },
+      { name: 'table.mtl', mimeType: 'text/plain', buffer: Buffer.from('newmtl oak\nKd 0.55 0.33 0.16\n') },
+    ]
+    const sizes = () => page.locator('[data-testid=own-form] input[type=number]').evaluateAll((all) => all.slice(0, 3).map((one) => Number(one.value)))
+    await page.locator('[data-testid=own-file]').setInputFiles([{ name: 'chair.skp', mimeType: 'application/octet-stream', buffer: Buffer.from('skp') }])
+    await sleep(800)
+    check('a file only its own program opens says what to export instead', (await page.locator('[data-testid=own-assets] [role=alert]').innerText()).includes('FBX'))
+    await page.locator('[data-testid=own-file]').setInputFiles(files)
+    await page.waitForSelector('[data-testid=own-form]', { timeout: 30_000 })
+    check('an OBJ in millimetres is read at its real size', JSON.stringify(await sizes()) === '[1200,750,600]', await sizes())
+    check('with a picture of it', (await page.locator('[data-testid=own-preview]').count()) === 1)
+    await page.screenshot({ path: join(OUT, 'model-read.png') })
+    await page.locator('[data-testid=own-turn]').click()
+    await sleep(2500)
+    check('a turn lays it on its side: height and depth change places', JSON.stringify(await sizes()) === '[1200,600,750]', await sizes())
+    for (let i = 0; i < 3; i++) {
+      await page.locator('[data-testid=own-turn]').click()
+      await sleep(2500)
+    }
+    check('four turns bring it back', JSON.stringify(await sizes()) === '[1200,750,600]', await sizes())
+    await page.locator('[data-testid=own-form] input[type=number]').first().fill('1400')
+    await page.locator('[data-testid=own-form]').getByRole('button', { name: '保存' }).click()
+    await page.waitForSelector(`[data-own-model="${name}"]`, { timeout: 30_000 })
+    const kept = await page.evaluate(async (name) => {
+      const own = await fetch('/api/kitchen/assets').then((r) => r.json())
+      const mine = own.products.find((product) => product.name === name)
+      const bytes = new Uint8Array(await fetch(mine.modelUrl).then((r) => r.arrayBuffer()))
+      const view = new DataView(bytes.buffer)
+      const json = JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + view.getUint32(12, true))))
+      return {
+        magic: new TextDecoder().decode(bytes.subarray(0, 4)),
+        size: [mine.width, mine.height, mine.depth],
+        // How much each node stretches its contents: written as a matrix, or as a scale of its own.
+        scales: json.nodes.map((node) => node.scale ?? (node.matrix ? [node.matrix[0], node.matrix[5], node.matrix[10]] : null)).filter(Boolean),
+        colours: json.materials.map((material) => material.pbrMetallicRoughness?.baseColorFactor),
+      }
+    }, name)
+    check('it is kept as a GLB at the width that was typed', kept.magic === 'glTF' && JSON.stringify(kept.size) === '[1400,750,600]', kept)
+    const near = (a, b) => Math.abs(a - b) < 0.002
+    check('stretched to that width and brought to metres', kept.scales.some((s) => near(s[0], 1400 / 1200) && near(s[1], 1)) && kept.scales.some((s) => near(Math.abs(s[0]), 0.001)), kept.scales)
+    check('in the colour its material names', kept.colours.some((c) => c && c[0] > c[1] && c[1] > c[2]), kept.colours)
+    // The plainest kind there is: an STL has no colour and no unit.
+    const stl = ['solid t', ...[[[0, 0, 0], [400, 0, 0], [0, 400, 0]], [[0, 0, 0], [0, 400, 0], [0, 0, 400]], [[0, 0, 0], [0, 0, 400], [400, 0, 0]], [[400, 0, 0], [0, 0, 400], [0, 400, 0]]].map((face) => `facet normal 0 0 0\nouter loop\n${face.map((p) => `vertex ${p.join(' ')}`).join('\n')}\nendloop\nendfacet`), 'endsolid t'].join('\n')
+    await page.locator('[data-testid=own-file]').setInputFiles([{ name: 'wedge.stl', mimeType: 'model/stl', buffer: Buffer.from(stl) }])
+    await page.waitForSelector('[data-testid=own-form]', { timeout: 30_000 })
+    check('an STL is read too', JSON.stringify(await sizes()) === '[400,400,400]', await sizes())
+    await page.locator('[data-testid=own-form]').getByRole('button', { name: '取消' }).click()
+    page.once('dialog', (dialog) => dialog.accept())
+    await page.locator(`[data-own-model="${name}"]`).locator('xpath=..').locator('button[aria-label^="删除"]').click()
+    await sleep(1500)
+  },
+
   /** A film of the home from its panoramas: every room in turn, in a file a phone plays. */
   async film({ page, check }, base) {
     const id = await newHome(page, base)

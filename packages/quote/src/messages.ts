@@ -1548,10 +1548,10 @@ const ROWS = {
   m_tab_mine: ['Свои', 'Өзімдікі', '我的', 'Mine'],
   o_upload: ['Загрузить своё', 'Өзімдікін жүктеу', '上传素材', 'Upload your own'],
   o_hint: [
-    'Фото плитки, плиты или обоев спереди, фото вещи или модель GLB. Видит только ваш салон.',
-    'Плитканың, тақтаның немесе тұсқағаздың алдынан түсірілген суреті, заттың суреті немесе GLB үлгісі. Тек сіздің салон көреді.',
-    '传一张瓷砖、板材、墙纸的正面照片，一张物件的照片，或一个 GLB 模型。只有本店看得到。',
-    'A straight-on photo of a tile, board or wallpaper, a photo of a thing, or a GLB model. Only your shop sees it.',
+    'Фото плитки, плиты или обоев спереди, фото вещи или 3D-модель: GLB, glTF, OBJ (вместе с MTL и текстурами), FBX, DAE, 3DS, STL. Видит только ваш салон.',
+    'Плитканың, тақтаның немесе тұсқағаздың алдынан түсірілген суреті, заттың суреті немесе 3D үлгі: GLB, glTF, OBJ (MTL және текстураларымен бірге), FBX, DAE, 3DS, STL. Тек сіздің салон көреді.',
+    '传一张瓷砖、板材、墙纸的正面照片，一张物件的照片，或一个三维模型：GLB、glTF、OBJ（连同 MTL 和贴图一起选）、FBX、DAE、3DS、STL。只有本店看得到。',
+    'A straight-on photo of a tile, board or wallpaper, a photo of a thing, or a 3D model: GLB, glTF, OBJ (pick its MTL and pictures with it), FBX, DAE, 3DS, STL. Only your shop sees it.',
   ],
   o_asSurface: [
     'Класть на пол и стены',
@@ -1591,10 +1591,28 @@ const ROWS = {
     'Nothing of your own yet.',
   ],
   o_badFile: [
-    'Подходят фото JPG, PNG, WebP и модели GLB.',
-    'JPG, PNG, WebP суреттері және GLB үлгілері жарайды.',
-    '只支持 JPG、PNG、WebP 图片和 GLB 模型。',
-    'Photos as JPG, PNG or WebP and models as GLB only.',
+    'Подходят фото JPG, PNG, WebP и модели GLB, glTF, OBJ, FBX, DAE, 3DS, STL.',
+    'JPG, PNG, WebP суреттері және GLB, glTF, OBJ, FBX, DAE, 3DS, STL үлгілері жарайды.',
+    '只支持 JPG、PNG、WebP 图片和 GLB、glTF、OBJ、FBX、DAE、3DS、STL 模型。',
+    'Photos as JPG, PNG or WebP, and models as GLB, glTF, OBJ, FBX, DAE, 3DS or STL.',
+  ],
+  o_badModel: [
+    'Эту модель прочитать не удалось. Попробуйте сохранить её как GLB или FBX.',
+    'Бұл үлгі оқылмады. Оны GLB немесе FBX етіп сақтап көріңіз.',
+    '这个模型读不出来。试试在原软件里另存为 GLB 或 FBX。',
+    'This model could not be read. Try saving it as GLB or FBX.',
+  ],
+  o_closedModel: [
+    'SKP, MAX и подобные файлы открывает только своя программа. Экспортируйте из неё в OBJ, FBX или GLB.',
+    'SKP, MAX сияқты файлдарды тек өз бағдарламасы ашады. Содан OBJ, FBX немесе GLB етіп экспорттаңыз.',
+    'SKP、MAX 这类文件只有原软件能打开。请在原软件里导出成 OBJ、FBX 或 GLB 再上传。',
+    'SKP, MAX and the like open only in their own program. Export from it as OBJ, FBX or GLB.',
+  ],
+  o_turn: [
+    'Повернуть на 90° (если лежит)',
+    '90° бұру (жатып тұрса)',
+    '转 90°（模型躺着时点）',
+    'Turn 90° (if it lies down)',
   ],
   o_tooLarge: [
     'Файл слишком большой: модель до 24 МБ.',

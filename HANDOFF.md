@@ -97,6 +97,11 @@ Kitchen Studio：给哈萨克斯坦/中亚定制家具店用的设计 + 报价�
   偏航从 −63° 扫到 +63°），`recordTour()` 用 three 把全景贴在球内渲到一张画布，再画到 2D 画布上加字幕，`captureStream` + `MediaRecorder`
   实时录成 MP4（不支持时 WebM）。入口在 `proposals.tsx`（存下的全景下面），只用带房间备注的图。没加依赖。
   浏览器场景 `film` 用画出来的假全景录一段并回放检查时长、分辨率和首尾画面；慢场景 `tour` 末尾用真实全景再录一次。
+  第二十六轮（2026-11-26）：**导入其他软件的模型。** `lib/model-convert.ts`：`readModel(files, turns)` 用 three 自带的加载器
+  （OBJ+MTL、FBX、Collada、3DS、STL、glTF，都是动态引入）读文件，贴图按文件名在一起选中的文件里找（`LoadingManager.setURLModifier`），
+  去掉相机和灯，按 `unitScale()` 猜单位换算成米，中心落到原点、底面落到 0；`modelGlb(read, wanted)` 用 `GLTFExporter` 写成 GLB，
+  可按填的三个尺寸各自拉伸。`own-assets.tsx` 的文件框改成多选，非 GLB 的模型走 `convert()`，表单里有预览图和"转 90°"。
+  服务器没改，存的仍然只有 GLB。没加依赖。
 - **线上还是旧版**（2026-11-25 用 curl 核对过：静态文件和最新包不同，也没有 brotli）。
   网址 https://kitchen.3-65-33-24.sslip.io ，AWS 法兰克福 t3.micro。更新：用户自己运行 `bash deploy/push.sh`。
 
@@ -141,7 +146,8 @@ Coohom 的功能按它官网和评测页核对过；不抄它的界面、代码�
 | 导入 DWG | ❌ 私有二进制格式，要原生库；现在提示另存为 DXF |
 | 漫游视频（MP4） | ✅ 第二十五轮：各房间全景环视 + 淡入淡出；镜头只转不走 |
 | 沿路线穿行的漫游视频 | ❌ 要逐帧光线追踪，浏览器里做不起 |
-| 导入 OBJ / FBX / SKP 模型 | ❌ 只收 GLB |
+| 导入 OBJ / FBX / DAE / 3DS / STL / glTF 模型 | ✅ 第二十六轮：浏览器里转成 GLB；FBX、DAE、3DS 没有用真实文件测过 |
+| 导入 SKP / MAX 模型 | ❌ 私有格式，提示在原软件里导出 |
 | 模型库规模 | ❌ 差距最大，靠数量追不上；路线是供应商入驻 + 照片转 3D |
 | 灯光模板、手动布灯、16K 静帧 | ⚠️ 只有白天/夜晚两套自动灯光 |
 | 吊顶造型、背景墙、线条的专门工具 | ⚠️ 只有吊顶下吊和周边吊边 |

@@ -2,9 +2,10 @@
 
 import { formatMoney } from '@kitchen/quote/messages'
 import { toLibraryMaterialRef } from '@pascal-app/core'
-import { Box, Trash2, Upload } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { Box, RotateCw, Trash2, Upload } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { CatalogProduct } from '@/lib/market'
+import { CLOSED_KINDS, modelGlb, modelKind, type ReadModel, readModel } from '@/lib/model-convert'
 import { useT } from '../kitchen/lang'
 import { boxModel, shrinkPhoto } from './photo'
 import { reloadCatalog } from './supplier-catalog'
@@ -29,6 +30,8 @@ type Draft = {
   price?: number
   /** A small picture of a model for the list, when one could be made. */
   thumb: Blob | null
+  /** Read from another program's file and written out as GLB here: it can be turned and resized. */
+  converted?: boolean
 }
 
 /**
@@ -143,12 +146,58 @@ export function OwnAssets({
   const picker = useRef<HTMLInputElement>(null)
   const [draft, setDraft] = useState<Draft | null>(null)
   const [state, setState] = useState<'idle' | 'busy'>('idle')
-  const [problem, setProblem] = useState<'o_badFile' | 'o_tooLarge' | 'o_failed' | 'o_full' | null>(
-    null,
+  const [problem, setProblem] = useState<
+    'o_badFile' | 'o_tooLarge' | 'o_failed' | 'o_full' | 'o_badModel' | 'o_closedModel' | null
+  >(null)
+  /** What a converted model was read from, to turn it or write it at other sizes. */
+  const source = useRef<{ files: File[]; turns: number; read: ReadModel } | null>(null)
+  const preview = useMemo(
+    () => (draft?.converted && draft.thumb ? URL.createObjectURL(draft.thumb) : null),
+    [draft?.converted, draft?.thumb],
   )
+  useEffect(() => () => void (preview && URL.revokeObjectURL(preview)), [preview])
   const set = (patch: Partial<Draft>) => setDraft((d) => d && { ...d, ...patch })
   const surfaces = products.filter((p) => p.shape === 'surface' && p.photoUrl)
   const models = products.filter((p) => p.shape === 'object' && p.modelUrl)
+
+  /** A model from another program: read, stood on the floor in metres, and made a GLB. */
+  const convert = async (files: File[], turns = 0, keep?: Draft) => {
+    setProblem(null)
+    setState('busy')
+    const read = await readModel(files, turns)
+    const glb = read && (await modelGlb(read).catch(() => null))
+    if (!read || !glb) {
+      setState('idle')
+      return setProblem('o_badModel')
+    }
+    if (glb.size > MAX_MODEL_BYTES) {
+      setState('idle')
+      return setProblem('o_tooLarge')
+    }
+    const seen = await lookAtModel(glb)
+    setState('idle')
+    source.current = { files, turns, read }
+    const main = files.find((file) => modelKind(file.name)) ?? files[0]!
+    setDraft({
+      file: glb,
+      model: true,
+      shape: 'object',
+      name: keep?.name ?? main.name.replace(/\.[^.]+$/, '').slice(0, 120),
+      category: keep?.category ?? 'furniture',
+      width: read.size[0],
+      height: read.size[1],
+      depth: read.size[2],
+      thumb: seen?.thumb ?? null,
+      converted: true,
+    })
+  }
+  const pick = (files: File[]) => {
+    const models = files.filter((file) => modelKind(file.name))
+    if (models.length > 0 && !(files.length === 1 && /\.glb$/i.test(files[0]!.name)))
+      return void convert(files)
+    if (files.some((file) => CLOSED_KINDS.test(file.name))) return setProblem('o_closedModel')
+    if (files[0]) void choose(files[0])
+  }
 
   const choose = async (file: File) => {
     setProblem(null)
@@ -189,7 +238,13 @@ export function OwnAssets({
   const save = async () => {
     if (!draft || draft.name.trim().length < 2) return
     setState('busy')
-    const wrong = await keep(draft)
+    // A converted model is written out again at the sizes the person gave, each way on its own.
+    const from = draft.converted ? source.current?.read : null
+    const sized =
+      from && [draft.width, draft.height, draft.depth].some((n, i) => n !== from.size[i])
+        ? await modelGlb(from, [draft.width, draft.height, draft.depth]).catch(() => null)
+        : null
+    const wrong = await keep(sized ? { ...draft, file: sized } : draft)
     setState('idle')
     setProblem(wrong)
     if (wrong) return
@@ -225,13 +280,14 @@ export function OwnAssets({
   return (
     <div className="flex flex-col gap-3" data-testid="own-assets">
       <input
-        accept="image/jpeg,image/png,image/webp,.glb,model/gltf-binary"
+        accept="image/jpeg,image/png,image/webp,.glb,.gltf,.obj,.mtl,.fbx,.dae,.3ds,.stl,.bin,model/gltf-binary"
         className="sr-only"
         data-testid="own-file"
+        multiple
         onChange={(event) => {
-          const chosen = event.target.files?.[0]
+          const chosen = [...(event.target.files ?? [])]
           event.target.value = ''
-          if (chosen) void choose(chosen)
+          if (chosen.length > 0) pick(chosen)
         }}
         ref={picker}
         type="file"
@@ -258,6 +314,30 @@ export function OwnAssets({
             void save()
           }}
         >
+          {draft.converted && (
+            <div className="flex items-center gap-2">
+              {preview && (
+                <img
+                  alt=""
+                  className="h-20 w-20 rounded-md object-cover"
+                  data-testid="own-preview"
+                  src={preview}
+                />
+              )}
+              <button
+                className="flex min-h-9 items-center gap-1.5 rounded-lg border border-border px-2 text-xs hover:bg-accent disabled:opacity-60"
+                data-testid="own-turn"
+                disabled={state === 'busy' || !source.current}
+                onClick={() => {
+                  const from = source.current
+                  if (from) void convert(from.files, from.turns + 1, draft)
+                }}
+                type="button"
+              >
+                <RotateCw className="h-3.5 w-3.5" /> {t('o_turn')}
+              </button>
+            </div>
+          )}
           {!draft.model && (
             <div className="flex gap-1 rounded-lg bg-muted p-1">
               {(['surface', 'object'] as const).map((shape) => (
