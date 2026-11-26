@@ -21,6 +21,12 @@ export type SiteOptions = {
 export const DEFAULT_SITE: SiteOptions = { ceilingDrop: 100, border: false, lightSpacing: 1200 }
 export const BORDER_WIDTH = 400
 
+/**
+ * One side of a room: where it runs and what the wall is finished with on the side that looks into
+ * the room. `finish` is null where nobody has chosen one, or where no wall stands on that side.
+ */
+export type SiteWall = { axis: 0 | 1; at: number; from: number; to: number; finish: string | null }
+
 export type SiteRoom = {
   name: string
   /** The floor between the finished walls. */
@@ -33,6 +39,8 @@ export type SiteRoom = {
   finished: number
   /** What the floor is laid with, as the room's own choice names it; null when nothing is chosen. */
   floorFinish: string | null
+  /** The four sides of the room, each with its own finish. */
+  walls: SiteWall[]
   /**
    * A band `BORDER_WIDTH` wide round the room hangs at the finished height and holds the lights'
    * edge; the middle stays at the slab. False in a room too small for one.
@@ -83,8 +91,17 @@ const HEIGHT = {
   bedside: 700,
 } as const
 
-type Wall = { a: Point; b: Point; half: number }
-type Zone = { name: string; polygon: Point[]; min: Point; max: Point; floor: string | null }
+type Wall = { id: string; a: Point; b: Point; half: number; slots: Record<string, unknown> }
+type Zone = {
+  name: string
+  polygon: Point[]
+  min: Point
+  max: Point
+  floor: string | null
+  /** What the room's walls are painted with as a whole, and the walls painted otherwise. */
+  wallMaterial: string | null
+  wallOverrides: { wallId: string; face: string; finish: string }[]
+}
 
 const span = (points: Point[], axis: 0 | 1): [number, number] => [
   Math.min(...points.map((p) => p[axis])),
@@ -114,9 +131,11 @@ export function sitePlan(graph: SceneGraphLike, takeoff: Takeoff, options: SiteO
   const walls: Wall[] = nodes
     .filter((n) => n.type === 'wall')
     .map((n) => ({
+      id: n.id,
       a: [mm((n.start as Point)[0]), mm((n.start as Point)[1])],
       b: [mm((n.end as Point)[0]), mm((n.end as Point)[1])],
       half: mm(Number(n.thickness ?? 0.1)) / 2,
+      slots: (n.slots as Record<string, unknown> | undefined) ?? {},
     }))
   const ceilings = nodes.filter((n) => n.type === 'ceiling')
   const level = nodes.find((n) => n.type === 'level')
@@ -143,20 +162,45 @@ export function sitePlan(graph: SceneGraphLike, takeoff: Takeoff, options: SiteO
         min: [x0, y0],
         max: [x1, y1],
         floor: typeof finish === 'string' && finish ? finish : null,
+        wallMaterial: typeof n.wallMaterial === 'string' && n.wallMaterial ? n.wallMaterial : null,
+        wallOverrides: Array.isArray(n.wallOverrides)
+          ? (n.wallOverrides as Zone['wallOverrides'])
+          : [],
       }
     })
 
-  /** Half the wall that stands on this edge of a room, or 0 when the edge is the wall's face. */
-  const wallOn = (axis: 0 | 1, at: number, from: number, to: number) => {
+  /** The wall that stands on this edge of a room, if the edge is a wall's middle line. */
+  const wallAt = (axis: 0 | 1, at: number, from: number, to: number) => {
     const other = axis === 0 ? 1 : 0
-    const on = walls.find(
+    return walls.find(
       (w) =>
         Math.abs(w.a[axis] - at) < 12 &&
         Math.abs(w.b[axis] - at) < 12 &&
         Math.min(w.a[other], w.b[other]) < to - 10 &&
         Math.max(w.a[other], w.b[other]) > from + 10,
     )
-    return on?.half ?? 0
+  }
+  /** Half the wall that stands on this edge of a room, or 0 when the edge is the wall's face. */
+  const wallOn = (axis: 0 | 1, at: number, from: number, to: number) =>
+    wallAt(axis, at, from, to)?.half ?? 0
+  /**
+   * What a wall is finished with on the side that looks into a room. A wall has two faces: `a` on
+   * the left of the way it was drawn, `b` on the right. As the editor paints it: what was chosen
+   * for this face in this room, else what the room's walls are painted with as a whole, else the
+   * wall's own finish on that face.
+   */
+  const faceFinish = (wall: Wall | undefined, zone: Zone): string | null => {
+    if (!wall) return null
+    const towards: Point = [(zone.min[0] + zone.max[0]) / 2, (zone.min[1] + zone.max[1]) / 2]
+    const left =
+      -(wall.b[1] - wall.a[1]) * (towards[0] - wall.a[0]) +
+      (wall.b[0] - wall.a[0]) * (towards[1] - wall.a[1])
+    const face = left > 0 ? 'a' : 'b'
+    const finish =
+      zone.wallOverrides.find((o) => o.wallId === wall.id && o.face === face)?.finish ??
+      zone.wallMaterial ??
+      wall.slots[face]
+    return typeof finish === 'string' && finish ? finish : null
   }
   const rooms: SiteRoom[] = zones.map((zone) => {
     const min: Point = [
@@ -175,9 +219,25 @@ export function sitePlan(graph: SceneGraphLike, takeoff: Takeoff, options: SiteO
       options.border && max[0] - min[0] > BORDER_WIDTH * 3 && max[1] - min[1] > BORDER_WIDTH * 3
     // With a band round the room the lights go in the middle field, clear of the band's edge.
     const inset = border ? BORDER_WIDTH : 0
+    const side = (axis: 0 | 1, edge: number, at: number): SiteWall => {
+      const other = axis === 0 ? 1 : 0
+      return {
+        axis,
+        at,
+        from: min[other],
+        to: max[other],
+        finish: faceFinish(wallAt(axis, edge, zone.min[other], zone.max[other]), zone),
+      }
+    }
     return {
       name: zone.name,
       floorFinish: zone.floor,
+      walls: [
+        side(0, zone.min[0], min[0]),
+        side(0, zone.max[0], max[0]),
+        side(1, zone.min[1], min[1]),
+        side(1, zone.max[1], max[1]),
+      ],
       min,
       max,
       area: Math.round(((max[0] - min[0]) * (max[1] - min[1])) / 10_000) / 100,

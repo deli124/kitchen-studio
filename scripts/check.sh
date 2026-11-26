@@ -40,7 +40,9 @@ step "Scenario scripts parse" bash -c 'for f in e2e/*.mjs; do node --check "$f" 
 # Next writes the types of its own pages; without them two pages name a type nobody declared.
 step "Page types" bash -c 'cd apps/editor && node ../../node_modules/next/dist/bin/next typegen'
 step "Types" bash -c 'cd apps/editor && tsc --noEmit'
-step "Unit tests: quote engine" bash -c 'cd packages/quote && bun test'
+# The furnishing and layout tests build every plan and every option; on a busy machine the default
+# five seconds for one test is not a failure of the code.
+step "Unit tests: quote engine" bash -c 'cd packages/quote && bun test --timeout 30000'
 step "Unit tests: app" bash -c 'cd apps/editor && bun test lib proxy.test.ts'
 if [ "${1:-}" != "quick" ]; then
   step "Unit tests: viewer" bash -c 'cd packages/viewer && bun test'

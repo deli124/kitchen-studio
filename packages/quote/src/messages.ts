@@ -355,6 +355,8 @@ const ROWS = {
   ],
   l_w_light: ['Светильник: монтаж', 'Шам орнату', '筒灯安装', 'Fitting a ceiling light'],
   l_w_doorInstall: ['Дверь: установка', 'Есік орнату', '室内门安装', 'Fitting a door'],
+  l_surfaceFloor: ['Материал пола', 'Еден материалы', '地面材料', 'Floor material'],
+  l_surfaceWall: ['Материал стен', 'Қабырға материалы', '墙面材料', 'Wall material'],
   bimExport: ['BIM: файл IFC', 'BIM: IFC файлы', '导出 BIM（IFC）', 'BIM: IFC file'],
   bimHint: [
     'Модель дома для Revit, ArchiCAD и других BIM-программ',
@@ -1411,6 +1413,12 @@ const ROWS = {
     'Суреттегінің нақты өлшемі: ені × биіктігі, мм',
     '照片里这一块的实际尺寸：宽 × 高 mm',
     'Real size of what the photo shows: width × height, mm',
+  ],
+  o_price: [
+    'Цена за м², ₸: войдёт в смету вместе с ремонтом',
+    'м² бағасы, ₸: жөндеумен бірге сметаға кіреді',
+    '每平米价格 ₸：勾选装修施工后计入报价',
+    'Price per m², ₸: counted in the quote with the renovation',
   ],
   o_modelSize: [
     'Ширина × высота × глубина, мм',

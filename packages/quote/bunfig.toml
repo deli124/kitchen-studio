@@ -2,6 +2,5 @@ preload = ["../../scripts/bun-preload-three.ts"]
 
 [test]
 preload = ["../../scripts/bun-preload-three.ts"]
-# The furnishing and layout tests build every plan and every option; on a busy machine the
-# default five seconds is not a failure of the code.
-timeout = 30000
+# The time allowed for one test is given on the command line (`bun test --timeout`, see package.json
+# and scripts/check.sh): this version of bun does not read it from here.

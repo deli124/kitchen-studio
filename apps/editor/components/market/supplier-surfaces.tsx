@@ -12,17 +12,13 @@ import {
 import { useEditor } from '@pascal-app/editor'
 import { useEffect, useMemo, useState } from 'react'
 import type { CatalogProduct } from '@/lib/market'
+import { isSurface, surfaceMaterialId } from '@/lib/surface-prices'
 import { useT } from '../kitchen/lang'
 import { OwnAssets } from './own-assets'
 
 const CURRENCY = 'KZT'
 
-/** The id a supplier's tile, board or panel goes by in the material library. */
-export const surfaceMaterialId = (product: Pick<CatalogProduct, 'id'>) => `market-${product.id}`
-
-/** Something laid or stuck on, with the picture that makes it one. */
-export const isSurface = (product: CatalogProduct) =>
-  product.shape === 'surface' && product.photoUrl !== null
+export { isSurface, surfaceMaterialId }
 
 const KIND: Partial<Record<CatalogProduct['category'], MaterialCatalogItem['category']>> = {
   tile: 'tile',

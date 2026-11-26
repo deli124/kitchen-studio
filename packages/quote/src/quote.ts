@@ -11,7 +11,7 @@ import {
   type Takeoff,
   type TakeoffWarning,
 } from './types'
-import { renovation } from './works'
+import { renovation, type SurfacePrice, surfaceLines } from './works'
 
 export type QuoteGroup = 'boards' | 'fronts' | 'worktop' | 'hardware' | 'services' | 'works'
 
@@ -28,6 +28,8 @@ export type QuoteLine = {
   price: number
   /** Priced material, when the line names one. */
   materialId?: string
+  /** What the line is of, in its seller's own words: a supplier's tile has no name in the price list. */
+  name?: string
   thickness?: number
   /** The rooms a material is for, when the home is made of more than one. */
   rooms?: string[]
@@ -67,12 +69,17 @@ const m2 = (p: Part) => (p.length * p.width * p.qty) / 1e6
 const edgeMeters = (p: Part) => ((p.edgeLong * p.length + p.edgeShort * p.width) * p.qty) / 1000
 const sum = (values: number[]) => values.reduce((a, b) => a + b, 0)
 
-/** `bom` is for a caller that has already taken the boards off this graph with these drawers. */
+/**
+ * `bom` is for a caller that has already taken the boards off this graph with these drawers.
+ * `surfaces` are the priced things floors and walls may be laid with; they are only counted when
+ * the builders' work is in the quote.
+ */
 export function buildQuote(
   graph: SceneGraphLike,
   book: PriceBook,
   options: ProjectOptions,
   bom: Takeoff = takeoff(graph, { drawerSystem: options.drawerSystem }),
+  surfaces: readonly SurfacePrice[] = [],
 ): Quote {
   const front = book.fronts.find((f) => f.id === options.frontId) ?? book.fronts[0]!
   const worktop = book.worktops.find((w) => w.id === options.worktopId) ?? book.worktops[0]!
@@ -356,8 +363,9 @@ export function buildQuote(
     })
 
   // The builders' work in the rooms, counted off the plan. Sold as entered, like fitting.
-  if (options.works.enabled)
-    for (const work of renovation(sitePlan(graph, bom, options.site), book.works))
+  if (options.works.enabled) {
+    const site = sitePlan(graph, bom, options.site)
+    for (const work of renovation(site, book.works, surfaces))
       if (work.price > 0)
         lines.push({
           id: `w_${work.key}`,
@@ -368,6 +376,19 @@ export function buildQuote(
           cost: work.price,
           price: work.price,
         })
+    // What the floors and walls are laid with, at its seller's price: the shop passes it on.
+    for (const laid of surfaceLines(site, surfaces))
+      lines.push({
+        id: `s_${laid.on}@${laid.ref}`,
+        group: 'works',
+        key: laid.on === 'floor' ? 'surfaceFloor' : 'surfaceWall',
+        unit: laid.unit,
+        qty: laid.qty,
+        cost: laid.price,
+        price: laid.price,
+        name: laid.name,
+      })
+  }
 
   if (lines.length === 0) warnings.push({ code: 'empty', detail: '' })
   if (book.isSample) warnings.push({ code: 'samplePrices', detail: '' })

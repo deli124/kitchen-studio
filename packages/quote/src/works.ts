@@ -1,5 +1,5 @@
 import { BORDER_WIDTH, type SitePlan } from './site'
-import { WORK_KEYS, WORK_UNITS, type WorkKey } from './work-keys'
+import { type SurfacePrice, WORK_KEYS, WORK_UNITS, type WorkKey } from './work-keys'
 
 export * from './work-keys'
 
@@ -19,53 +19,89 @@ const WASTE = 1.07
 export const isTileFinish = (finish: string | null) =>
   !!finish && /flooring-|tile|ceramic|stone|marble|granite|terrazzo|concrete/i.test(finish)
 
+export type SurfaceLine = {
+  ref: string
+  on: 'floor' | 'wall'
+  name: string
+  unit: SurfacePrice['unit']
+  qty: number
+  price: number
+}
+
+type RoomWall = { finish: string | null; tiled: boolean; area: number; skirting: number }
+type RoomSurfaces = { floor: string | null; wet: boolean; area: number; walls: RoomWall[] }
+
 /**
- * The quantities of each kind of work, and what they come to. Walls are measured to the finished
- * ceiling with doors and windows taken out; a room with a tiled floor has tiled walls and no
- * skirting, any other is painted and has skirting between its doors.
+ * Each room's floor and its four walls, with what they are finished with and how much of it there
+ * is. A wall is measured to the finished ceiling with its doors and windows taken out. A wall
+ * nobody chose a finish for goes with the floor: tiled in a room with a tiled floor, painted in any
+ * other.
  */
-export function renovation(site: SitePlan, rates: WorkRates): WorkLine[] {
-  const qty: Record<WorkKey, number> = Object.fromEntries(
-    WORK_KEYS.map((key) => [key, 0]),
-  ) as Record<WorkKey, number>
+function roomSurfaces(site: SitePlan, prices: readonly SurfacePrice[]): RoomSurfaces[] {
+  const tiled = (finish: string | null) =>
+    isTileFinish(finish) || prices.some((p) => p.tile && p.ref === finish)
   const centre = (corners: [number, number][]): [number, number] => [
     corners.reduce((sum, p) => sum + p[0], 0) / corners.length,
     corners.reduce((sum, p) => sum + p[1], 0) / corners.length,
   ]
+  return site.rooms.flatMap((room) => {
+    if (room.max[0] <= room.min[0] || room.max[1] <= room.min[1]) return []
+    const wet = tiled(room.floorFinish)
+    const walls = room.walls.map((wall): RoomWall => {
+      const other = wall.axis === 0 ? 1 : 0
+      // An opening belongs to a wall when it stands in it: on its line, between its ends.
+      const mine = site.floor.openings.filter((opening) => {
+        const at = centre(opening.corners)
+        return (
+          Math.abs(at[wall.axis] - wall.at) < 250 &&
+          at[other] > wall.from - 250 &&
+          at[other] < wall.to + 250
+        )
+      })
+      const doors = mine.filter((o) => o.kind === 'door')
+      const holes =
+        doors.reduce((sum, o) => sum + (o.width / 1000) * DOOR_HEIGHT, 0) +
+        mine
+          .filter((o) => o.kind === 'window')
+          .reduce((sum, o) => sum + (o.width / 1000) * WINDOW_HEIGHT, 0)
+      const length = (wall.to - wall.from) / 1000
+      return {
+        finish: wall.finish,
+        tiled: wall.finish ? tiled(wall.finish) : wet,
+        area: Math.max(0, length * (room.finished / 1000) - holes),
+        skirting: Math.max(0, length - doors.reduce((sum, o) => sum + o.width / 1000, 0)),
+      }
+    })
+    return [{ floor: room.floorFinish, wet, area: room.area, walls }]
+  })
+}
+
+/**
+ * The quantities of each kind of work, and what they come to. Every wall is tiled or painted as it
+ * is finished in the design; a tiled wall has no skirting, a painted one has it between its doors.
+ * `prices` tell which of the suppliers' and the shop's own surfaces are tiles.
+ */
+export function renovation(
+  site: SitePlan,
+  rates: WorkRates,
+  prices: readonly SurfacePrice[] = [],
+): WorkLine[] {
+  const qty: Record<WorkKey, number> = Object.fromEntries(
+    WORK_KEYS.map((key) => [key, 0]),
+  ) as Record<WorkKey, number>
+  for (const room of roomSurfaces(site, prices)) {
+    qty[room.wet ? 'floorTile' : 'floorLaminate'] += room.area * WASTE
+    for (const wall of room.walls) {
+      qty[wall.tiled ? 'wallTile' : 'wallPaint'] += wall.tiled ? wall.area * WASTE : wall.area
+      if (!wall.tiled) qty.skirting += wall.skirting
+    }
+  }
   for (const room of site.rooms) {
     const w = (room.max[0] - room.min[0]) / 1000
     const d = (room.max[1] - room.min[1]) / 1000
     if (w <= 0 || d <= 0) continue
-    const wet = isTileFinish(room.floorFinish)
-    const perimeter = 2 * (w + d)
-    // An opening belongs to a room when it stands in one of the walls round it.
-    const mine = site.floor.openings.filter((opening) => {
-      const [x, y] = centre(opening.corners)
-      const within =
-        x > room.min[0] - 250 &&
-        x < room.max[0] + 250 &&
-        y > room.min[1] - 250 &&
-        y < room.max[1] + 250
-      const inside =
-        x > room.min[0] + 250 &&
-        x < room.max[0] - 250 &&
-        y > room.min[1] + 250 &&
-        y < room.max[1] - 250
-      return within && !inside
-    })
-    const doors = mine.filter((o) => o.kind === 'door')
-    const holes =
-      doors.reduce((sum, o) => sum + (o.width / 1000) * DOOR_HEIGHT, 0) +
-      mine
-        .filter((o) => o.kind === 'window')
-        .reduce((sum, o) => sum + (o.width / 1000) * WINDOW_HEIGHT, 0)
-    const walls = Math.max(0, perimeter * (room.finished / 1000) - holes)
-    qty[wet ? 'floorTile' : 'floorLaminate'] += room.area * WASTE
-    qty[wet ? 'wallTile' : 'wallPaint'] += wet ? walls * WASTE : walls
-    if (!wet)
-      qty.skirting += Math.max(0, perimeter - doors.reduce((sum, o) => sum + o.width / 1000, 0))
     qty.ceiling += room.area
-    if (room.border) qty.ceilingBand += Math.max(0, perimeter - (4 * BORDER_WIDTH) / 1000)
+    if (room.border) qty.ceilingBand += Math.max(0, 2 * (w + d) - (4 * BORDER_WIDTH) / 1000)
   }
   qty.electricPoint =
     site.counts.socket + site.counts.socketDouble + site.counts.power + site.counts.switch
@@ -74,5 +110,45 @@ export function renovation(site: SitePlan, rates: WorkRates): WorkLine[] {
   return WORK_KEYS.filter((key) => qty[key] > 0).map((key) => {
     const amount = WORK_UNITS[key] === 'pcs' ? qty[key] : Math.round(qty[key] * 10) / 10
     return { key, unit: WORK_UNITS[key], qty: amount, price: Math.round(amount * rates[key]) }
+  })
+}
+
+/**
+ * What has to be bought for the floors and walls that are laid with something that has a price: a
+ * supplier's tile, or the shop's own. One line for each thing on the floors and one for each on the
+ * walls, with the same allowance for cutting as the work itself. What has no price is left out:
+ * its cost is in the rate for the work.
+ */
+export function surfaceLines(site: SitePlan, prices: readonly SurfacePrice[]): SurfaceLine[] {
+  if (prices.length === 0) return []
+  const area = new Map<string, number>()
+  const lay = (on: SurfaceLine['on'], ref: string | null, m2: number) => {
+    if (ref && m2 > 0) area.set(`${on} ${ref}`, (area.get(`${on} ${ref}`) ?? 0) + m2)
+  }
+  for (const room of roomSurfaces(site, prices)) {
+    lay('floor', room.floor, room.area)
+    for (const wall of room.walls) lay('wall', wall.finish, wall.area)
+  }
+  return [...area].flatMap(([key, m2]): SurfaceLine[] => {
+    const [on, ref] = key.split(' ') as [SurfaceLine['on'], string]
+    const product = prices.find((p) => p.ref === ref)
+    if (!product || product.price <= 0) return []
+    const needed = m2 * WASTE
+    const qty =
+      product.unit === 'pcs'
+        ? Math.ceil(needed / ((product.width * product.height) / 1e6))
+        : product.unit === 'm'
+          ? Math.ceil((needed / (product.width / 1000)) * 10) / 10
+          : Math.ceil(needed * 10) / 10
+    return [
+      {
+        ref,
+        on,
+        name: product.name,
+        unit: product.unit,
+        qty,
+        price: Math.round(qty * product.price),
+      },
+    ]
   })
 }

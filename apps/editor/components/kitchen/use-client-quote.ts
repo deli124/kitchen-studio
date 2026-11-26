@@ -15,7 +15,16 @@ export function useClientQuote(project: KitchenProject): {
   })
   useEffect(() => {
     try {
-      setState({ quote: buildQuote(project.graph, project.book, project.options), error: null })
+      setState({
+        quote: buildQuote(
+          project.graph,
+          project.book,
+          project.options,
+          undefined,
+          project.surfaces,
+        ),
+        error: null,
+      })
     } catch (error) {
       console.error('[quote]', error)
       setState({ quote: null, error: error instanceof Error ? error.message : String(error) })

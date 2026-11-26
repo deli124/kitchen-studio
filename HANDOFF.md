@@ -63,6 +63,13 @@ Kitchen Studio：给哈萨克斯坦/中亚定制家具店用的设计 + 报价�
   这些模型是量化压缩过的（坐标是整数加缩放），光线追踪器按原样读会把它们放错地方：`path-trace.ts` 加载后先把所有顶点属性写成浮点。
   门店自己上传的压缩 GLB 也靠这一步才能渲对。
   调画质用开发服务器最快：把仓库 `cp -Rc` 到临时目录，在那里 `bash start.sh dev`，改完 rsync 过去，一次出图约 75 秒，不用每次打包。
+  第十九轮（2026-11-26，索引建好后的第一个功能，全程靠 `aoci.code.txt` 定位文件）：**铺的材料进报价，墙面逐面算。**
+  `site.ts` 的 `SiteRoom.walls` 记下房间四面墙朝房间那一面的饰面（墙节点的 `slots.a` 在画线方向的左侧，`slots.b` 在右侧）；
+  `works.ts` 的 `renovation()` 逐面墙判断贴砖还是刷漆（没选过的墙仍跟地面走，老项目数字不变），新增 `surfaceLines()`
+  算带价格的铺贴材料；`buildQuote` 和 `tierQuotes` 多了最后一个参数 `surfaces`（`SurfacePrice[]`，类型在轻量的 `work-keys.ts`）。
+  报价行多了 `name`（供应商产品没有价格表里的名字），行的 key 是 `surfaceFloor` / `surfaceWall`，放在"装修施工"组，按原价卖。
+  应用侧：`lib/surface-prices.ts` 把目录变成价格表（编辑器里来自 `useSupplierCatalog`，打印页来自 `loadKitchenProject().surfaces`）；
+  门店自己上传的铺贴素材以前价格恒为 0，现在表单有"每平米价格"。浏览器场景 `finishes` 加了"自己的砖铺上去 → 报价里多一行"。
 - **线上还是旧版**（2026-11-25 用 curl 核对过：静态文件和最新包不同，也没有 brotli）。
   网址 https://kitchen.3-65-33-24.sslip.io ，AWS 法兰克福 t3.micro。更新：用户自己运行 `bash deploy/push.sh`。
 
@@ -82,6 +89,9 @@ Kitchen Studio：给哈萨克斯坦/中亚定制家具店用的设计 + 报价�
 - **改了代码就要补索引**（`AGENTS.md` 的 aoci 区块对每个会话都有这条要求）。写条目只能走 MCP 工具：
   `aoci_maintain`（给出缺失或过期的文件和 `code_plan.batch_id`）→ 每个文件写一行 → `aoci_update_entry` 整批提交，直到 `remaining` 为 0。
   在本目录新开的会话会从 `.mcp.json` 直接拿到这些工具；没加载到的会话用 `node scripts/aoci-call.mjs <工具> [参数.json] [输出.json]`。
+- 测试文件（`*.test.ts`）不写条目，只作"旁证"：改了或新增了测试，`aoci_maintain` 会停在 `review_observed_evidence`，
+  读过这些测试后运行 `.tools/aoci/aoci scope acknowledge --reviewed-by <谁> --json` 才算对齐。
+  `.aoci/config.json`、`.aoci/baseline.json`、`aoci.txt`、`aoci.code.txt` 要和代码一起提交。
 - 条目格式踩过的上限：A 最多 6 项；R 只能是 `code:<路径>`，总长 ≤360 字符，重要度 1–4 的 ≤150 字节；F ≤160 字符；
   S 只写"读代码推不出、写错会出事"的事实，否则 `S:-`；字段里不能有 `|`；E 规模字母必须等于工具给的 `expected_e`。
 - 用法：`.tools/aoci/aoci --repo . status`、`check`、`verify`、`doctor`。

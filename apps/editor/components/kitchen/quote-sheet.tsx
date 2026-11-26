@@ -25,8 +25,9 @@ export function QuoteSheet({ project, today }: { project: KitchenProject; today:
   // Asked for from the quote panel: the same kitchen in three sets of materials.
   const wantTiers = useSearchParams().get('tiers') === '1'
   const tiers = useMemo(
-    () => (wantTiers && quote ? tierQuotes(project.graph, book, options, quote) : []),
-    [wantTiers, quote, project.graph, book, options],
+    () =>
+      wantTiers && quote ? tierQuotes(project.graph, book, options, quote, project.surfaces) : [],
+    [wantTiers, quote, project.graph, book, options, project.surfaces],
   )
   if (error) return <p className="p-8 text-red-700">{error}</p>
   if (!quote) return <p className="p-8">{t('loading')}</p>
@@ -129,6 +130,7 @@ export function QuoteSheet({ project, today }: { project: KitchenProject; today:
                     <td>
                       {t(`l_${line.key}` as MessageKey)}
                       {line.thickness ? ` ${line.thickness} ${t('mm')}` : ''}
+                      {line.name ? `: ${line.name}` : ''}
                       {line.materialId ? `: ${material(line.key, line.materialId) ?? ''}` : ''}
                       {line.rooms ? ` (${line.rooms.join(', ')})` : ''}
                       {book.brands[line.key] ? ` (${book.brands[line.key]})` : ''}

@@ -53,6 +53,7 @@ export function QuotePanel() {
     flush,
     failed,
     nodes,
+    surfaces,
     quote,
     error,
   } = useLiveQuote()
@@ -72,14 +73,14 @@ export function QuotePanel() {
   const tiers = useMemo(() => {
     if (!book || !options || !quote) return []
     try {
-      const list = tierQuotes({ nodes }, book, options, quote)
+      const list = tierQuotes({ nodes }, book, options, quote, surfaces)
       // A price list with one front and one worktop has nothing to compare.
       return list[0]!.quote.total === list[2]!.quote.total ? [] : list
     } catch (cause) {
       console.error('[tiers]', cause)
       return []
     }
-  }, [nodes, book, options, quote])
+  }, [nodes, book, options, quote, surfaces])
 
   if (error)
     return (
@@ -104,6 +105,7 @@ export function QuotePanel() {
   }
   const groups = ['boards', 'fronts', 'worktop', 'hardware', 'services', 'works'] as const
   const materialName = (line: Quote['lines'][number]) => {
+    if (line.name) return line.name
     if (line.thickness) return `${line.thickness} ${t('mm')}`
     const list = line.key === 'worktop' ? book.worktops : book.fronts
     return line.materialId ? list.find((m) => m.id === line.materialId)?.names[lang] : undefined

@@ -1,5 +1,6 @@
 'use client'
 
+import { formatMoney } from '@kitchen/quote/messages'
 import { toLibraryMaterialRef } from '@pascal-app/core'
 import { Box, Trash2, Upload } from 'lucide-react'
 import { useRef, useState } from 'react'
@@ -24,6 +25,8 @@ type Draft = {
   width: number
   height: number
   depth: number
+  /** For a surface: what a square metre of it costs, so the quote can count it. 0 leaves it out. */
+  price?: number
   /** A small picture of a model for the list, when one could be made. */
   thumb: Blob | null
 }
@@ -94,7 +97,7 @@ async function keep(draft: Draft): Promise<'o_failed' | 'o_full' | 'o_tooLarge' 
       category: draft.category,
       shape: draft.shape,
       unit: surface ? 'm2' : 'pcs',
-      price: 0,
+      price: surface ? Math.max(0, Math.round(draft.price ?? 0)) : 0,
       width: draft.width,
       height: draft.height,
       depth: surface ? 0 : draft.depth,
@@ -136,7 +139,7 @@ export function OwnAssets({
   arm: (ref: string) => void
   active: string | undefined
 }) {
-  const { t } = useT()
+  const { lang, t } = useT()
   const picker = useRef<HTMLInputElement>(null)
   const [draft, setDraft] = useState<Draft | null>(null)
   const [state, setState] = useState<'idle' | 'busy'>('idle')
@@ -307,6 +310,22 @@ export function OwnAssets({
             {size('height')}
             {draft.shape === 'object' && size('depth')}
           </div>
+          {draft.shape === 'surface' && (
+            <label className="flex flex-col gap-1 text-muted-foreground text-xs">
+              {t('o_price')}
+              <input
+                className={FIELD}
+                data-testid="own-price"
+                inputMode="numeric"
+                max={100_000_000}
+                min={0}
+                onChange={(e) => set({ price: Math.round(Number(e.target.value)) || 0 })}
+                placeholder="0"
+                type="number"
+                value={draft.price || ''}
+              />
+            </label>
+          )}
           <div className="flex gap-2">
             <button
               className="min-h-9 flex-1 rounded-lg bg-primary px-3 text-primary-foreground text-sm disabled:opacity-60"
@@ -359,6 +378,7 @@ export function OwnAssets({
                   <span className="truncate">{product.name}</span>
                   <span className="truncate text-muted-foreground tabular-nums">
                     {product.width} × {product.height}
+                    {product.price > 0 && ` · ${formatMoney(lang, product.price, 'KZT')}`}
                   </span>
                 </button>
                 <button

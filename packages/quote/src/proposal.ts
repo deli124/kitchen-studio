@@ -143,11 +143,13 @@ export function makeProposal(input: {
       qty: line.qty,
       unit: line.unit,
       price: line.price,
-      names: line.materialId
-        ? ((line.key === 'worktop' ? book.worktops : book.fronts).find(
-            (m) => m.id === line.materialId,
-          )?.names ?? null)
-        : null,
+      names: line.name
+        ? everyLang(() => line.name!.slice(0, 120))
+        : line.materialId
+          ? ((line.key === 'worktop' ? book.worktops : book.fronts).find(
+              (m) => m.id === line.materialId,
+            )?.names ?? null)
+          : null,
     })),
     subtotal: quote.subtotal,
     discount: quote.discount,

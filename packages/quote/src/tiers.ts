@@ -2,6 +2,7 @@ import type { PriceBook, ProjectOptions } from './price-book'
 import { buildQuote, type Quote } from './quote'
 import { takeoff } from './takeoff'
 import type { SceneGraphLike, Takeoff } from './types'
+import type { SurfacePrice } from './works'
 
 export const TIER_IDS = ['economy', 'standard', 'premium'] as const
 export type TierId = (typeof TIER_IDS)[number]
@@ -61,6 +62,7 @@ export function tierQuotes(
   book: PriceBook,
   options: ProjectOptions,
   current?: Quote,
+  surfaces: readonly SurfacePrice[] = [],
 ): { tier: Tier; quote: Quote }[] {
   const boards = new Map<ProjectOptions['drawerSystem'], Takeoff>()
   if (current) boards.set(options.drawerSystem, current.takeoff)
@@ -72,6 +74,9 @@ export function tierQuotes(
       boards.set(tier.drawerSystem, bom)
     }
     // A tier is the whole home in one set of materials.
-    return { tier, quote: buildQuote(graph, book, { ...options, ...choice, rooms: {} }, bom) }
+    return {
+      tier,
+      quote: buildQuote(graph, book, { ...options, ...choice, rooms: {} }, bom, surfaces),
+    }
   })
 }

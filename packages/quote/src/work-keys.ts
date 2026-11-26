@@ -27,3 +27,18 @@ export const WORK_UNITS: Record<WorkKey, 'm2' | 'm' | 'pcs'> = {
   light: 'pcs',
   doorInstall: 'pcs',
 }
+
+/** Something bought to be laid or stuck on, as a supplier or the shop itself prices it. */
+export type SurfacePrice = {
+  /** What a floor or a wall names it by once it is laid with it. */
+  ref: string
+  name: string
+  /** `m2` by area, `pcs` by the piece, `m` by the running metre of a roll `width` wide. */
+  unit: 'm2' | 'm' | 'pcs'
+  price: number
+  /** One piece, or the roll's width and a length of it, in millimetres. */
+  width: number
+  height: number
+  /** A tile: laid by a tiler, whatever it is called. */
+  tile?: boolean
+}

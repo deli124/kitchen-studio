@@ -50,7 +50,7 @@ export function quoteSheets(
     for (const line of lines)
       rows.push([
         text(
-          `${words.line(line.key)}${line.thickness ? ` ${line.thickness}` : ''}${line.rooms ? ` (${line.rooms.join(', ')})` : ''}`,
+          `${words.line(line.key)}${line.name ? `: ${line.name}` : ''}${line.thickness ? ` ${line.thickness}` : ''}${line.rooms ? ` (${line.rooms.join(', ')})` : ''}`,
         ),
         number(line.qty),
         text(words.unit(line.unit)),

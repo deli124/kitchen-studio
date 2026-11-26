@@ -22,7 +22,7 @@
     "./types": "./src/types.ts"
   },
   "scripts": {
-    "test": "bun test",
+    "test": "bun test --timeout 30000",
     "check-types": "tsc --noEmit"
   },
   "dependencies": {

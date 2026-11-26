@@ -519,6 +519,107 @@ describe("the builders' work", () => {
     const lights = (lines: typeof before) => lines.find((line) => line.key === 'light')!.qty
     expect(lights(closer)).toBeGreaterThan(lights(before))
   })
+  test('a wall is tiled or painted as it is finished on the side of its room', () => {
+    const { graph, bom } = flat()
+    const plain = sitePlan(graph, bom, DEFAULT_SITE)
+    // A dry room: nothing chosen for its walls, so they are painted.
+    const index = plain.rooms.findIndex(
+      (room) => !/tile|ceramic/.test(room.floorFinish ?? '') && room.area > 8,
+    )
+    const room = plain.rooms[index]!
+    expect(room.walls).toHaveLength(4)
+    expect(room.walls.every((wall) => wall.finish === null)).toBe(true)
+    // Both faces of every wall are given a finish of their own: each room must read its own side.
+    for (const node of Object.values(graph.nodes))
+      if (node.type === 'wall')
+        node.slots = { a: `library:face-a-${node.id}`, b: `library:face-b-${node.id}` }
+    const faced = sitePlan(graph, bom, DEFAULT_SITE)
+    for (const [i, other] of faced.rooms.entries())
+      for (const wall of other.walls) {
+        if (!wall.finish) continue
+        const [, face, id] = wall.finish.match(/face-(a|b)-(.+)$/)!
+        const node = graph.nodes[id!]!
+        const [ax, ay] = node.start as [number, number]
+        const [bx, by] = node.end as [number, number]
+        const mid = [(other.min[0] + other.max[0]) / 2000, (other.min[1] + other.max[1]) / 2000]
+        const left = -(by - ay) * (mid[0]! - ax) + (bx - ax) * (mid[1]! - ay)
+        expect([i, face]).toEqual([i, left > 0 ? 'a' : 'b'])
+      }
+    expect(faced.rooms[index]!.walls.filter((wall) => wall.finish).length).toBeGreaterThanOrEqual(3)
+    // The room's own paint goes over the wall's, and one wall painted otherwise over the room's.
+    const zones = Object.values(graph.nodes).filter((node) => node.type === 'zone')
+    const zone = zones.find((node) => node.name === room.name)!
+    zone.wallMaterial = 'library:preset-sage'
+    const own = sitePlan(graph, bom, DEFAULT_SITE).rooms[index]!
+    expect(own.walls.every((wall) => wall.finish === 'library:preset-sage')).toBe(true)
+    const [, face, wallId] = faced.rooms[index]!.walls.find((w) => w.finish)!.finish!.match(
+      /face-(a|b)-(.+)$/,
+    )!
+    zone.wallOverrides = [{ wallId, face, finish: 'library:flooring-tile86' }]
+    const one = sitePlan(graph, bom, DEFAULT_SITE).rooms[index]!
+    expect(one.walls.filter((wall) => wall.finish === 'library:flooring-tile86')).toHaveLength(1)
+    expect(one.walls.filter((wall) => wall.finish === 'library:preset-sage')).toHaveLength(3)
+    delete zone.wallMaterial
+    delete zone.wallOverrides
+
+    // One wall of the dry room is tiled: that much less paint and skirting, that much more tile.
+    for (const node of Object.values(graph.nodes)) if (node.type === 'wall') delete node.slots
+    const before = renovation(plain, SAMPLE_PRICE_BOOK.works)
+    const tiled = structuredClone(plain)
+    const wall = tiled.rooms[index]!.walls[0]!
+    wall.finish = 'library:flooring-tile86'
+    const after = renovation(tiled, SAMPLE_PRICE_BOOK.works)
+    const qty = (lines: typeof before, key: string) => lines.find((l) => l.key === key)?.qty ?? 0
+    expect(qty(after, 'wallTile')).toBeGreaterThan(qty(before, 'wallTile') + 3)
+    expect(qty(after, 'wallPaint')).toBeLessThan(qty(before, 'wallPaint') - 3)
+    expect(qty(after, 'skirting')).toBeLessThan(qty(before, 'skirting'))
+    expect(qty(after, 'wallTile') + qty(after, 'wallPaint')).toBeGreaterThan(
+      qty(before, 'wallTile') + qty(before, 'wallPaint'),
+    )
+  })
+  test("what is laid with a supplier's tile is bought at the supplier's price", () => {
+    const { graph } = flat()
+    const zone = Object.values(graph.nodes).find((node) => node.type === 'zone')!
+    const tile = {
+      ref: 'library:market-kerama600',
+      name: 'Kerama 600',
+      unit: 'm2' as const,
+      price: 9000,
+      width: 600,
+      height: 600,
+      tile: true,
+    }
+    zone.floor = { finish: tile.ref }
+    const options = { ...DEFAULT_PROJECT_OPTIONS, works: { enabled: true } }
+    const plain = buildQuote(graph, SAMPLE_PRICE_BOOK, options)
+    const priced = buildQuote(graph, SAMPLE_PRICE_BOOK, options, undefined, [tile])
+    const site = sitePlan(graph, priced.takeoff, options.site)
+    const room = site.rooms.find((r) => r.floorFinish === tile.ref)!
+    const line = priced.lines.find((l) => l.id === `s_floor@${tile.ref}`)!
+    expect(line).toMatchObject({
+      group: 'works',
+      key: 'surfaceFloor',
+      unit: 'm2',
+      name: 'Kerama 600',
+    })
+    expect(line.qty).toBe(Math.ceil(room.area * 1.07 * 10) / 10)
+    expect(line.price).toBe(Math.round(line.qty * 9000))
+    expect(line.cost).toBe(line.price)
+    // Known for a tile, so a tiler lays it, though nothing in its name says so.
+    const tileWork = (q: typeof plain) => q.lines.find((l) => l.id === 'w_floorTile')?.qty ?? 0
+    expect(tileWork(priced)).toBeGreaterThan(tileWork(plain))
+    expect(plain.lines.some((l) => l.key === 'surfaceFloor')).toBe(false)
+    // Sold by the piece: whole tiles, enough to cover.
+    const pieces = buildQuote(graph, SAMPLE_PRICE_BOOK, options, undefined, [
+      { ...tile, unit: 'pcs', price: 3300 },
+    ]).lines.find((l) => l.key === 'surfaceFloor')!
+    expect(pieces.qty).toBe(Math.ceil((room.area * 1.07) / 0.36))
+    // Without the builders' work in the quote the shop sells no tile either.
+    const furnitureOnly = buildQuote(graph, SAMPLE_PRICE_BOOK, DEFAULT_PROJECT_OPTIONS, undefined, [
+      tile,
+    ])
+    expect(furnitureOnly.lines.some((l) => l.key === 'surfaceFloor')).toBe(false)
+  })
 })
 
 describe('the small things in a room', () => {
