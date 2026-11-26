@@ -51,6 +51,10 @@ Kitchen Studio：给哈萨克斯坦/中亚定制家具店用的设计 + 报价�
   为此改了三处模型材质：不透明材质一律双面（导出的天花板是单面的，天光会从背面直接穿进屋）；`transmission` 的玻璃改成 8% 不透明的薄玻璃
   （原来整块玻璃挡住太阳的阴影光线）；跟踪器只在换了贴图对象时才重读天空，所以每次换光都新建一张天空贴图。
   方向光的方向是从 `matrixWorld` 读的，`run()` 里要先 `scene.updateMatrixWorld(true)`。
+  材质（同一轮）：`path-trace.ts` 的 `finishOf(路径, 材质)` 只在渲染时给部件换质感，不改编辑器里的显示——地板和台面带一点反光、
+  柜门抽面是缎面、亮色金属全金属、深色不锈钢保留一点本色（室内没什么亮东西可映，全金属会发黑）、镜子真能照、灯罩自发光。
+  导出模型里不同部件常共用一个材质，所以按"原材质 + 类别"克隆。部件靠名字认：`slab/`、`cabinet-door-*`、`cabinet-drawer-front-*`、
+  `cabinet-run-countertop`、家具材质名 `mirror`/`lamp`/`wood`。户型模板里沙发和床头的挂画不再挂到窗户上（`home.ts`）。
   调画质用开发服务器最快：把仓库 `cp -Rc` 到临时目录，在那里 `bash start.sh dev`，改完 rsync 过去，一次出图约 75 秒，不用每次打包。
 - **线上还是旧版**（2026-11-25 用 curl 核对过：静态文件和最新包不同，也没有 brotli）。
   网址 https://kitchen.3-65-33-24.sslip.io ，AWS 法兰克福 t3.micro。更新：用户自己运行 `bash deploy/push.sh`。

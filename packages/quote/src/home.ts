@@ -479,7 +479,8 @@ class Furnisher {
           this.item('ks-rug-300', (rug.x0 + rug.x1) / 2, (rug.z0 + rug.z1) / 2, TURN[side])
       }
       this.put(bedId, side, at)
-      this.put('ks-art-80', side, at, { decor: true, gap: 0.005 })
+      if (room.clearOf(side, at - 0.45, at + 0.45, 'windows'))
+        this.put('ks-art-80', side, at, { decor: true, gap: 0.005 })
       for (const sign of single ? [1] : [-1, 1]) {
         const beside = at + sign * (bedSize[0] / 2 + 0.26)
         if (
@@ -597,7 +598,9 @@ class Furnisher {
       }
     }
     const sofa = this.place('ks-sofa-2', SIDES, { windows: true, apron: 0.4 })
-    if (sofa) this.put('ks-art-80', sofa.side, sofa.at, { decor: true, gap: 0.005 })
+    // A picture hangs over the sofa only where there is wall behind it, not a window.
+    if (sofa && this.room.clearOf(sofa.side, sofa.at - 0.45, sofa.at + 0.45, 'windows'))
+      this.put('ks-art-80', sofa.side, sofa.at, { decor: true, gap: 0.005 })
     this.windows()
   }
 

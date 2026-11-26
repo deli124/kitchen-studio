@@ -118,6 +118,38 @@ function readFloats(renderer: WebGLRenderer, target: WebGLRenderTarget): Float32
 /** How wide each of a panorama's six views is, in degrees. */
 const VIEW_ANGLE = 100
 
+/**
+ * How a part is finished for a traced picture, told from where it sits in the model and what its
+ * material is called. Null leaves it as the editor drew it.
+ */
+function finishOf(
+  path: string,
+  material: MeshStandardMaterial,
+): { kind: string; roughness?: number; metalness?: number } | null {
+  if (material.name === 'mirror') return { kind: 'mirror', metalness: 1, roughness: 0.08 }
+  if (material.name === 'lamp') return { kind: 'lamp' }
+  if (material.metalness >= 0.5) {
+    // Bright metal is polished right through; dark steel keeps some of its own grey, or indoors,
+    // with little bright to mirror, it would turn black.
+    const { r, g, b } = material.color
+    const bright = (r + g + b) / 3 > 0.35
+    return {
+      kind: 'metal',
+      metalness: bright ? 1 : Math.min(material.metalness, 0.6),
+      roughness: Math.min(material.roughness, bright ? 0.25 : 0.35),
+    }
+  }
+  if (material.name === 'wood' || material.name === 'wood-dark')
+    return { kind: 'wood', roughness: 0.4 }
+  if (path.includes('cabinet-run-countertop')) return { kind: 'worktop', roughness: 0.3 }
+  if (/cabinet-(door|drawer-front)/.test(path)) return { kind: 'front', roughness: 0.32 }
+  if (/cabinet-(side|bottom|top|back|shelf|deck)|cabinet-run-plinth/.test(path))
+    return { kind: 'carcass', roughness: 0.6 }
+  if (/(^|\/)slab/.test(path) && material.map) return { kind: 'floor', roughness: 0.42 }
+  if (/(^|\/)door/.test(path)) return { kind: 'door', roughness: 0.5 }
+  return null
+}
+
 type View = { data: Uint8ClampedArray; right: Vector3; up: Vector3; ahead: Vector3 }
 
 /**
@@ -242,6 +274,43 @@ export async function openRenderStudio(options: Options): Promise<RenderStudio> 
     const scene = new THREE.Scene()
     scene.add(model)
     model.updateMatrixWorld(true)
+    // What things are made of, said more plainly than the editor's quick view needs: a floor with
+    // a sheen, satin fronts, metal that is metal, a mirror that mirrors, a lampshade that glows.
+    // One material is often shared by parts of different kinds, so each kind gets its own copy.
+    const shared = new Set<Material>()
+    const finished = new Map<string, Material>()
+    const glowing: MeshStandardMaterial[] = []
+    model.traverse((object) => {
+      const mesh = object as Mesh
+      if (!mesh.isMesh) return
+      let path = mesh.name
+      for (let up = mesh.parent; up && up !== model; up = up.parent) path = `${up.name}/${path}`
+      const dress = (material: Material) => {
+        shared.add(material)
+        const standard = material as MeshStandardMaterial
+        if (!standard.isMeshStandardMaterial) return material
+        const finish = finishOf(path, standard)
+        if (!finish) return material
+        const key = `${material.uuid}:${finish.kind}`
+        let made = finished.get(key) as MeshStandardMaterial | undefined
+        if (!made) {
+          made = standard.clone()
+          if (finish.roughness !== undefined) made.roughness = finish.roughness
+          if (finish.metalness !== undefined) made.metalness = finish.metalness
+          if (finish.kind === 'mirror') made.color.set(0xffffff)
+          if (finish.kind === 'lamp') {
+            made.emissive.set(0xffd9a8)
+            glowing.push(made)
+          }
+          finished.set(key, made)
+        }
+        return made
+      }
+      mesh.material = Array.isArray(mesh.material) ? mesh.material.map(dress) : dress(mesh.material)
+    })
+    cleanups.push(() => {
+      for (const material of shared) material.dispose()
+    })
     const seen = new Set<Material>()
     model.traverse((object) => {
       const mesh = object as Mesh
@@ -522,6 +591,8 @@ export async function openRenderStudio(options: Options): Promise<RenderStudio> 
       }
       sun.intensity = look.sun
       shine()
+      // A lampshade is lit from inside: faintly by day, plainly at night.
+      for (const shade of glowing) shade.emissiveIntensity = daylight === 'day' ? 0.6 : 3
       backdrop.set(look.background)
       scene.background = backdrop
       renderer.toneMappingExposure = look.exposure
