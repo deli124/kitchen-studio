@@ -115,10 +115,10 @@ const ROWS = {
   h_onlyPicture: ['Только подложка', 'Тек астарлық сурет', '只放底图', 'Picture only'],
   h_build: ['Построить стены', 'Қабырғаларды салу', '生成墙', 'Build the walls'],
   h_rescale: [
-    'Размер и стены заново',
-    'Өлшем мен қабырғаларды қайта',
-    '重新标尺寸、找墙',
-    'Set size and walls again',
+    'Заново задать размер и найти стены (нынешние стены заменятся)',
+    'Өлшемді қайта беріп, қабырғаларды қайта табу (қазіргі қабырғалар ауыстырылады)',
+    '重新标尺寸、找墙（会替换现有的墙）',
+    'Set the size and find the walls again (the walls there now are replaced)',
   ],
   h_printReading: [
     'Читаю надписи на плане… Размер можно задать и самому: щёлкните один конец известного отрезка.',
@@ -1013,10 +1013,10 @@ const ROWS = {
   // Proposals
   proposals: ['Предложения клиенту', 'Клиентке ұсыныстар', '客户方案', 'Customer proposals'],
   proposalNew: [
-    'Зафиксировать и создать ссылку',
-    'Бекітіп, сілтеме жасау',
-    '冻结报价并生成链接',
-    'Freeze and create link',
+    'Создать ссылку для клиента (цена фиксируется)',
+    'Клиентке сілтеме жасау (баға бекітіледі)',
+    '生成客户链接（价格会冻结）',
+    'Create the customer link (the price is frozen)',
   ],
   proposalHint: [
     'Цена и состав замораживаются: дальнейшие правки не изменят то, что видит клиент.',
@@ -1282,10 +1282,10 @@ const ROWS = {
   ],
   st_title: ['Стиль всего дома', 'Бүкіл үйдің стилі', '整屋风格', 'A look for the whole home'],
   st_hint: [
-    'Один клик меняет фасады, столешницы, ручки, полы и цвет стен во всех комнатах. Отменяется одним шагом.',
-    'Бір шерту барлық бөлмедегі қасбеттерді, үстел беттерін, тұтқаларды, едендерді және қабырға түсін өзгертеді. Бір қадаммен кері қайтарылады.',
-    '点一下，所有房间的柜门、台面、拉手、地面和墙面颜色一起换。可以一步撤销。',
-    'One click changes the fronts, worktops, handles, floors and wall colour of every room. One step undoes it.',
+    'Один клик меняет фасады, столешницы, ручки, полы и цвет стен во всех комнатах. Вернуть как было — кнопка «Отменить» вверху.',
+    'Бір шерту барлық бөлмедегі қасбеттерді, үстел беттерін, тұтқаларды, едендерді және қабырға түсін өзгертеді. Қайтару үшін — жоғарыдағы «Болдырмау».',
+    '点一下，所有房间的柜门、台面、拉手、地面和墙面颜色一起换。想换回来，点顶栏的“撤销”。',
+    'One click changes the fronts, worktops, handles, floors and wall colour of every room. To go back, press Undo at the top.',
   ],
   st_keep: ['Как есть', 'Сол күйінде', '默认', 'As it is'],
   st_white: ['Белый', 'Ақ', '现代白', 'White'],
@@ -1299,11 +1299,22 @@ const ROWS = {
     '给这个户型里所有空房间自动摆家具和柜子。会生成一个新项目，当前项目保持不变。',
     'Furnishes every empty room of this plan, cabinets included. The answer is a new project; this one stays as it is.',
   ],
-  ad_read: ['Посмотреть комнаты', 'Бөлмелерді қарау', '看看每个房间', 'Look at the rooms'],
+  ad_read: [
+    'Найти комнаты и начать',
+    'Бөлмелерді тауып, бастау',
+    '认出房间，开始自动设计',
+    'Find the rooms and start',
+  ],
+  ad_next: ['Следующий шаг', 'Келесі қадам', '下一步', 'Next step'],
   ad_make: ['Создать дизайн', 'Дизайн жасау', '生成新方案', 'Make the design'],
   ad_skip: ['Не обставлять', 'Жиһаз қоймау', '不布置', 'Leave empty'],
   ad_furnished: ['уже обставлена', 'жиһаз қойылған', '已有家具', 'already furnished'],
-  ad_shape: ['сложная форма', 'күрделі пішін', '形状不规则，暂不支持', 'irregular shape'],
+  ad_shape: [
+    'сложная форма — обставьте вручную',
+    'күрделі пішін — қолмен қойыңыз',
+    '形状不规则，请自己摆',
+    'irregular shape — furnish by hand',
+  ],
   ad_none: [
     'Здесь нет пустых прямоугольных комнат. Сначала нарисуйте комнаты.',
     'Мұнда бос тікбұрышты бөлме жоқ. Алдымен бөлмелерді сызыңыз.',
@@ -2092,6 +2103,53 @@ const ROWS = {
     'AI 图只作参考，尺寸和价格以三维模型为准。',
     'The AI picture is only an idea. Sizes and prices come from the 3D model.',
   ],
+  // The editor's top bar (2026-11-27: undo and redo where they can be seen)
+  undo: ['Отменить', 'Болдырмау', '撤销', 'Undo'],
+  redo: ['Вернуть', 'Қайтару', '重做', 'Redo'],
+  undoNone: [
+    'Нечего отменять (выбор в смете — уровень, скидка, работы — сюда не входит)',
+    'Болдырмайтын ештеңе жоқ (сметадағы таңдау — деңгей, жеңілдік, жұмыстар — бұған кірмейді)',
+    '没有可以撤销的改动（报价里的选项，如三档、折扣、施工，不在撤销里）',
+    'Nothing to undo (choices in the quote, such as level, discount and works, are not undone here)',
+  ],
+  redoNone: ['Нечего возвращать', 'Қайтаратын ештеңе жоқ', '没有可以重做的改动', 'Nothing to redo'],
+  // When the graphics card gives out (2026-11-27)
+  gpuLost: [
+    'Видеокарта перестала отвечать, и 3D-вид остановился. Перезагрузите страницу — сделанные изменения сохранятся.',
+    'Бейнекарта жауап бермей қалды, 3D көрініс тоқтады. Бетті қайта жүктеңіз — жасалған өзгерістер сақталады.',
+    '显卡中途出错，3D 画面停了。重新加载页面就能恢复，已做的改动会保留。',
+    'The graphics card stopped responding and the 3D view has stopped. Reload the page; your changes are kept.',
+  ],
+  gpuReload: ['Перезагрузить', 'Қайта жүктеу', '重新加载', 'Reload'],
+  renderLost: [
+    'Во время расчёта сбилась видеокарта, картинка испорчена. Закройте окно, перезагрузите страницу и запустите снова; лучше закрыть другие вкладки.',
+    'Есептеу кезінде бейнекарта қатеге ұшырады, сурет бүлінді. Терезені жауып, бетті қайта жүктеп, қайта бастаңыз; басқа қойындыларды жапқан жөн.',
+    '渲染中途显卡出错，这张图坏了，不能用。请关掉窗口、重新加载页面后再渲；关掉别的标签页会更稳。',
+    'The graphics card failed during the render and the picture is spoiled. Close this window, reload the page and render again; closing other tabs helps.',
+  ],
+  // Why a change leaves the price where it is (2026-11-27)
+  m_notPriced: [
+    'Сейчас полы и стены не входят в смету: включите «Отделочные работы».',
+    'Қазір едендер мен қабырғалар сметаға кірмейді: «Әрлеу жұмыстарын» қосыңыз.',
+    '现在铺的地面和墙面不算进报价：要勾上“含装修施工”。',
+    'Floors and walls are not in the price now: turn on Finishing works.',
+  ],
+  m_pricedOn: ['Включить в смету', 'Сметаға қосу', '算进报价', 'Add to the price'],
+  c_styleFree: [
+    'Вид фасада и ручек на цену не влияет: цену задаёт материал фасада (в смете).',
+    'Қасбет пен тұтқаның түрі бағаға әсер етпейді: бағаны қасбет материалы анықтайды (сметада).',
+    '门板样式和拉手只改样子，不改价格；价格看门板材料（在报价里选）。',
+    'Front and handle style change the look, not the price; the front material sets the price (in the quote).',
+  ],
+  i_notPriced: [
+    'Мебель и декор здесь — для вида, в смету не входят (шкафы входят).',
+    'Мұндағы жиһаз бен декор көрініс үшін, сметаға кірмейді (шкафтар кіреді).',
+    '这里的家具和摆件只用来看效果，不算进报价（柜子算）。',
+    'Furniture and decor here are for the look and are not in the price (cabinets are).',
+  ],
+  // Where the picture and the customer are, from the top bar (2026-11-27)
+  sendToCustomer: ['Отправить клиенту', 'Клиентке жіберу', '发给客户', 'Send to customer'],
+  renderShort: ['Визуализация', 'Визуализация', '效果图', 'Render'],
 } satisfies Record<string, Row>
 
 export type MessageKey = keyof typeof ROWS

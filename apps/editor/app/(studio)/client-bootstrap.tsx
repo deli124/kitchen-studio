@@ -13,9 +13,11 @@ import { createI18n, defaultI18n, PascalI18nProvider } from '@pascal-app/core'
 import { registerBundledLocales } from '@pascal-app/editor/locales'
 import { type ReactNode, useEffect, useMemo } from 'react'
 import { registerDevLocales } from '@/lib/dev-locales'
+import { watchGpu } from '@/lib/gpu-watch'
 
 registerBundledLocales()
 registerDevLocales()
+watchGpu()
 
 export function ClientBootstrap({
   children,

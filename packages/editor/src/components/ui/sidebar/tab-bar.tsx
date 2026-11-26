@@ -142,16 +142,18 @@ export function SideMenu({
           )}
         </button>
       </div>
+      {/* Hidden, the menu keeps its entries as icons: a narrow window must still show where
+          each tool is, not one button to find them behind. */}
       <div
         className={cn(
-          'min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-2 pb-2',
-          menuHidden ? 'hidden' : 'flex',
+          'flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pb-2',
+          menuHidden ? 'px-1' : 'px-2',
         )}
         id={contentId}
       >
         {groups.map((group) => (
           <div className="flex flex-col gap-0.5" key={group.section ?? ''}>
-            {group.section ? (
+            {group.section && !menuHidden ? (
               <p className="px-2 pt-1 pb-1 font-medium text-[11px] text-muted-foreground/70">
                 {group.section}
               </p>
@@ -174,18 +176,21 @@ export function SideMenu({
                     onTabClick(tab.id)
                   }}
                   onMouseEnter={() => triggerSFX('sfx:menu-hover')}
+                  title={menuHidden ? tab.label : undefined}
                   type="button"
                 >
                   <span className="flex size-7 shrink-0 items-center justify-center [&_img]:max-h-7 [&_img]:max-w-7">
                     {tab.icon ?? tab.label.charAt(0)}
                   </span>
-                  <span className="truncate font-medium text-sm">{tab.label}</span>
+                  {!menuHidden && (
+                    <span className="truncate font-medium text-sm">{tab.label}</span>
+                  )}
                 </button>
               )
             })}
           </div>
         ))}
-        {footer}
+        {!menuHidden && footer}
       </div>
     </nav>
   )

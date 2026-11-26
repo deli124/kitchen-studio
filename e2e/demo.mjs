@@ -154,7 +154,7 @@ await film.scrollIntoViewIfNeeded()
 const [download] = await Promise.all([page.waitForEvent('download', { timeout: 180_000 }), film.click()])
 const filmName = `tour-film.${download.suggestedFilename().split('.').pop()}`
 copyFileSync(await download.path(), join(OUT, filmName))
-await page.getByRole('button', { name: '冻结报价并生成链接' }).click()
+await page.getByRole('button', { name: '生成客户链接（价格会冻结）' }).click()
 await page.waitForSelector('[data-testid=proposals] article', { timeout: 30_000 })
 await sleep(1000)
 await shot(page, 'proposal', '客户方案：冻结报价生成链接，看客户是否已读、已确认，可直接发 WhatsApp', 'Предложение клиенту: смета фиксируется, ссылка, видно, открыл ли и подтвердил ли; отправка в WhatsApp')

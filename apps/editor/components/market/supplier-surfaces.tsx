@@ -240,6 +240,21 @@ export function SurfacePicker({ products }: { products: CatalogProduct[] }) {
     >
       <h3 className="font-medium">{t('m_layTitle')}</h3>
       <p className="text-muted-foreground text-xs">{t(painting ? 'm_layNow' : 'm_layHint')}</p>
+      {options && !options.works.enabled && (
+        <p
+          className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg bg-amber-500/10 px-2.5 py-2 text-amber-700 text-xs dark:text-amber-300"
+          data-testid="surface-not-priced"
+        >
+          <span>{t('m_notPriced')}</span>
+          <button
+            className="font-medium underline underline-offset-2"
+            onClick={() => setOptions({ ...options, works: { ...options.works, enabled: true } })}
+            type="button"
+          >
+            {t('m_pricedOn')}
+          </button>
+        </p>
+      )}
       <div className="flex gap-1 rounded-lg bg-muted p-1" role="tablist">
         {tabs.map((name) => (
           <button

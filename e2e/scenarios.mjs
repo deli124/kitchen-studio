@@ -67,6 +67,10 @@ export const scenarios = {
     await quotePanel(page)
     const tiers = await page.locator('[data-testid=tiers] button[aria-pressed]').count()
     check('the quote offers three levels of materials', tiers === 3, tiers)
+    // Sending to the customer is one click in the top bar away: the link's button, in view.
+    await page.locator('[data-testid=top-send]').click()
+    await page.waitForSelector('[data-testid=proposal-new]', { state: 'visible', timeout: 10_000 }).catch(() => {})
+    check('the top bar takes the shop to the customer link', await page.locator('[data-testid=proposal-new]').isVisible())
     const id = new URL(page.url()).pathname.split('/').pop()
     const scene = await savedScene(page, id)
     const items = Object.values(scene.graph.nodes).filter((node) => node.type === 'item')
@@ -340,6 +344,17 @@ export const scenarios = {
       await sleep(1500)
     }
     check('another click, another look', warm.includes('library:wood-woodfine1') && !warm.includes('library:preset-charcoal'), [...new Set(warm)])
+    // The top bar's undo takes the last look back, as the keyboard does.
+    check('undo is offered in the top bar', (await page.locator('[data-testid=undo]').getAttribute('aria-disabled')) === 'false')
+    await page.locator('[data-testid=undo]').click()
+    let back = []
+    for (let i = 0; i < 12; i++) {
+      back = Object.values((await savedScene(page, id)).graph.nodes).filter((node) => node.type === 'cabinet-module').map((node) => node.slots?.front)
+      if (!back.includes('library:wood-woodfine1')) break
+      await sleep(1500)
+    }
+    check('and one press of it brings the dark look back', back.length > 5 && back.every((front) => front === 'library:preset-charcoal' || front === 'library:preset-midgrey'), [...new Set(back)])
+    check('the look it undid is no longer lit', (await page.locator('[data-testid=style-picker] [data-style=warm]').getAttribute('aria-pressed')) === 'false')
   },
 
   /** A customer's budget: held against the price, and what it buys found from the price list. */
@@ -790,7 +805,7 @@ export const scenarios = {
     writeFileSync(join(OUT, 'tour-film-first.jpg'), Buffer.from(seen.first.picture, 'base64'))
     writeFileSync(join(OUT, 'tour-film-last.jpg'), Buffer.from(seen.last.picture, 'base64'))
     writeFileSync(join(OUT, `tour-film.${download.suggestedFilename().split('.').pop()}`), bytes)
-    await page.getByRole('button', { name: '冻结报价并生成链接' }).click()
+    await page.getByRole('button', { name: '生成客户链接（价格会冻结）' }).click()
     await page.waitForSelector('[data-testid=proposals] article', { timeout: 30_000 })
     const link = await page.evaluate(
       async (id) => (await fetch(`/api/kitchen/proposals/${id}`).then((r) => r.json())).proposals[0].url,

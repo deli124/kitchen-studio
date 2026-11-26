@@ -258,6 +258,7 @@ export function Proposals(props: {
       )}
       <button
         className="flex min-h-9 w-full items-center justify-center gap-2 rounded-lg bg-primary px-3 py-1.5 font-medium text-primary-foreground text-sm disabled:opacity-50"
+        data-testid="proposal-new"
         disabled={quote.hasErrors || state === 'busy'}
         onClick={() => void create()}
         type="button"
@@ -297,12 +298,15 @@ export function Proposals(props: {
                 <button
                   className={BUTTON}
                   onClick={() =>
-                    void navigator.clipboard.writeText(row.url).then(() => setCopied(row.version))
+                    void navigator.clipboard.writeText(row.url).then(() => {
+                      setCopied(row.version)
+                      setTimeout(() => setCopied(0), 2500)
+                    })
                   }
                   type="button"
                 >
                   <Copy className="h-3.5 w-3.5" />{' '}
-                  {copied === row.version ? t('saved') : t('copyLink')}
+                  {copied === row.version ? t('copied') : t('copyLink')}
                 </button>
                 {/* The hash keeps the shop's own look from being counted as the customer's. */}
                 <a

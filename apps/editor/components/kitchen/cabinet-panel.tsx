@@ -453,7 +453,7 @@ function Row({
         )}
       </div>
       {type === 'door' && (
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
           <select
             aria-label={t('c_door')}
             className={CONTROL}
@@ -787,8 +787,8 @@ function Count({
   onChange: (value: number) => void
 }) {
   return (
-    <div className="flex h-9 items-center justify-between gap-1 rounded-lg border border-border pl-2 text-xs">
-      <span className="truncate text-muted-foreground">{label}</span>
+    <div className="flex min-h-9 items-center justify-between gap-1 rounded-lg border border-border pl-2 text-xs">
+      <span className="whitespace-nowrap text-muted-foreground">{label}</span>
       <span className="flex shrink-0 items-center">
         <button
           aria-label={`${label} −`}
@@ -879,6 +879,7 @@ function Style({
   const { t } = useT()
   return (
     <div className="grid grid-cols-2 gap-2">
+      <p className="col-span-2 text-muted-foreground text-xs">{t('c_styleFree')}</p>
       <Labeled label={t('frontStyle')}>
         <select
           className={CONTROL}

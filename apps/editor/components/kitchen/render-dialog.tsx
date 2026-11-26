@@ -21,6 +21,7 @@ import {
 } from 'lucide-react'
 import { type PointerEvent, useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { GPU_LOST } from '@/lib/gpu-watch'
 import { roomChoices } from './interior-camera'
 import { useT } from './lang'
 import { PanoViewer, useTourWords } from './pano-viewer'
@@ -71,6 +72,9 @@ export function RenderDialog({ projectId, onClose }: { projectId: string; onClos
   const [saving, setSaving] = useState<'idle' | 'busy' | 'saved' | 'full' | 'failed'>('idle')
   const studioRef = useRef<RenderStudio | null>(null)
   const closedRef = useRef(false)
+  /** The graphics card gave out: whatever was being traced is spoiled, finished or not. */
+  const lostRef = useRef(false)
+  const [lost, setLost] = useState(false)
   const [state, setState] = useState<State>('preparing')
   const [spots, setSpots] = useState(1)
   const [spot, setSpot] = useState<number | null>(0)
@@ -180,7 +184,7 @@ export function RenderDialog({ projectId, onClose }: { projectId: string; onClos
         setSample(0)
         const joined = await studio.panorama(panorama.width, panorama.samples, setSample)
         if (closedRef.current) return
-        if (!joined) break
+        if (!joined || lostRef.current) break
         const blob = await fitted(joined)
         const response = await fetch(
           `/api/kitchen/renders/${projectId}?scene=${encodeURIComponent(JSON.stringify(where))}`,
@@ -194,7 +198,7 @@ export function RenderDialog({ projectId, onClose }: { projectId: string; onClos
     }
     if (closedRef.current) return
     window.dispatchEvent(new Event('ks-renders'))
-    if (made.length === 0) return setState('failed')
+    if (lostRef.current || made.length === 0) return setState('failed')
     setTour(made)
     setTouring(null)
     setSaving(full ? 'full' : 'saved')
@@ -210,10 +214,11 @@ export function RenderDialog({ projectId, onClose }: { projectId: string; onClos
     try {
       await studio.trace(SAMPLES, setSample)
       if (closedRef.current) return
+      if (lostRef.current) return setState('failed')
       setState('denoising')
       // Keeps the plain picture where the AI denoiser cannot run.
       await studio.clean().catch((error) => console.error('[denoise]', error))
-      if (!closedRef.current) setState('done')
+      if (!closedRef.current) setState(lostRef.current ? 'failed' : 'done')
     } catch (error) {
       console.error('[render]', error)
       if (!closedRef.current) setState('failed')
@@ -249,6 +254,7 @@ export function RenderDialog({ projectId, onClose }: { projectId: string; onClos
       }
       const joined = await studio.panorama(panorama.width, panorama.samples, setSample)
       if (closedRef.current) return
+      if (lostRef.current) return setState('failed')
       // Stopped part of the way round: there is no picture to show, so back to choosing the spot.
       if (!joined) return aim()
       whole.current = joined
@@ -274,6 +280,24 @@ export function RenderDialog({ projectId, onClose }: { projectId: string; onClos
       useViewer.setState({ renderPaused: false })
     }
   }, [open])
+
+  // The card can go from under the picture (the dialog's own WebGL) or the editor (WebGPU).
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the canvas is made anew for each room
+  useEffect(() => {
+    const onLost = () => {
+      lostRef.current = true
+      setLost(true)
+      studioRef.current?.stop()
+    }
+    // Only the picture's own canvas: the editor behind may still be drawing, and says so itself.
+    const canvas = canvasRef.current
+    window.addEventListener(GPU_LOST, onLost)
+    canvas?.addEventListener('webglcontextlost', onLost)
+    return () => {
+      window.removeEventListener(GPU_LOST, onLost)
+      canvas?.removeEventListener('webglcontextlost', onLost)
+    }
+  }, [room])
 
   useEffect(() => {
     fetch('/api/kitchen/ai')
@@ -465,9 +489,9 @@ export function RenderDialog({ projectId, onClose }: { projectId: string; onClos
               words={words}
             />
           )}
-          {(state === 'preparing' || state === 'failed') && (
+          {(state === 'preparing' || state === 'failed' || (lost && state !== 'done')) && (
             <div className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-white/80">
-              {t(state === 'failed' ? 'renderFailed' : 'renderPreparing')}
+              {t(lost ? 'renderLost' : state === 'failed' ? 'renderFailed' : 'renderPreparing')}
             </div>
           )}
         </div>
@@ -563,7 +587,7 @@ export function RenderDialog({ projectId, onClose }: { projectId: string; onClos
           ) : (
             <button
               className={`${BUTTON} border-primary bg-primary text-primary-foreground hover:bg-primary/90`}
-              disabled={!aiming}
+              disabled={!aiming || lost}
               onClick={() => void (mode === 'pano' ? tracePanorama() : trace())}
               type="button"
             >
@@ -600,7 +624,14 @@ export function RenderDialog({ projectId, onClose }: { projectId: string; onClos
           )}
           <button
             className={BUTTON}
-            disabled={!hasPicture || state === 'denoising' || !!tour || !!touring}
+            // A panorama is six views joined at the end: half way round there is nothing whole to keep.
+            disabled={
+              !hasPicture ||
+              state === 'denoising' ||
+              (mode === 'pano' && state !== 'done') ||
+              !!tour ||
+              !!touring
+            }
             onClick={() => void save()}
             type="button"
           >

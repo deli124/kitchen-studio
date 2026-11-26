@@ -61,6 +61,19 @@ export function HousePanel() {
   const file = useRef<HTMLInputElement>(null)
   const drawing = useRef<HTMLInputElement>(null)
   const supplied = useSupplierCatalog()
+  // Where the plan stands decides what comes first: an empty level is drawn from a plan, and a
+  // plan with walls and nothing in it yet is designed next.
+  /** The walls of the level, as one string: empty for a level with none. */
+  const walls = useScene((s) =>
+    Object.values(s.nodes)
+      .filter((n) => n.type === 'wall' && n.parentId === levelId)
+      .map((n) => n.id)
+      .join(),
+  )
+  const walled = walls !== ''
+  const furnished = useScene((s) =>
+    Object.values(s.nodes).some((n) => n.type === 'cabinet' || n.type === 'item'),
+  )
 
   const again = async () => {
     if (!guide) return
@@ -141,6 +154,14 @@ export function HousePanel() {
       : []
     const scene = useScene.getState()
     runAsSingleSceneHistoryStep(useScene, () => {
+      // Read again, the walls of the last reading give way to the new ones instead of standing
+      // under them; the rooms follow their walls. One step back brings them all back.
+      if (guide && walls.length > 0) {
+        const old = Object.values(useScene.getState().nodes)
+          .filter((n) => n.type === 'wall' && n.parentId === levelId)
+          .map((n) => n.id as AnyNodeId)
+        if (old.length > 0) scene.deleteNodes(old)
+      }
       if (guide) scene.updateNode(guide.id as AnyNodeId, placed)
       else {
         const made = GuideNode.parse({
@@ -160,86 +181,96 @@ export function HousePanel() {
     useEditor.getState().showView(walls.length > 0 ? '3d' : '2d')
   }
 
+  const next = walled && !furnished
+  // Walls just found, or found again: the panel goes back to its top, where the next step stands.
+  const panel = useRef<HTMLDivElement>(null)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: scrolled whenever the walls change
+  useEffect(() => {
+    if (next) panel.current?.scrollTo({ top: 0, behavior: 'smooth' })
+  }, [next, walls])
+  const fromPlan = (
+    <section className="flex flex-col gap-3 rounded-xl border border-border p-3">
+      <h3 className="font-medium">{t('h_fromPlan')}</h3>
+      <input
+        accept="image/*"
+        className="hidden"
+        data-testid="plan-file"
+        onChange={(event) => {
+          const picked = event.currentTarget.files?.[0]
+          event.currentTarget.value = ''
+          setProblem(false)
+          if (picked) setSource({ blob: picked, name: picked.name })
+        }}
+        ref={file}
+        type="file"
+      />
+      {guide ? (
+        <>
+          <button className={BUTTON} onClick={() => void again()} type="button">
+            <Ruler className="h-4 w-4" /> {t('h_rescale')}
+          </button>
+          <Backdrop guide={guide} />
+        </>
+      ) : (
+        <>
+          <p className="text-muted-foreground text-xs">{t('h_fromPlanHint')}</p>
+          <button
+            className={BUTTON}
+            disabled={!levelId}
+            onClick={() => file.current?.click()}
+            type="button"
+          >
+            <ImageUp className="h-4 w-4" /> {t('h_upload')}
+          </button>
+        </>
+      )}
+      {problem && (
+        <p className="text-destructive text-xs" role="alert">
+          {t('h_badPicture')}
+        </p>
+      )}
+      {source && <PlanDialog onClose={() => setSource(null)} onDone={build} source={source.blob} />}
+      <input
+        accept=".dxf,.dwg"
+        className="hidden"
+        data-testid="cad-file"
+        onChange={(event) => {
+          const picked = event.currentTarget.files?.[0]
+          event.currentTarget.value = ''
+          if (picked) void importCad(picked)
+        }}
+        ref={drawing}
+        type="file"
+      />
+      <p className="text-muted-foreground text-xs">{t('h_cadHint')}</p>
+      <button
+        className={BUTTON}
+        disabled={!levelId}
+        onClick={() => drawing.current?.click()}
+        type="button"
+      >
+        <FileUp className="h-4 w-4" /> {t('h_cad')}
+      </button>
+      {cad?.problem && (
+        <p className="text-destructive text-xs" data-testid="cad-problem" role="alert">
+          {t(`h_cad_${cad.problem}`)}
+        </p>
+      )}
+      {!!cad?.slanted && (
+        <p className="text-amber-600 text-xs" role="status">
+          {t('h_cadSlanted', { n: cad.slanted })}
+        </p>
+      )}
+    </section>
+  )
   return (
-    <div className="flex h-full flex-col gap-5 overflow-y-auto p-3 text-sm">
+    <div className="flex h-full flex-col gap-5 overflow-y-auto p-3 text-sm" ref={panel}>
+      {!walled && fromPlan}
+      {next && <AutoDesign next />}
       <SurfacePicker products={supplied} />
       <StylePicker />
-      <AutoDesign />
-      <section className="flex flex-col gap-3 rounded-xl border border-border p-3">
-        <h3 className="font-medium">{t('h_fromPlan')}</h3>
-        <input
-          accept="image/*"
-          className="hidden"
-          data-testid="plan-file"
-          onChange={(event) => {
-            const picked = event.currentTarget.files?.[0]
-            event.currentTarget.value = ''
-            setProblem(false)
-            if (picked) setSource({ blob: picked, name: picked.name })
-          }}
-          ref={file}
-          type="file"
-        />
-        {guide ? (
-          <>
-            <button className={BUTTON} onClick={() => void again()} type="button">
-              <Ruler className="h-4 w-4" /> {t('h_rescale')}
-            </button>
-            <Backdrop guide={guide} />
-          </>
-        ) : (
-          <>
-            <p className="text-muted-foreground text-xs">{t('h_fromPlanHint')}</p>
-            <button
-              className={BUTTON}
-              disabled={!levelId}
-              onClick={() => file.current?.click()}
-              type="button"
-            >
-              <ImageUp className="h-4 w-4" /> {t('h_upload')}
-            </button>
-          </>
-        )}
-        {problem && (
-          <p className="text-destructive text-xs" role="alert">
-            {t('h_badPicture')}
-          </p>
-        )}
-        {source && (
-          <PlanDialog onClose={() => setSource(null)} onDone={build} source={source.blob} />
-        )}
-        <input
-          accept=".dxf,.dwg"
-          className="hidden"
-          data-testid="cad-file"
-          onChange={(event) => {
-            const picked = event.currentTarget.files?.[0]
-            event.currentTarget.value = ''
-            if (picked) void importCad(picked)
-          }}
-          ref={drawing}
-          type="file"
-        />
-        <p className="text-muted-foreground text-xs">{t('h_cadHint')}</p>
-        <button
-          className={BUTTON}
-          disabled={!levelId}
-          onClick={() => drawing.current?.click()}
-          type="button"
-        >
-          <FileUp className="h-4 w-4" /> {t('h_cad')}
-        </button>
-        {cad?.problem && (
-          <p className="text-destructive text-xs" data-testid="cad-problem" role="alert">
-            {t(`h_cad_${cad.problem}`)}
-          </p>
-        )}
-        {!!cad?.slanted && (
-          <p className="text-amber-600 text-xs" role="status">
-            {t('h_cadSlanted', { n: cad.slanted })}
-          </p>
-        )}
-      </section>
+      {walled && !next && <AutoDesign />}
+      {walled && fromPlan}
       <BuildPanelRoomsSection
         activeVariant={mode === 'build' && tool === 'wall' ? variant : null}
         onSelect={(next) => {

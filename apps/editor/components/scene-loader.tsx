@@ -32,8 +32,9 @@ import {
 } from 'lucide-react'
 import Image from 'next/image'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { countGraphNodes, isEmptyGraphOverwrite } from '@/lib/empty-graph-guard'
+import { gpuLost, subscribeGpuLost } from '@/lib/gpu-watch'
 import { useLocalArtifactStore } from '@/lib/local-artifact-store'
 import {
   isPendingSceneGraphEcho,
@@ -102,7 +103,15 @@ function EditorItemsPanel() {
           ],
     [supplied],
   )
-  return <ItemsPanel items={items} showSourceFilter={false} showTagFilters={false} />
+  const { t } = useT()
+  return (
+    <div className="flex h-full flex-col">
+      <p className="shrink-0 px-3 pt-2 text-muted-foreground text-xs">{t('i_notPriced')}</p>
+      <div className="min-h-0 flex-1">
+        <ItemsPanel items={items} showSourceFilter={false} showTagFilters={false} />
+      </div>
+    </div>
+  )
 }
 
 const SIDEBAR_TABS: (Omit<SidebarTab, 'label'> & {
@@ -536,6 +545,7 @@ function SceneEditor({ initialScene, meta: initialMeta }: SceneLoaderProps) {
           <p className="font-medium text-destructive text-xs">{saveError}</p>
         </div>
       )}
+      <GpuLostNotice />
       <KitchenCommands />
       <LiveQuoteProvider projectId={meta.id}>
         <SupplierSurfaces products={surfaces} />
@@ -554,6 +564,32 @@ function SceneEditor({ initialScene, meta: initialMeta }: SceneLoaderProps) {
           viewerToolbarRight={<EditorViewerToolbarRight />}
         />
       </LiveQuoteProvider>
+    </div>
+  )
+}
+
+const notLost = () => false
+
+/** The 3D view has stopped with the graphics card: said, with the one thing that helps. */
+function GpuLostNotice() {
+  const { t } = useT()
+  const lost = useSyncExternalStore(subscribeGpuLost, gpuLost, notLost)
+  if (!lost) return null
+  return (
+    <div
+      // Low on the view: the top holds the 2D/3D switch the person may want to read past it.
+      className="dark pointer-events-auto absolute bottom-28 left-1/2 z-50 flex w-full max-w-md -translate-x-1/2 items-center gap-3 rounded-lg border border-destructive/50 bg-background px-4 py-3 shadow-xl"
+      data-testid="gpu-lost"
+      role="alert"
+    >
+      <p className="flex-1 text-sm">{t('gpuLost')}</p>
+      <button
+        className="shrink-0 rounded-lg bg-primary px-3 py-1.5 font-medium text-primary-foreground text-xs hover:bg-primary/90"
+        onClick={() => window.location.reload()}
+        type="button"
+      >
+        {t('gpuReload')}
+      </button>
     </div>
   )
 }

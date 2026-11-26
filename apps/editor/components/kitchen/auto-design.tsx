@@ -10,9 +10,10 @@ import {
   type SceneGraphLike,
   type StyleId,
 } from '@kitchen/quote'
+import { useScene } from '@pascal-app/core'
 import { Sparkles } from 'lucide-react'
 import { useParams } from 'next/navigation'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { ASSETS, KINDS, useCreateProject } from '../work/new-project'
 import { useT } from './lang'
 import { StyleChoice } from './style-picker'
@@ -24,7 +25,7 @@ const BUTTON =
  * A whole design for the plan that is open: every empty room is given a use, which the person may
  * change, and furnished. The answer is a new project, so what was drawn stays as it was.
  */
-export function AutoDesign() {
+export function AutoDesign({ next = false }: { next?: boolean }) {
   const { id } = useParams<{ id: string }>()
   const { lang, t } = useT()
   const { busy, error, create } = useCreateProject()
@@ -38,6 +39,19 @@ export function AutoDesign() {
   const [reading, setReading] = useState(false)
   /** The look the design is made in; null leaves the furnisher's own. */
   const [style, setStyle] = useState<StyleId | null>(null)
+  // The rooms were read from the walls as they stood: walls found again make that list stale,
+  // and a design from it would be of the old plan. It is read again when asked.
+  const walls = useScene((s) =>
+    Object.values(s.nodes)
+      .filter((n) => n.type === 'wall')
+      .map((n) => n.id)
+      .join(),
+  )
+  // biome-ignore lint/correctness/useExhaustiveDependencies: cleared whenever the walls change
+  useEffect(() => {
+    setPlan(null)
+    setProblem(null)
+  }, [walls])
   const names = useMemo(
     () =>
       Object.fromEntries(KINDS.map((kind) => [kind, t(`room_${kind}`)])) as Record<
@@ -92,10 +106,13 @@ export function AutoDesign() {
   }
   return (
     <section
-      className="flex flex-col gap-3 rounded-xl border border-border p-3"
+      className={`flex flex-col gap-3 rounded-xl border p-3 ${next ? 'border-primary' : 'border-border'}`}
       data-testid="auto-design"
     >
-      <h3 className="font-medium">{t('ad_title')}</h3>
+      <h3 className="font-medium">
+        {next && <span className="mr-2 text-primary text-xs">{t('ad_next')}</span>}
+        {t('ad_title')}
+      </h3>
       <p className="text-muted-foreground text-xs">{t('ad_hint')}</p>
       {plan ? (
         <>
@@ -150,7 +167,11 @@ export function AutoDesign() {
         </>
       ) : (
         <button
-          className={BUTTON}
+          className={
+            next
+              ? `${BUTTON} border-transparent bg-primary text-primary-foreground hover:bg-primary/90`
+              : BUTTON
+          }
           data-testid="auto-design-read"
           disabled={reading}
           onClick={() => void read()}

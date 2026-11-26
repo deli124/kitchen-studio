@@ -11,7 +11,7 @@ import {
   tierOf,
   tierQuotes,
 } from '@kitchen/quote'
-import { useEditor } from '@pascal-app/editor'
+import { showSidebarPanel, useEditor } from '@pascal-app/editor'
 import {
   Building2,
   ChevronDown,
@@ -536,6 +536,30 @@ export function QuotePanel() {
 }
 
 const FOLDS_KEY = 'ks-quote-folds'
+const OPEN_FOLD = 'ks-open-fold'
+
+/**
+ * The quote panel opened at one place in it, from elsewhere (the top bar): the part that holds it
+ * unfolded, and `target` brought into view and given the focus, so the next click is plain.
+ */
+export function openQuoteAt(fold: string, target: string) {
+  try {
+    const saved = JSON.parse(localStorage.getItem(FOLDS_KEY) ?? '{}') as Record<string, boolean>
+    localStorage.setItem(FOLDS_KEY, JSON.stringify({ ...saved, [fold]: true }))
+  } catch {}
+  showSidebarPanel('quote')
+  window.dispatchEvent(new CustomEvent(OPEN_FOLD, { detail: fold }))
+  // The panel may only now be mounting.
+  let tries = 0
+  const look = () => {
+    const found = document.querySelector<HTMLElement>(target)
+    if (found) {
+      found.scrollIntoView({ block: 'center', behavior: 'smooth' })
+      found.focus({ preventScroll: true })
+    } else if (++tries < 30) setTimeout(look, 100)
+  }
+  setTimeout(look, 50)
+}
 
 /** One of the panel's three parts. Each computer remembers which ones it keeps open. */
 function Fold({
@@ -558,6 +582,9 @@ function Fold({
       const saved = JSON.parse(localStorage.getItem(FOLDS_KEY) ?? '{}') as Record<string, boolean>
       if (typeof saved[id] === 'boolean') setOpen(saved[id])
     } catch {}
+    const asked = (event: Event) => (event as CustomEvent<string>).detail === id && setOpen(true)
+    window.addEventListener(OPEN_FOLD, asked)
+    return () => window.removeEventListener(OPEN_FOLD, asked)
   }, [id])
   const toggle = () => {
     const next = !open

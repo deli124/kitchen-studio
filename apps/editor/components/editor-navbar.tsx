@@ -1,13 +1,29 @@
 'use client'
 
 import { usePascalI18n } from '@pascal-app/core'
-import { useEditor } from '@pascal-app/editor'
-import { Eye, Pencil, Share2 } from 'lucide-react'
+import {
+  getHistoryCommandState,
+  runRedo,
+  runUndo,
+  subscribeHistoryCommandState,
+  useEditor,
+} from '@pascal-app/editor'
+import { Eye, ImageIcon, Pencil, Redo2, Send, Share2, Undo2 } from 'lucide-react'
 import Link from 'next/link'
-import { type KeyboardEvent, useCallback, useEffect, useRef, useState } from 'react'
+import {
+  type KeyboardEvent,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
 import { PascalMark } from './app-shell'
+import { useT } from './kitchen/lang'
 import { useMe } from './kitchen/me'
 import { QuoteChip } from './kitchen/quote-chip'
+import { openQuoteAt } from './kitchen/quote-panel'
+import { RenderDialog } from './kitchen/render-dialog'
 import { SharePanel } from './share-panel'
 
 interface EditorNavbarProps {
@@ -19,7 +35,9 @@ interface EditorNavbarProps {
 
 export function EditorNavbar({ sceneId, name, onRename }: EditorNavbarProps) {
   const i18n = usePascalI18n()
+  const { t } = useT()
   const { accounts } = useMe()
+  const [rendering, setRendering] = useState(false)
   const [editing, setEditing] = useState(false)
   const [shareOpen, setShareOpen] = useState(false)
   const shareAnchorRef = useRef<HTMLDivElement>(null)
@@ -101,18 +119,46 @@ export function EditorNavbar({ sceneId, name, onRename }: EditorNavbarProps) {
         </div>
       </div>
 
+      <History />
+
       <div className="flex-1" />
 
       <QuoteChip />
+
+      {/* The two things a shop does with a finished design, where they can be seen. */}
+      <button
+        aria-label={t('renderShort')}
+        className="flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 font-medium text-sm transition-colors hover:bg-accent"
+        data-testid="top-render"
+        onClick={() => setRendering(true)}
+        title={t('render')}
+        type="button"
+      >
+        <ImageIcon className="h-4 w-4 shrink-0" />
+        <span className="hidden whitespace-nowrap xl:inline">{t('renderShort')}</span>
+      </button>
+      <button
+        aria-label={t('sendToCustomer')}
+        className="flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 font-medium text-primary-foreground text-sm transition-colors hover:bg-primary/90"
+        data-testid="top-send"
+        onClick={() => openQuoteAt('customer', '[data-testid=proposal-new]')}
+        title={t('sendToCustomer')}
+        type="button"
+      >
+        <Send className="h-4 w-4 shrink-0" />
+        <span className="hidden whitespace-nowrap sm:inline">{t('sendToCustomer')}</span>
+      </button>
+      {rendering && <RenderDialog onClose={() => setRendering(false)} projectId={sceneId} />}
 
       <button
         aria-label={i18n._({ id: 'app.editorNavbar.preview', message: 'Preview' })}
         className="flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 font-medium text-sm transition-colors hover:bg-accent"
         onClick={() => useEditor.getState().setPreviewMode(true)}
+        title={i18n._({ id: 'app.editorNavbar.preview', message: 'Preview' })}
         type="button"
       >
         <Eye className="h-4 w-4 shrink-0" />
-        <span className="hidden sm:inline">
+        <span className="hidden whitespace-nowrap xl:inline">
           {i18n._({ id: 'app.editorNavbar.preview', message: 'Preview' })}
         </span>
       </button>
@@ -124,10 +170,11 @@ export function EditorNavbar({ sceneId, name, onRename }: EditorNavbarProps) {
             aria-label={i18n._({ id: 'app.editorNavbar.share', message: 'Share' })}
             className="flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 font-medium text-sm transition-colors hover:bg-accent"
             onClick={() => setShareOpen((open) => !open)}
+            title={i18n._({ id: 'app.editorNavbar.share', message: 'Share' })}
             type="button"
           >
             <Share2 className="h-4 w-4 shrink-0" />
-            <span className="hidden sm:inline">
+            <span className="hidden whitespace-nowrap xl:inline">
               {i18n._({ id: 'app.editorNavbar.share', message: 'Share' })}
             </span>
           </button>
@@ -137,5 +184,53 @@ export function EditorNavbar({ sceneId, name, onRename }: EditorNavbarProps) {
         </div>
       )}
     </nav>
+  )
+}
+
+const canUndo = () => getHistoryCommandState().canUndo
+const canRedo = () => getHistoryCommandState().canRedo
+const cannot = () => false
+
+/**
+ * Undo and redo where they can be seen: the same history the keyboard steps through, and a step
+ * back even while a paint brush is in hand (the keyboard's first press only puts the brush down).
+ */
+function History() {
+  const { t } = useT()
+  const undoable = useSyncExternalStore(subscribeHistoryCommandState, canUndo, cannot)
+  const redoable = useSyncExternalStore(subscribeHistoryCommandState, canRedo, cannot)
+  const [mac, setMac] = useState(true)
+  useEffect(() => setMac(/Mac|iPhone|iPad/.test(navigator.platform)), [])
+  const keys = (shift: boolean) =>
+    mac ? `⌘${shift ? '⇧' : ''}Z` : `Ctrl+${shift ? 'Shift+' : ''}Z`
+  // Not `disabled`: a disabled button shows no tooltip, and the tooltip says why it does nothing.
+  const BUTTON =
+    'flex h-8 items-center gap-1.5 rounded-lg px-2 text-sm transition-colors hover:bg-accent aria-disabled:cursor-default aria-disabled:opacity-40 aria-disabled:hover:bg-transparent'
+  return (
+    <div className="flex shrink-0 items-center gap-0.5">
+      <button
+        aria-label={t('undo')}
+        className={BUTTON}
+        data-testid="undo"
+        aria-disabled={!undoable}
+        onClick={() => undoable && runUndo()}
+        title={undoable ? `${t('undo')} (${keys(false)})` : t('undoNone')}
+        type="button"
+      >
+        <Undo2 className="h-4 w-4 shrink-0" />
+        <span className="hidden whitespace-nowrap xl:inline">{t('undo')}</span>
+      </button>
+      <button
+        aria-label={t('redo')}
+        className={BUTTON}
+        data-testid="redo"
+        aria-disabled={!redoable}
+        onClick={() => redoable && runRedo()}
+        title={redoable ? `${t('redo')} (${keys(true)})` : t('redoNone')}
+        type="button"
+      >
+        <Redo2 className="h-4 w-4 shrink-0" />
+      </button>
+    </div>
   )
 }

@@ -8,7 +8,7 @@ import {
   runAsSingleSceneHistoryStep,
   useScene,
 } from '@pascal-app/core'
-import { useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { useT } from './lang'
 
 const colour = (ref: string) => {
@@ -65,11 +65,11 @@ export function StyleChoice({
       ) : (
         <span className="h-6 w-full rounded-md border border-border border-dashed" />
       )}
-      <span className="truncate">{t(id ? `st_${id}` : 'st_keep')}</span>
+      <span className="line-clamp-2 leading-tight">{t(id ? `st_${id}` : 'st_keep')}</span>
     </button>
   )
   return (
-    <div className={`grid gap-1.5 ${none ? 'grid-cols-5' : 'grid-cols-4'}`}>
+    <div className={`grid gap-1.5 ${none ? 'grid-cols-3' : 'grid-cols-4'}`}>
       {none && button(null)}
       {STYLE_IDS.map(button)}
     </div>
@@ -80,9 +80,18 @@ export function StyleChoice({
  * A look for the whole home that is open: one click changes the fronts, worktops and handles of
  * every cabinet, the floors and the colour of the walls, as one step that can be undone.
  */
+const depth = () => useScene.temporal.getState().pastStates.length
+const subscribeDepth = (listener: () => void) => useScene.temporal.subscribe(listener)
+
 export function StylePicker() {
   const { t } = useT()
-  const [last, setLast] = useState<StyleId | null>(null)
+  // The look picked last, and how deep the history was once it was laid: undone, it is not lit.
+  const [last, setLast] = useState<{ id: StyleId; depth: number } | null>(null)
+  const now = useSyncExternalStore(subscribeDepth, depth, () => 0)
+  // Once undone it stays unlit: what is done after that is not the look.
+  useEffect(() => {
+    if (last && now < last.depth) setLast(null)
+  }, [now, last])
   const apply = (id: StyleId | null) => {
     if (!id) return
     const scene = useScene.getState()
@@ -90,7 +99,7 @@ export function StylePicker() {
     runAsSingleSceneHistoryStep(useScene, () => {
       for (const update of updates) scene.updateNode(update.id as AnyNodeId, update.data as never)
     })
-    setLast(id)
+    setLast({ id, depth: depth() })
   }
   return (
     <section
@@ -99,7 +108,7 @@ export function StylePicker() {
     >
       <h3 className="font-medium">{t('st_title')}</h3>
       <p className="text-muted-foreground text-xs">{t('st_hint')}</p>
-      <StyleChoice onPick={apply} value={last} />
+      <StyleChoice onPick={apply} value={last?.id ?? null} />
     </section>
   )
 }
