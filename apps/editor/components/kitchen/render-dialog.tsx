@@ -108,6 +108,8 @@ export function RenderDialog({ projectId, onClose }: { projectId: string; onClos
     if (!canvas || !exportModel) return setState('failed')
     setState('preparing')
     try {
+      // The editor has to draw while the walls are raised and the model is taken from it.
+      useViewer.setState({ renderPaused: false })
       // Cut-away walls would be missing from the picture, so show them all for the export.
       const viewer = useViewer.getState()
       const wallMode = viewer.wallMode
@@ -121,6 +123,10 @@ export function RenderDialog({ projectId, onClose }: { projectId: string; onClos
       }
       if (!artifact) throw new Error('export')
       if (closedRef.current) return
+      // From here the picture is made from the copy. The editor behind this window stops drawing:
+      // it would only take the graphics card away from the picture, and a card pressed too hard
+      // drops the editor's own view until the page is loaded again.
+      useViewer.setState({ renderPaused: true })
       const studio = await openRenderStudio({
         canvas,
         model: artifact.blob,
@@ -265,6 +271,7 @@ export function RenderDialog({ projectId, onClose }: { projectId: string; onClos
       closedRef.current = true
       studioRef.current?.dispose()
       studioRef.current = null
+      useViewer.setState({ renderPaused: false })
     }
   }, [open])
 
