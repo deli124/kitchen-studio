@@ -106,6 +106,20 @@ function within(inner: TracedWall, outer: TracedWall): boolean {
   return away(inner.start, outer) < slack && away(inner.end, outer) < slack
 }
 
+/** The area in pixels of the box round everything drawn on a picture: all that is not paper. */
+export function drawnExtent(gray: Uint8Array, width: number, height: number): number {
+  let [x0, x1, y0, y1] = [width, 0, height, 0]
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < width; x++)
+      if (gray[y * width + x]! < 200) {
+        if (x < x0) x0 = x
+        if (x > x1) x1 = x
+        if (y < y0) y0 = y
+        if (y > y1) y1 = y
+      }
+  return Math.max(0, x1 - x0) * Math.max(0, y1 - y0)
+}
+
 /**
  * The walls of a plan's picture: the thick bars, the walls drawn as two thin lines, and the
  * partitions drawn as one line from wall to wall. Furniture is drawn in thin lines too, so a thin

@@ -18,17 +18,17 @@ import type { AssetInput } from '@pascal-app/core'
 import { autoDesign, drawnRooms } from '../packages/quote/src/auto-design'
 import type { RoomKind } from '../packages/quote/src/home-plans'
 import {
-  labelPartitions,
-  labelScale,
-  labelSeal,
+  areaScale,
   labelUse,
-  type PlanLabel,
+  type PrintedLabel,
+  printedArea,
+  printedPlan,
 } from '../packages/quote/src/plan-labels'
-import { readPlan } from '../packages/quote/src/plan-read'
+import { drawnExtent, readPlan } from '../packages/quote/src/plan-read'
 import { darkThreshold, tracePlan } from '../packages/quote/src/plan-trace'
 import { DEFAULT_PROJECT_OPTIONS, SAMPLE_PRICE_BOOK } from '../packages/quote/src/price-book'
 import { buildQuote } from '../packages/quote/src/quote'
-import { bridgeGaps, enclosedArea, findRooms, planScene } from '../packages/quote/src/room-finder'
+import { findRooms, planScene } from '../packages/quote/src/room-finder'
 
 const root = resolve(import.meta.dir, '..', 'benchmark')
 const out = join(root, 'out')
@@ -153,17 +153,7 @@ for (const plan of plans) {
   const width = raw.readUInt16LE(0)
   const height = raw.readUInt16LE(2)
   const gray = new Uint8Array(raw.buffer, raw.byteOffset + 4, width * height)
-  // The scale nobody gave: the drawing's own extent is taken for the flat, and the flat's area is known.
-  let [x0, x1, y0, y1] = [width, 0, height, 0]
-  for (let y = 0; y < height; y++)
-    for (let x = 0; x < width; x++)
-      if (gray[y * width + x]! < 200) {
-        if (x < x0) x0 = x
-        if (x > x1) x1 = x
-        if (y < y0) y0 = y
-        if (y > y1) y1 = y
-      }
-  const metersPerPixel = Math.sqrt(plan.area / Math.max(1, (x1 - x0) * (y1 - y0) * 0.85))
+  const reader = (by: number) => read(gray, width, height, by)
   const row: Row = {
     ...plan,
     set: plans.indexOf(plan) % 2 === 0 ? 'dev' : 'held',
@@ -179,25 +169,9 @@ for (const plan of plans) {
     note: '',
   }
   try {
-    // A first reading at the rough scale; then the scale again from how far the walls themselves
-    // reach, which leaves out the titles, logos and watermarks round a drawing; then walls on one
-    // line joined across the windows and doors a picture shows as thin lines.
-    const rough = read(gray, width, height, metersPerPixel)
-    let scale = metersPerPixel
-    if (rough.length >= 4) {
-      const xs = rough.flatMap((wall) => [wall.start[0], wall.end[0]])
-      const ys = rough.flatMap((wall) => [wall.start[1], wall.end[1]])
-      const box = (Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys))
-      if (box > 1) scale = metersPerPixel * Math.sqrt(plan.area / (box * 0.85))
-    }
-    let walls = bridgeGaps(read(gray, width, height, scale))
-    // And once more from the floor the outer walls enclose, which is right for a flat of any shape:
-    // a box round an L-shaped flat is a third larger than the flat.
-    const inside = enclosedArea(walls, 0.05, SEAL)
-    if (inside > 5) {
-      scale *= Math.sqrt((plan.area * 1.1) / inside)
-      walls = bridgeGaps(read(gray, width, height, scale))
-    }
+    // The scale nobody gave, from the area the catalogue gives the flat.
+    const sized = areaScale(reader, plan.area, drawnExtent(gray, width, height), SEAL)
+    const { metersPerPixel: scale, walls } = sized
     row.walls = walls.length
     // For looking at what went wrong: the walls as they were read, to lay over the picture.
     if (process.env.BENCH_DUMP)
@@ -247,28 +221,25 @@ for (const plan of plans) {
         )
         // Once more, reading the plan with its print. The scale first, then the walls again at
         // that scale, then the walls that two names in one room say are missing.
-        const placed = (by: number): PlanLabel[] =>
-          printed.map((label) => ({
-            kind: label.kind as PlanLabel['kind'],
-            area: label.area,
-            at: [label.x * width * by, label.y * height * by],
-          }))
-        // The cracks are closed as wide as it takes for the names to stand inside rooms, and the
-        // scale is set again until the rooms come to their printed areas.
-        let by = scale
-        let lines = walls
-        let seal = SEAL
-        for (let round = 0; round < 3; round++) {
-          seal = labelSeal((width) => findRooms(lines, 0.05, width), placed(by))
-          const factor = labelScale(findRooms(lines, 0.05, seal), placed(by))
-          if (Math.abs(factor - 1) <= 0.03) break
-          by *= factor
-          lines = bridgeGaps(read(gray, width, height, by))
-        }
-        const all = [...lines, ...labelPartitions(findRooms(lines, 0.05, seal), placed(by))]
+        const {
+          metersPerPixel: by,
+          walls: lines,
+          added,
+          seal,
+          labels: placed,
+        } = printedPlan(
+          reader,
+          printed as PrintedLabel[],
+          width,
+          height,
+          // As in the app, where no catalogue says how large the flat is: its printed rooms do.
+          areaScale(reader, printedArea(printed), drawnExtent(gray, width, height), SEAL),
+          { seal: SEAL },
+        )
+        const all = [...lines, ...added]
         const scene2 = planScene(all, 2.7, seal)
         const drawn2 = drawnRooms(scene2)
-        const named = placed(by).filter((label) => label.kind !== 'outside')
+        const named = placed.filter((label) => label.kind !== 'outside')
         const uses = Object.fromEntries(
           drawn2.map((room) => {
             const polygon = scene2.nodes[room.id]!.polygon as [number, number][]

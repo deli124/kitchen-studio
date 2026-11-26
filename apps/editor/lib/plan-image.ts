@@ -1,7 +1,16 @@
-import { readPlan } from '@kitchen/quote/plan-read'
+import type { RoomKind } from '@kitchen/quote/home-plans'
+import {
+  areaScale,
+  labelUse,
+  type PrintedLabel,
+  printedArea,
+  printedPlan,
+} from '@kitchen/quote/plan-labels'
+import { drawnExtent, readPlan } from '@kitchen/quote/plan-read'
 import type { TracedWall } from '@kitchen/quote/plan-trace'
 import { bridgeGaps } from '@kitchen/quote/room-finder'
 import { type GuideNode, generateId } from '@pascal-app/core'
+import { type PlanPrint, readingSize } from './plan-print'
 
 /** Wide enough to read a wall by, small enough to store and to trace in a moment. */
 const STORED_SIDE = 2400
@@ -9,12 +18,21 @@ const TRACED_SIDE = 1600
 /** Width of a plan picture at scale 1; see the guide renderer. */
 const GUIDE_WIDTH = 10
 
-async function draw(source: Blob, side: number) {
+type Size = { width: number; height: number }
+const within =
+  (side: number) =>
+  ({ width, height }: Size): Size => {
+    const scale = Math.min(1, side / Math.max(width, height))
+    return {
+      width: Math.max(1, Math.round(width * scale)),
+      height: Math.max(1, Math.round(height * scale)),
+    }
+  }
+
+async function draw(source: Blob, sized: (picture: Size) => Size) {
   const bitmap = await createImageBitmap(source)
-  const scale = Math.min(1, side / Math.max(bitmap.width, bitmap.height))
   const canvas = document.createElement('canvas')
-  canvas.width = Math.max(1, Math.round(bitmap.width * scale))
-  canvas.height = Math.max(1, Math.round(bitmap.height * scale))
+  Object.assign(canvas, sized(bitmap))
   const context = canvas.getContext('2d', { willReadFrequently: true })!
   // A transparent drawing is drawn on paper.
   context.fillStyle = '#fff'
@@ -24,21 +42,46 @@ async function draw(source: Blob, side: number) {
   return { canvas, context }
 }
 
-export async function planJpeg(file: Blob): Promise<Blob> {
-  const { canvas } = await draw(file, STORED_SIDE)
-  return new Promise((resolve, reject) =>
+const jpeg = (canvas: HTMLCanvasElement, quality: number) =>
+  new Promise<Blob>((resolve, reject) =>
     canvas.toBlob(
       (blob) => (blob ? resolve(blob) : reject(new Error('No picture'))),
       'image/jpeg',
-      0.86,
+      quality,
     ),
   )
+
+export async function planJpeg(file: Blob): Promise<Blob> {
+  return jpeg((await draw(file, within(STORED_SIDE))).canvas, 0.86)
+}
+
+/**
+ * The rooms printed on a plan's picture: names, areas and where each label stands. Read on the
+ * server, where that is set up; none where it is not, or when the reading fails. The plan is
+ * then read by its lines alone, as it always could be.
+ */
+export async function planPrint(picture: Blob): Promise<PlanPrint['labels']> {
+  try {
+    const asked = await fetch('/api/kitchen/plan-print', { cache: 'no-store' })
+    if (!asked.ok || !((await asked.json()) as { available?: boolean }).available) return []
+    const { canvas } = await draw(picture, ({ width, height }) => readingSize(width, height))
+    const response = await fetch('/api/kitchen/plan-print', {
+      method: 'POST',
+      headers: { 'Content-Type': 'image/jpeg' },
+      body: await jpeg(canvas, 0.9),
+    })
+    if (!response.ok) return []
+    return ((await response.json()) as Partial<PlanPrint>).labels ?? []
+  } catch (error) {
+    console.error('[plan-print]', error)
+    return []
+  }
 }
 
 export type GrayPlan = { gray: Uint8Array; width: number; height: number }
 
 export async function planGray(picture: Blob): Promise<GrayPlan> {
-  const { canvas, context } = await draw(picture, TRACED_SIDE)
+  const { canvas, context } = await draw(picture, within(TRACED_SIDE))
   const { width, height } = canvas
   const { data } = context.getImageData(0, 0, width, height)
   const gray = new Uint8Array(width * height)
@@ -91,12 +134,78 @@ export function pictureWalls(
   return bridgeGaps(readPlan(gray, width, height, metersPerPixel, shade))
 }
 
-/** Walls, doors and windows of a plan picture, where that picture lies on the floor. */
+/** A room as its label says: what it is for, how large, and where the label stands. */
+export type PrintedRoom = { use: RoomKind | null; area: number; at: [number, number] }
+/** A plan read with its print: its scale, its walls, the walls the print says were missed, its rooms. */
+export type PrintedWalls = {
+  metersPerPixel: number
+  walls: TracedWall[]
+  added: TracedWall[]
+  rooms: PrintedRoom[]
+}
+
+/**
+ * The walls of a plan's picture read together with what is printed on it. With no scale given
+ * (`measured` null) the printed areas give it, so nothing has to be measured by hand; with one,
+ * it is kept. Nothing when too little is printed to go by, or no flat comes of it.
+ */
+export function printedWalls(
+  { gray, width, height }: GrayPlan,
+  print: PrintedLabel[],
+  shade: number,
+  measured: number | null,
+): PrintedWalls | null {
+  const area = printedArea(print)
+  if (print.filter((label) => label.kind !== 'outside').length < 2 || area < 10) return null
+  const read = (metersPerPixel: number) => readPlan(gray, width, height, metersPerPixel, shade)
+  const start =
+    measured === null
+      ? areaScale(read, area, drawnExtent(gray, width, height))
+      : { metersPerPixel: measured, walls: bridgeGaps(read(measured)) }
+  const { metersPerPixel, walls, added, labels } = printedPlan(read, print, width, height, start, {
+    measured: measured !== null,
+  })
+  if (!Number.isFinite(metersPerPixel) || walls.length < 4) return null
+  return {
+    metersPerPixel,
+    walls,
+    added,
+    rooms: labels.map((label) => ({ use: labelUse(label), area: label.area, at: label.at })),
+  }
+}
+
+/** What each room found between the walls is for, where exactly one label stands in it. */
+export function roomUses(
+  zones: { id: string; polygon: [number, number][] }[],
+  rooms: Pick<PrintedRoom, 'use' | 'at'>[],
+): Record<string, RoomKind> {
+  const inside = (polygon: [number, number][], [x, z]: [number, number]) => {
+    let odd = false
+    for (let i = 0; i < polygon.length; i++) {
+      const [ax, az] = polygon[i]!
+      const [bx, bz] = polygon[(i + 1) % polygon.length]!
+      if (az > z !== bz > z && x < ax + ((z - az) / (bz - az)) * (bx - ax)) odd = !odd
+    }
+    return odd
+  }
+  const uses: Record<string, RoomKind> = {}
+  for (const zone of zones) {
+    const own = rooms.filter((room) => inside(zone.polygon, room.at))
+    if (own.length === 1 && own[0]!.use) uses[zone.id] = own[0]!.use
+  }
+  return uses
+}
+
+/**
+ * Walls, doors and windows of a plan picture, where that picture lies on the floor; `added` are
+ * walls the print says were missed, in the plan's own metres. `onFloor` places anything else.
+ */
 export function tracedNodes(
   guide: Pick<GuideNode, 'position' | 'rotation' | 'scale'>,
   plan: GrayPlan,
   ceiling: number,
   shade: number,
+  added: TracedWall[] = [],
 ) {
   const { width, height } = plan
   const metersPerPixel = (GUIDE_WIDTH * guide.scale) / width
@@ -112,7 +221,10 @@ export function tracedNodes(
       round(guide.position[2] - dx * sin + dz * cos),
     ]
   }
-  return planNodes(pictureWalls(plan, metersPerPixel, shade), onFloor, ceiling)
+  return {
+    ...planNodes([...pictureWalls(plan, metersPerPixel, shade), ...added], onFloor, ceiling),
+    onFloor,
+  }
 }
 
 /**

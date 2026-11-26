@@ -37,6 +37,8 @@ const server = Bun.spawn([node, 'apps/editor/server.js'], {
     PASCAL_DATA_DIR: data,
     PASCAL_SCENE_API_TOKEN: 'global-token',
     PASCAL_SCENE_API_RATE_LIMIT: '0',
+    // Never a paid reading from a test, whatever key the person's own shell holds.
+    ANTHROPIC_API_KEY: '',
   },
   stdout: Bun.file(join(data, 'out.log')),
   stderr: Bun.file(join(data, 'err.log')),
@@ -615,6 +617,22 @@ try {
       `no plan ${name}`,
       (await call(ownerA, 'GET', `/api/kitchen/plans/${name}`)).status === 404,
     )
+  // Reading the print on a plan is paid for by whoever runs the server: nobody outside a shop may
+  // ask for it, and with no key set nothing is read at all.
+  check(
+    'a stranger cannot have a plan read',
+    (await call(NOBODY, 'POST', '/api/kitchen/plan-print', jpeg)).status === 401 &&
+      (await call(NOBODY, 'GET', '/api/kitchen/plan-print')).status === 401,
+  )
+  check(
+    'with no key set the print reader says it is off',
+    (
+      (await (await call(staffA, 'GET', '/api/kitchen/plan-print')).json()) as {
+        available: boolean
+      }
+    ).available === false &&
+      (await call(staffA, 'POST', '/api/kitchen/plan-print', jpeg)).status === 503,
+  )
   for (const [name, change] of [
     ['a brand too long', { brands: { hinge: 'x'.repeat(81) } }],
     ['a brand under a strange key', { brands: { 'a b': 'x' } }],

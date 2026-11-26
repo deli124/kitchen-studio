@@ -186,6 +186,74 @@ export const scenarios = {
     await page.screenshot({ path: join(OUT, 'picture-built.png') })
   },
 
+  /**
+   * The same flat with its rooms' names and areas printed on it, and the wall between the two
+   * rooms not drawn at all. Nobody measures anything: the areas give the size, the two names in
+   * one room say a wall is missing, and the rooms are called what the print says. The reading of
+   * the print itself is the server's, with a paid model behind it; here its answer is supplied.
+   */
+  async print({ page, check }, base) {
+    await page.goto(base, { waitUntil: 'networkidle' })
+    await page.locator('[data-start=blank]').click()
+    await page.locator('dialog[open] button', { hasText: '创建' }).click()
+    await page.waitForURL(/\/project\//, { timeout: 90_000 })
+    await page.waitForSelector('[data-surface=icon-rail]', { timeout: 90_000 })
+    await sleep(6000)
+    const id = new URL(page.url()).pathname.split('/').pop()
+    let sent = null
+    await page.route('**/api/kitchen/plan-print', async (route) => {
+      const request = route.request()
+      if (request.method() === 'GET') return route.fulfill({ json: { available: true } })
+      sent = { type: request.headers()['content-type'], bytes: request.postDataBuffer()?.length ?? 0 }
+      await route.fulfill({
+        json: {
+          labels: [
+            { name: 'Кухня-гостиная', kind: 'kitchenLiving', area: 11.9, x: 0.335, y: 0.5 },
+            { name: 'Спальня', kind: 'bedroom', area: 11.8, x: 0.665, y: 0.5 },
+          ],
+        },
+      })
+    })
+    // 10 mm a dot, as in the picture scenario, without the line between the rooms.
+    const png = await page.evaluate(async () => {
+      const canvas = document.createElement('canvas')
+      canvas.width = 1000
+      canvas.height = 800
+      const context = canvas.getContext('2d')
+      context.fillStyle = '#fff'
+      context.fillRect(0, 0, 1000, 800)
+      context.fillStyle = '#111'
+      const bars = [
+        [150, 200, 250, 220], [410, 200, 600, 220], [740, 200, 850, 220],
+        [150, 580, 300, 600], [390, 580, 650, 600], [740, 580, 850, 600],
+        [150, 200, 170, 600], [830, 200, 850, 600],
+      ]
+      for (const [x0, y0, x1, y1] of bars) context.fillRect(x0, y0, x1 - x0, y1 - y0)
+      const blob = await new Promise((done) => canvas.toBlob(done, 'image/png'))
+      return [...new Uint8Array(await blob.arrayBuffer())]
+    })
+    await page.locator('[data-surface=icon-rail] button', { hasText: '户型' }).click()
+    await page.locator('[data-testid=plan-file]').setInputFiles({ name: 'flat.png', mimeType: 'image/png', buffer: Buffer.from(png) })
+    await page.waitForSelector('[data-testid=plan-picture]', { timeout: 20_000 })
+    await page.waitForFunction(() => /\d/.test(document.querySelector('[data-testid=plan-found]')?.textContent ?? ''), null, { timeout: 30_000 })
+    check('the picture goes to be read as a JPEG the reader takes whole', sent?.type === 'image/jpeg' && sent.bytes > 5000 && sent.bytes < 4 * 1024 * 1024, sent)
+    const found = await page.locator('[data-testid=plan-found]').innerText()
+    check('with nothing measured the dialog reads four walls, two doors, two windows, and adds a wall', (found.match(/\d+/g) ?? []).join() === '4,2,2,1', found)
+    check('the added wall is shown dashed', (await page.locator('[data-testid=plan-added]').count()) === 1)
+    await page.screenshot({ path: join(OUT, 'print-read.png') })
+    await page.locator('button', { hasText: '生成墙' }).click()
+    await sleep(8000)
+    const nodes = Object.values((await savedScene(page, id)).graph.nodes)
+    const walls = nodes.filter((node) => node.type === 'wall')
+    const length = (wall) => Math.hypot(wall.end[0] - wall.start[0], wall.end[1] - wall.start[1])
+    check('five walls stand, the one the print asked for among them', walls.length === 5 && walls.some((wall) => wall.thickness < 0.15), walls.map((wall) => wall.thickness))
+    const long = walls.map(length).sort((a, b) => b - a)[0]
+    check('at the size the printed areas give, within a twentieth', Math.abs(long / 6.8 - 1) < 0.05, long)
+    const rooms = nodes.filter((node) => node.type === 'zone').map((zone) => zone.name).sort()
+    check('and the two rooms are called what the print says', rooms.join() === ['卧室', '客餐厨'].sort().join(), rooms)
+    await page.screenshot({ path: join(OUT, 'print-built.png') })
+  },
+
   async auto({ page, check }, base) {
     const source = await newHome(page, base)
     // The same flat as it would have been drawn: walls, doors, windows and unnamed rooms.

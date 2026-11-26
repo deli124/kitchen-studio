@@ -20,7 +20,8 @@ cleanup() { [ -z "$SERVER" ] || kill "$SERVER" 2>/dev/null || true; rm -rf "$WOR
 trap cleanup EXIT
 mkdir -p "$WORK/run" "$WORK/data"
 tar -xzf deploy/out/kitchen-app.tar.gz -C "$WORK/run"
-(cd "$WORK/run" && NODE_ENV=production HOSTNAME=127.0.0.1 PORT="$PORT" PASCAL_DATA_DIR="$WORK/data" exec node apps/editor/server.js) > "$WORK/server.log" 2>&1 &
+# ANTHROPIC_API_KEY is emptied: no scenario may pay for a reading, whatever key the shell holds.
+(cd "$WORK/run" && NODE_ENV=production HOSTNAME=127.0.0.1 PORT="$PORT" PASCAL_DATA_DIR="$WORK/data" ANTHROPIC_API_KEY= exec node apps/editor/server.js) > "$WORK/server.log" 2>&1 &
 SERVER=$!
 LIVE=""
 for _ in $(seq 1 60); do

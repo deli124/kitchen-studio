@@ -26,7 +26,14 @@ import { Eye, EyeOff, FileUp, ImageUp, Ruler, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { activateBuildTool } from '@/lib/build-palette'
-import { placedPlan, planJpeg, planNodes, tracedNodes } from '@/lib/plan-image'
+import {
+  type PrintedRoom,
+  placedPlan,
+  planJpeg,
+  planNodes,
+  roomUses,
+  tracedNodes,
+} from '@/lib/plan-image'
 import { useSupplierCatalog } from '../market/supplier-catalog'
 import { SurfacePicker } from '../market/supplier-surfaces'
 import { AutoDesign } from './auto-design'
@@ -67,10 +74,14 @@ export function HousePanel() {
       setProblem(true)
     }
   }
-  /** Puts walls with their doors and windows into the level. Inside one step of the history. */
+  /**
+   * Puts walls with their doors and windows into the level. Inside one step of the history.
+   * `printed` are the rooms a plan's print names, where each label stands on the floor.
+   */
   const raise = (
     walls: ReturnType<typeof planNodes>['walls'],
     openings: ReturnType<typeof planNodes>['openings'],
+    printed: Pick<PrintedRoom, 'use' | 'at'>[] = [],
   ) => {
     if (!levelId || walls.length === 0) return
     const scene = useScene.getState()
@@ -86,10 +97,16 @@ export function HousePanel() {
         parentId: opening.wallId as AnyNodeId,
       })),
     )
-    // Rooms found between the walls come with English names.
-    for (const zone of Object.values(useScene.getState().nodes)) {
-      const number = zone.type === 'zone' && /^Room (\d+)$/.exec(zone.name ?? '')?.[1]
-      if (number) scene.updateNode(zone.id as AnyNodeId, { name: `${t('h_room')} ${number}` })
+    // Rooms found between the walls come with English names. One the plan's print names is
+    // called what it is, which is also what it is then furnished as.
+    const found = Object.values(useScene.getState().nodes).filter(
+      (zone): zone is ZoneNode => zone.type === 'zone' && /^Room \d+$/.test(zone.name ?? ''),
+    )
+    const uses = roomUses(found, printed)
+    for (const zone of found) {
+      const use = uses[zone.id]
+      const name = use ? t(`room_${use}`) : `${t('h_room')} ${zone.name.slice(5)}`
+      scene.updateNode(zone.id as AnyNodeId, { name })
     }
   }
   /** A plan drawn in a CAD program: its walls, doors and windows stand at once, at their real size. */
@@ -115,9 +132,13 @@ export function HousePanel() {
     if (!levelId || !source) return
     const url = guide?.url ?? (await upload(source.blob))
     const placed = placedPlan(answer)
-    const { walls, openings } = answer.walls
-      ? tracedNodes(placed, answer.plan, answer.ceiling, answer.shade)
-      : { walls: [], openings: [] }
+    const traced = answer.walls
+      ? tracedNodes(placed, answer.plan, answer.ceiling, answer.shade, answer.added)
+      : null
+    const { walls, openings } = traced ?? { walls: [], openings: [] }
+    const printed = traced
+      ? answer.rooms.map((room) => ({ use: room.use, at: traced.onFloor(room.at) }))
+      : []
     const scene = useScene.getState()
     runAsSingleSceneHistoryStep(useScene, () => {
       if (guide) scene.updateNode(guide.id as AnyNodeId, placed)
@@ -132,7 +153,7 @@ export function HousePanel() {
         // A stray drag must not move the picture away from the walls traced from it.
         useEditor.getState().setGuideLocked(made.id, true)
       }
-      raise(walls, openings)
+      raise(walls, openings, printed)
     })
     setSource(null)
     look(answer.plan.width * answer.metersPerPixel, answer.plan.height * answer.metersPerPixel)

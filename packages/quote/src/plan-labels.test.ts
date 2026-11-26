@@ -1,10 +1,14 @@
 import { describe, expect, test } from 'bun:test'
 import {
+  areaScale,
   labelPartitions,
   labelScale,
   labelSeal,
   labelUse,
   type PlanLabel,
+  type PlanReader,
+  printedArea,
+  printedPlan,
   roomLabels,
 } from './plan-labels'
 import { findRooms } from './room-finder'
@@ -138,5 +142,44 @@ describe('what is printed on a plan, put to use', () => {
     // Nothing printed inside any room, nothing said; and a reading far out is not followed far.
     expect(labelScale(rooms, [label('living', 24, 40, 40)])).toBe(1)
     expect(labelScale(rooms, [label('living', 240, 4, 1.6)])).toBe(1.35)
+  })
+
+  test('a picture nobody measured is sized by its printed areas, and its missed wall put in', () => {
+    // The long room drawn at 20 mm a pixel, 20 pixels in from the picture's corner. The reader
+    // knows lengths only through the scale it is handed.
+    const read: PlanReader = (by) =>
+      long.map((drawn) => ({
+        ...drawn,
+        start: [(drawn.start[0] / 0.02 + 20) * by, (drawn.start[1] / 0.02 + 20) * by],
+        end: [(drawn.end[0] / 0.02 + 20) * by, (drawn.end[1] / 0.02 + 20) * by],
+        thickness: 10 * by,
+      }))
+    const [width, height] = [450, 200]
+    const printed = [
+      { kind: 'living', area: 16, x: 120 / width, y: 100 / height },
+      { kind: 'bedroom', area: 8, x: 345 / width, y: 100 / height },
+      { kind: 'outside', area: 3, x: 440 / width, y: 100 / height },
+    ] as const
+    expect(printedArea(printed)).toBe(24)
+    const start = areaScale(read, 24, 420 * 170)
+    expect(Math.abs(start.metersPerPixel / 0.02 - 1)).toBeLessThan(0.08)
+    const plan = printedPlan(read, [...printed], width, height, start)
+    expect(Math.abs(plan.metersPerPixel / 0.02 - 1)).toBeLessThan(0.03)
+    expect(plan.walls).toHaveLength(4)
+    expect(plan.added).toHaveLength(1)
+    // Two thirds along the 8 metres of floor, which begin half a metre in.
+    expect(plan.added[0]!.start[0] / plan.metersPerPixel).toBeGreaterThan(280)
+    expect(plan.added[0]!.start[0] / plan.metersPerPixel).toBeLessThan(300)
+    // A length someone measured is believed over the areas.
+    const kept = printedPlan(
+      read,
+      [...printed],
+      width,
+      height,
+      { metersPerPixel: 0.023, walls: read(0.023) },
+      { measured: true },
+    )
+    expect(kept.metersPerPixel).toBe(0.023)
+    expect(kept.added).toHaveLength(1)
   })
 })

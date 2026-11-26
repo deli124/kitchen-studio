@@ -138,6 +138,19 @@ Kitchen Studio：给哈萨克斯坦/中亚定制家具店用的设计 + 报价�
   `labelPartitions()`（两个名字在一间就按面积补隔墙）、`labelUse()`（名字 → 用途）。只收标签，不管谁读的；基准里用 macOS 的文字识别。
   逐房间检验：只看线条 46% 找对 / 29% 布置对，带字 63% / 60%，整套全对 3 / 21。应用里还没接（要服务器上的视觉模型，等用户同意）。
   `readPlan` 里单根细线的两头截到所撞粗墙的中线。
+  第三十二轮（2026-11-26）：**把读字接进应用**（用户选了"接，先估费用"）。
+  服务端 `apps/editor/lib/plan-print-server.ts` + `/api/kitchen/plan-print`：用 Anthropic 的视觉模型（官方 SDK `@anthropic-ai/sdk`，结构化输出）
+  读出每个房间的名字、种类、面积和标签位置。**没配 `ANTHROPIC_API_KEY` 就整个关闭**，应用照旧只按线条读。
+  环境变量（写在服务器的 `/etc/kitchen.env`）：`ANTHROPIC_API_KEY`、`PLAN_READER_MODEL`（默认 `claude-opus-5-5`）、
+  `PLAN_READER_EFFORT`（low / medium / high，默认 medium）、`PLAN_READER_DAILY`（每天最多读几张，默认 200，防止费用失控）。
+  每次读完在服务日志里记一行 `[plan-print] 模型 in N out N`，真实费用按这个算。
+  共用逻辑搬进 `plan-labels.ts`：`areaScale()`（没人量过的图按面积定比例）、`printedPlan()`（封缝、校比例、补墙一趟做完），基准和应用跑同一段。
+  应用里：对话框一打开就送图去读；读到 ≥2 个室内房间就**不用再点两下标长度**，比例按印的面积算，补的墙画成虚线，房间名标在图上；
+  自己标了长度就以自己标的为准。生成后房间直接叫"厨房""卧室"…，自动设计会按这个名字布置。
+  **没验证的重点：这台机器上没有密钥，真实模型一次都没调过。** 提示词、返回的标签位置准不准、每张图实际多少钱，都还只是估算。
+  测试里模型的回答是假的（单元测试起一个假的 API，浏览器场景 `print` 截住请求），验证的是"拿到标签之后"的整条链。
+  免费方案实测过：Tesseract（rus+eng）在同样放大的图上只读回 126 条标注里的 63 条，可用户型 11 套（macOS 识别是 21 套），所以没用它。
+  教训：被单元测试直接调用的服务端模块里不要写 `console.info`——和 `proxy.test.ts` 同一进程时 Next 的测试模块会让它抛错，日志放在路由里。
 - **线上**：2026-11-26 用户已自己部署，`/api/health` 报的是 `049602b-202611260751`（用 curl 核对过）。之后的提交还没上线。
   网址 https://kitchen.3-65-33-24.sslip.io ，AWS 法兰克福 t3.micro。更新：用户自己运行 `bash deploy/push.sh`。
 
@@ -254,3 +267,4 @@ Snaptrude 那一侧（设计时数据是活的）：实时报价 ✅、三档对
 ## 等用户给的
 
 真实价格表（价格页 Excel）、一套做完的厨房的实际用量和成交价（对数页）、Safari 和手机各点一遍、服务器固定 IP。
+Anthropic 的 API 密钥（用户自己在 console 建，自己写进服务器 `/etc/kitchen.env` 的 `ANTHROPIC_API_KEY`，我不经手）；配好后拿几张真图试读，把日志里的 token 数和读得准不准告诉我。

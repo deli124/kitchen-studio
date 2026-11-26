@@ -1,6 +1,6 @@
 import type { RoomKind } from './home-plans'
 import type { TracedWall } from './plan-trace'
-import type { FoundRoom } from './room-finder'
+import { bridgeGaps, enclosedArea, type FoundRoom, findRooms } from './room-finder'
 
 // What is printed on a plan, put to use. A developer's plan says of every room what it is and how
 // large; the lines of the drawing say neither. With the words read (by whatever reads them: this
@@ -26,7 +26,15 @@ export type PlanLabel = {
   /** Where the label stands, in the walls' own metres. */
   at: Point
 }
+/** A label as it is read off a picture: where it stands is in parts of the picture's width and height. */
+export type PrintedLabel = { kind: LabelKind | ''; area: number; x: number; y: number }
+/** The walls of a picture at a scale, as they are read off it, before those on one line are joined. */
+export type PlanReader = (metersPerPixel: number) => TracedWall[]
+export type SizedPlan = { metersPerPixel: number; walls: TracedWall[] }
 type Part = FoundRoom['parts'][number]
+
+/** How wide a crack is closed when nothing says otherwise: twice this, in metres. */
+const SEAL = 0.15
 
 const holds = (part: Part, at: Point, slack = 0.1) =>
   at[0] > part.min[0] - slack &&
@@ -194,4 +202,72 @@ export function labelPartitions(rooms: FoundRoom[], labels: PlanLabel[]): Traced
       inside.filter((label) => inRoom(room, label)),
     )
   return walls
+}
+
+/** The floor of the flat as its print gives it: every room that is lived in, added up. */
+export const printedArea = (labels: { kind: string; area: number }[]) =>
+  labels.reduce((sum, label) => sum + (label.kind === 'outside' ? 0 : label.area), 0)
+
+/**
+ * The scale of a picture nobody measured, from the flat's floor area alone. `extent` is the area
+ * in pixels of the box round everything drawn. That box is taken for the flat first; then the box
+ * round the walls themselves, which leaves out titles, logos and watermarks; then the floor the
+ * outer walls enclose, which is right for a flat of any shape: a box round an L-shaped flat is a
+ * third larger than the flat.
+ */
+export function areaScale(read: PlanReader, area: number, extent: number, seal = SEAL): SizedPlan {
+  let metersPerPixel = Math.sqrt(area / Math.max(1, extent * 0.85))
+  const rough = read(metersPerPixel)
+  if (rough.length >= 4) {
+    const xs = rough.flatMap((wall) => [wall.start[0], wall.end[0]])
+    const ys = rough.flatMap((wall) => [wall.start[1], wall.end[1]])
+    const box = (Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys))
+    if (box > 1) metersPerPixel *= Math.sqrt(area / (box * 0.85))
+  }
+  let walls = bridgeGaps(read(metersPerPixel))
+  const inside = enclosedArea(walls, 0.05, seal)
+  if (inside > 5) {
+    metersPerPixel *= Math.sqrt((area * 1.1) / inside)
+    walls = bridgeGaps(read(metersPerPixel))
+  }
+  return { metersPerPixel, walls }
+}
+
+/**
+ * A plan read with its print. The cracks are closed as wide as it takes for the names to stand
+ * inside rooms; the scale is set again until the rooms come to their printed areas, unless it was
+ * measured (`measured`), since a length someone gave is believed over areas that were read; and
+ * the walls that two names in one room say are missing are `added`.
+ */
+export function printedPlan(
+  read: PlanReader,
+  printed: PrintedLabel[],
+  width: number,
+  height: number,
+  start: SizedPlan,
+  { seal: least = SEAL, measured = false }: { seal?: number; measured?: boolean } = {},
+): SizedPlan & { added: TracedWall[]; seal: number; labels: PlanLabel[] } {
+  const placed = (by: number): PlanLabel[] =>
+    printed.map((label) => ({
+      kind: label.kind,
+      area: label.area,
+      at: [label.x * width * by, label.y * height * by],
+    }))
+  let { metersPerPixel, walls } = start
+  let seal = least
+  for (let round = 0; round < 3; round++) {
+    const labels = placed(metersPerPixel)
+    seal = labelSeal(
+      (crack) => findRooms(walls, 0.05, crack),
+      labels,
+      [0, 1, 2, 3].map((step) => Math.round((least + step / 10) * 100) / 100),
+    )
+    const factor = measured ? 1 : labelScale(findRooms(walls, 0.05, seal), labels)
+    if (Math.abs(factor - 1) <= 0.03) break
+    metersPerPixel *= factor
+    walls = bridgeGaps(read(metersPerPixel))
+  }
+  const labels = placed(metersPerPixel)
+  const added = labelPartitions(findRooms(walls, 0.05, seal), labels)
+  return { metersPerPixel, walls, added, seal, labels }
 }

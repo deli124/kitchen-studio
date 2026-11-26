@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { tracedNodes } from './plan-image'
+import { printedWalls, roomUses, tracedNodes } from './plan-image'
 
 describe('traced plan on the floor', () => {
   // 10 m wide at scale 1: 500 px across is 20 mm a pixel.
@@ -67,5 +67,64 @@ describe('a room photographed off a plan', () => {
     const plan = { gray: pale, width, height }
     expect(tracedNodes(guide as never, plan, 2.7, 0).walls).toHaveLength(5)
     expect(tracedNodes(guide as never, plan, 2.7, -80).walls).toHaveLength(4)
+  })
+
+  // What is printed in its two rooms: 4.4 m by 3.8 m, and 1.16 m by 3.8 m.
+  const print = [
+    { kind: 'living', area: 16.7, x: 220 / width, y: 205 / height },
+    { kind: 'wet', area: 4.4, x: 361 / width, y: 205 / height },
+  ] as const
+
+  test('the printed areas give the size, so nothing has to be measured', () => {
+    const read = printedWalls({ gray, width, height }, [...print], 0, null)!
+    expect(Math.abs(read.metersPerPixel / 0.02 - 1)).toBeLessThan(0.04)
+    expect(read.walls).toHaveLength(5)
+    expect(read.added).toEqual([])
+    expect(read.rooms.map((room) => room.use)).toEqual(['living', 'bath'])
+    // One label is not enough to go by, and a measured length is kept as it is.
+    expect(printedWalls({ gray, width, height }, [print[0]], 0, null)).toBeNull()
+    expect(printedWalls({ gray, width, height }, [...print], 0, 0.021)!.metersPerPixel).toBe(0.021)
+  })
+
+  test('a wall the picture does not show is put where the two areas say', () => {
+    const open = gray.slice()
+    for (let y = 110; y < 300; y++) for (let x = 330; x < 332; x++) open[y * width + x] = 255
+    const read = printedWalls({ gray: open, width, height }, [...print], 0, null)!
+    expect(read.walls).toHaveLength(4)
+    expect(read.added).toHaveLength(1)
+    expect(Math.abs(read.added[0]!.start[0] / read.metersPerPixel - 331)).toBeLessThan(6)
+    // Built with the rest: five walls stand, the added one where the label of each room is.
+    const { walls, onFloor } = tracedNodes(
+      { position: [0, 0, 0], rotation: [0, 0, 0], scale: (width * read.metersPerPixel) / 10 },
+      { gray: open, width, height },
+      2.7,
+      0,
+      read.added,
+    )
+    expect(walls).toHaveLength(5)
+    expect(onFloor(read.rooms[0]!.at)[0]).toBeLessThan(walls[4]!.start[0])
+    expect(onFloor(read.rooms[1]!.at)[0]).toBeGreaterThan(walls[4]!.start[0])
+  })
+
+  test('a room found between the walls is named by the one label that stands in it', () => {
+    const square = (x: number): [number, number][] => [
+      [x, 0],
+      [x + 3, 0],
+      [x + 3, 3],
+      [x, 3],
+    ]
+    const zones = [
+      { id: 'a', polygon: square(0) },
+      { id: 'b', polygon: square(4) },
+      { id: 'c', polygon: square(8) },
+    ]
+    expect(
+      roomUses(zones, [
+        { use: 'kitchen', at: [1, 1] },
+        { use: 'bedroom', at: [5, 1] },
+        { use: 'bath', at: [6, 2] },
+        { use: null, at: [9, 1] },
+      ]),
+    ).toEqual({ a: 'kitchen' })
   })
 })
