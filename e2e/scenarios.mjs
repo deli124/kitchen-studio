@@ -1,10 +1,36 @@
 // What a shop does with the app, step by step, and what must be true after each step. Each
 // scenario makes its own project, so they can run in any order and by themselves.
-import { mkdirSync, readFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { newHome, newKitchen, OUT, quotePanel, savedScene, sleep } from './lib.mjs'
 
 const number = (text) => Number(String(text).replace(/[^\d]/g, ''))
+
+/** Plays a film back in the page: how long and how wide it is, and a frame near each end. */
+const played = (page, bytes) =>
+  page.evaluate(async (base64) => {
+    const video = document.createElement('video')
+    video.muted = true
+    video.src = URL.createObjectURL(new Blob([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))], { type: 'video/mp4' }))
+    await new Promise((done, fail) => {
+      video.onloadedmetadata = done
+      video.onerror = () => fail(new Error('the film does not open'))
+    })
+    const canvas = document.createElement('canvas')
+    canvas.width = 640
+    canvas.height = 360
+    const pen = canvas.getContext('2d')
+    const at = async (time) => {
+      video.currentTime = time
+      await new Promise((done) => {
+        video.onseeked = done
+      })
+      pen.drawImage(video, 0, 0, 640, 360)
+      const [r, g, b] = pen.getImageData(320, 300, 1, 1).data
+      return { rgb: [r, g, b], picture: canvas.toDataURL('image/jpeg', 0.85).split(',')[1] }
+    }
+    return { duration: video.duration, width: video.videoWidth, first: await at(1.5), last: await at(Math.max(0, video.duration - 1.5)) }
+  }, bytes.toString('base64'))
 
 export const scenarios = {
   /** From the first page to a priced kitchen, and one change that moves the price. */
@@ -386,6 +412,58 @@ export const scenarios = {
     check('and can be removed again', !left.products.some((product) => product.name === name))
   },
 
+  /** A film of the home from its panoramas: every room in turn, in a file a phone plays. */
+  async film({ page, check }, base) {
+    const id = await newHome(page, base)
+    // Two rooms' panoramas as the tracer would have saved them, drawn here so the film has
+    // something to turn across: a horizon, uprights every 30 degrees and the room's colour.
+    const saved = await page.evaluate(async (id) => {
+      const picture = async (colour) => {
+        const canvas = document.createElement('canvas')
+        canvas.width = 2048
+        canvas.height = 1024
+        const pen = canvas.getContext('2d')
+        pen.fillStyle = colour
+        pen.fillRect(0, 0, 2048, 1024)
+        pen.fillStyle = '#f4efe6'
+        pen.fillRect(0, 0, 2048, 512)
+        pen.fillStyle = '#222'
+        for (let x = 0; x < 2048; x += 2048 / 12) pen.fillRect(x, 300, 14, 420)
+        pen.fillStyle = '#d4a017'
+        pen.fillRect(984, 380, 80, 260)
+        const blob = await new Promise((done) => canvas.toBlob(done, 'image/jpeg', 0.9))
+        return blob
+      }
+      const results = []
+      for (const [name, colour] of [['客厅', '#7a3b2e'], ['卧室', '#2e5a7a']]) {
+        const scene = encodeURIComponent(JSON.stringify({ name, x: 1, z: 1, heading: 0 }))
+        const response = await fetch(`/api/kitchen/renders/${id}?scene=${scene}`, { method: 'POST', body: await picture(colour) })
+        results.push(response.status)
+      }
+      window.dispatchEvent(new Event('ks-renders'))
+      return results
+    }, id)
+    check('two panoramas are kept with the project', saved.every((status) => status === 200), saved)
+    await quotePanel(page, 'customer')
+    const button = page.locator('[data-testid=tour-film]')
+    await button.waitFor({ timeout: 20_000 })
+    check('the film is offered for the two rooms', (await button.innerText()).includes('2'), await button.innerText())
+    const [download] = await Promise.all([page.waitForEvent('download', { timeout: 90_000 }), button.click()])
+    const name = download.suggestedFilename()
+    const bytes = readFileSync(await download.path())
+    check('a film comes out, in a file a phone plays', /\.mp4$/.test(name) && bytes.length > 150_000, [name, bytes.length])
+    // Played back: as long as two rooms take, the first room at the start and the second at the end.
+    const seen = await played(page, bytes)
+    check('it is as long as two rooms take', seen.duration > 11 && seen.duration < 16, seen.duration)
+    check('in 720p', seen.width === 1280, seen.width)
+    const [first, last] = [seen.first.rgb, seen.last.rgb]
+    check('the first room is on screen at the start', first[0] > first[2] + 25, first)
+    check('and the second at the end', last[2] > last[0] + 25, last)
+    writeFileSync(join(OUT, 'film-first.jpg'), Buffer.from(seen.first.picture, 'base64'))
+    writeFileSync(join(OUT, 'film-last.jpg'), Buffer.from(seen.last.picture, 'base64'))
+    writeFileSync(join(OUT, `film.${name.split('.').pop()}`), bytes)
+  },
+
   /** The model handed to BIM software. */
   async bim({ page, check }, base) {
     await newHome(page, base)
@@ -444,6 +522,17 @@ export const scenarios = {
     check('each kept with its room and its spot', kept.scenes.filter(Boolean).length === 4, kept.scenes)
     await page.locator('[role=dialog] button[aria-label=关闭]').click()
     await quotePanel(page, 'customer')
+    // The same four panoramas as a film.
+    const film = page.locator('[data-testid=tour-film]')
+    await film.waitFor({ timeout: 20_000 })
+    const [download] = await Promise.all([page.waitForEvent('download', { timeout: 120_000 }), film.click()])
+    const bytes = readFileSync(await download.path())
+    const seen = await played(page, bytes)
+    check('the four rooms make a film of about 25 seconds', seen.duration > 22 && seen.duration < 29, seen.duration)
+    check('small enough to send as a video', bytes.length > 1_000_000 && bytes.length < 15_500_000, bytes.length)
+    writeFileSync(join(OUT, 'tour-film-first.jpg'), Buffer.from(seen.first.picture, 'base64'))
+    writeFileSync(join(OUT, 'tour-film-last.jpg'), Buffer.from(seen.last.picture, 'base64'))
+    writeFileSync(join(OUT, `tour-film.${download.suggestedFilename().split('.').pop()}`), bytes)
     await page.getByRole('button', { name: '冻结报价并生成链接' }).click()
     await page.waitForSelector('[data-testid=proposals] article', { timeout: 30_000 })
     const link = await page.evaluate(

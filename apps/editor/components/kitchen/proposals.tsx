@@ -14,8 +14,9 @@ import {
   whatsappNumber,
 } from '@kitchen/quote'
 import { getCatalogMaterialById, getMaterialSwatch } from '@pascal-app/core'
-import { Copy, ExternalLink, MessageCircle, Send, Undo2 } from 'lucide-react'
+import { Copy, ExternalLink, Film, MessageCircle, Send, Undo2 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
+import { recordTour } from '@/lib/tour-video'
 import { useT } from './lang'
 import { isPanorama } from './pano-viewer'
 
@@ -56,6 +57,9 @@ export function Proposals(props: {
   const { lang, t } = useT()
   const [rows, setRows] = useState<Row[] | null>(null)
   const [pictures, setPictures] = useState<string[]>([])
+  /** For each picture that is a panorama, the room it shows; null for a still. */
+  const [rooms, setRooms] = useState<(string | null)[]>([])
+  const [film, setFilm] = useState<number | 'failed' | null>(null)
   const [detail, setDetail] = useState<Proposal['detail']>('groups')
   const [withTiers, setWithTiers] = useState(false)
   const [state, setState] = useState<'idle' | 'busy' | 'failed'>('idle')
@@ -71,7 +75,12 @@ export function Proposals(props: {
       ),
     )
     if (proposals) setRows(proposals.proposals)
-    if (renders) setPictures(renders.renders)
+    if (renders) {
+      setPictures(renders.renders)
+      setRooms(
+        ((renders.scenes ?? []) as ({ name: string } | null)[]).map((scene) => scene?.name ?? null),
+      )
+    }
   }, [projectId])
   useEffect(() => {
     void load()
@@ -148,6 +157,28 @@ export function Proposals(props: {
           ? t('viewed', { d: formatDate(lang, new Date(row.viewedAt)) })
           : t('notViewed')
 
+  // The panoramas, in the order they were traced, become a film of the home.
+  const panoramas = pictures.flatMap((name, i) =>
+    rooms[i] == null ? [] : [{ src: `/api/kitchen/renders/${projectId}/${name}`, name: rooms[i]! }],
+  )
+  const makeFilm = async () => {
+    setFilm(0)
+    const made = await recordTour(panoramas, {
+      credit: [book.company.name, book.company.phone].filter(Boolean).join(' · '),
+      onProgress: (share) => setFilm(Math.round(share * 100)),
+    }).catch((cause) => {
+      console.error('[film]', cause)
+      return null
+    })
+    if (!made) return setFilm('failed')
+    const link = document.createElement('a')
+    link.href = URL.createObjectURL(made.blob)
+    link.download = `tour-${projectId.slice(0, 8)}.${made.ext}`
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(link.href), 60_000)
+    setFilm(null)
+  }
+
   return (
     <div className="flex flex-col gap-2.5" data-testid="proposals">
       <div className="text-muted-foreground text-xs">{t('picturesHint')}</div>
@@ -179,6 +210,26 @@ export function Proposals(props: {
             </li>
           ))}
         </ul>
+      )}
+      {panoramas.length > 0 && (
+        <div className="flex flex-col gap-1">
+          <button
+            className={BUTTON}
+            data-film={typeof film === 'number' ? film : ''}
+            data-testid="tour-film"
+            disabled={typeof film === 'number'}
+            onClick={() => void makeFilm()}
+            type="button"
+          >
+            <Film className="h-3.5 w-3.5" />
+            {typeof film === 'number'
+              ? t('filmMaking', { n: film })
+              : t('filmMake', { n: panoramas.length })}
+          </button>
+          <span className="text-muted-foreground text-xs" role="status">
+            {t(film === 'failed' ? 'filmFailed' : 'filmHint')}
+          </span>
+        </div>
       )}
       <label className="flex flex-col gap-1">
         <span className="text-muted-foreground text-xs">{t('detail')}</span>

@@ -14,7 +14,7 @@ DECISIONS.md[SG5T]: F:上游 Pascal 的既定决策：愿景与原则、交给�
 Dockerfile[OV4T]: F:两段式构建上游 Pascal 编辑器镜像：bun 构建并裁出便携运行时，在 node 镜像里以非 root 运行，数据在 /data | R:code:.dockerignore | A:PORT,PASCAL_DATA_DIR,/api/health | S:本项目上线不用它，用 deploy/build.sh 打包
 HANDOFF.md[SG7M]: F:交接记录：现在的状态和各轮做了什么、对标 Coohom 与 Snaptrude 的功能清单、AOCI 索引的范围与维护方法、用户定的方向、没验证的事、已知的坑、用户的规矩 | R:code:README-KITCHEN.md,code:AGENTS.md,code:scripts/aoci-call.mjs | A:- | S:绝不 push 到 origin（别人的公开仓库）；部署和 SSH 由用户自己做，只给命令；全程用简体中文回复
 LICENSE[SG2T]: F:上游 Pascal 的 MIT 许可全文 | R:code:THIRD_PARTY_NOTICES.md | A:- | S:-
-README-KITCHEN.md[SB7M]: F:Kitchen Studio 的产品说明：运行与上线、门店账号、入驻方、编辑器、照户型图画、导入 CAD、自动设计、向导、报价、预算模式、方案、图纸、排砖图、素材、全景、装修报价、检查与发布、代码位置 | R:code:HANDOFF.md,code:deploy/push.sh,code:scripts/verify.sh | A:- | S:-
+README-KITCHEN.md[SB7M]: F:Kitchen Studio 的产品说明：运行与上线、门店账号、入驻方、编辑器、照户型图画、导入 CAD、自动设计、向导、报价、预算模式、方案、图纸、排砖图、素材、全景、漫游视频、装修报价、检查与发布、代码位置 | R:code:HANDOFF.md,code:deploy/push.sh,code:scripts/verify.sh | A:- | S:-
 README.md[SG3M]: F:上游 Pascal Editor 的说明：接入 AI 助手（MCP）、本地运行、自托管、已发布的包、从源码开发 | R:code:SETUP.md | A:- | S:-
 SECURITY.md[SS2T]: F:上游的漏洞报告渠道、支持版本与受理范围 | R:- | A:- | S:-
 SETUP.md[SO3S]: F:上游安装说明：前置条件、快速开始、环境变量、自托管、CLI 托管的编辑器、仓库结构 | R:code:.env.example | A:- | S:-
@@ -316,7 +316,7 @@ plan-dialog.tsx[AB5M]: F:照户型图画的对话框：在图上点两下并填�
 price-excel.tsx[AB4S]: F:价格表的 Excel 导出与导入：导入后只在表单里生效，不点保存不落库 | R:code:packages/quote/src/price-sheet.ts,code:packages/quote/src/xlsx-read.ts,code:apps/editor/components/kitchen/excel.ts | A:PriceExcel | S:-
 price-form.tsx[AB6L]: F:价格表表单：板材、门板、台面、五金、配件、装修施工单价、服务费、毛利和税，每种五金可填品牌 | R:code:packages/quote/src/price-book.ts,code:packages/quote/src/work-keys.ts,code:apps/editor/components/kitchen/price-excel.tsx,code:apps/editor/app/api/kitchen/prices/route.ts | A:PriceForm | S:数字在输入时保持为文本，清空一格不会被悄悄存成 0 元；本文件只从轻量子路径引入报价包，避免把画图代码带进来
 proposal-view.tsx[AB7M]: F:客户在手机上看到的方案页：全屋漫游、图片、总价与三档对比、饰面、明细、在线确认、选施工队 | R:code:apps/editor/components/kitchen/tour-viewer.tsx,code:apps/editor/components/market/crew-section.tsx,code:apps/editor/lib/proposal-store.ts,code:apps/editor/app/p/proposal.css | A:ProposalView | S:带房间备注的全景进漫游，其余进图库；判断全景要另起一张图量宽高比，页面自带的图常在激活前就加载完；地址带 #shop 时不计作客户查看
-proposals.tsx[AB6M]: F:报价栏里的客户方案区：存下的效果图（全景带 360° 角标）、冻结报价并生成链接、看客户是否已读已确认、发 WhatsApp | R:code:apps/editor/app/api/kitchen/proposals/[id]/route.ts,code:packages/quote/src/proposal.ts,code:apps/editor/components/kitchen/pano-viewer.tsx | A:Proposals | S:-
+proposals.tsx[AB6M]: F:报价栏里的客户方案区：存下的效果图（全景带 360° 角标）、用全景生成漫游视频、冻结报价并生成链接、看客户是否已读已确认、发 WhatsApp | R:code:apps/editor/app/api/kitchen/proposals/[id]/route.ts,code:apps/editor/app/api/kitchen/renders/[id]/route.ts,code:apps/editor/lib/tour-video.ts,code:packages/quote/src/proposal.ts,code:apps/editor/components/kitchen/pano-viewer.tsx | A:Proposals | S:视频只用带房间备注的图（全景），普通效果图不进视频；录制是实时的，期间按钮禁用并显示百分比
 quote-chip.tsx[AU5T]: F:顶栏常驻的总价，旁边短暂显示上一次改动带来的涨跌，点一下打开报价栏 | R:code:apps/editor/components/kitchen/live-quote.tsx | A:QuoteChip | S:报价为空（项目还在加载或没有柜子）时整个不显示
 quote-panel.tsx[AB8L]: F:报价栏：总价、客户预算与客户报价单入口、三档材质、材料和价格选项（含按房间选材和装修施工开关）、图纸与文件入口（含效果图、AR、BIM 导出）、客户与订单 | R:code:apps/editor/components/kitchen/live-quote.tsx,code:apps/editor/components/kitchen/budget-box.tsx,code:apps/editor/components/kitchen/proposals.tsx,code:apps/editor/components/kitchen/render-dialog.tsx,code:packages/quote/src/tiers.ts | A:QuotePanel | S:三个折叠段的开合记在本机 localStorage 的 ks-quote-folds；BIM 导出直接调编辑器自带的 modelExport('ifc')；行带 name 时显示它（供应商材料在价格表里没有名字）
 quote-sheet.tsx[AB6M]: F:客户报价单打印页：按组列出各行、合计、客户信息，可带三档材质对比 | R:code:packages/quote/src/quote.ts,code:packages/quote/src/tiers.ts,code:apps/editor/components/kitchen/use-client-quote.ts | A:QuoteSheet | S:三档对比要把 project.surfaces 传给 tierQuotes；行带 name 时印在品名后
@@ -397,6 +397,7 @@ shop-projects.ts[DB5T]: F:列出门店的全部项目及其客户、金额、状
 snapshot-download.ts[CU3T]: F:把用户手动截的图下载到本机 | R:code:apps/editor/components/scene-loader.tsx | A:downloadSnapshot | S:事件里的地址只有 60 秒有效，不是长期存储
 surface-prices.ts[DB6T]: F:把供应商和门店自有的铺贴产品变成报价用的价格表，并给出它们在材质库里的编号和引用 | R:code:packages/quote/src/work-keys.ts,code:apps/editor/lib/market.ts,code:apps/editor/components/kitchen/live-quote.tsx,code:apps/editor/lib/kitchen-project.ts | A:surfacePrices,surfaceRef,surfaceMaterialId,isSurface | S:引用必须和编辑器写进场景的一致（library:market-加产品编号），有测试对照；不依赖编辑器代码，服务端可用；类别是瓷砖的标 tile，铺它按贴砖算工
 tile-pattern.ts[KU6T]: F:把一块砖的照片变成按铺法铺开的贴图：错缝铺法逐行错位拼成一张可重复的图，斜铺给出旋转角，并算每米重复数 | R:code:packages/quote/src/tiling.ts,code:apps/editor/components/market/supplier-surfaces.tsx | A:patternPicture,patternPlacement,patternRows,patternDraws | S:拼出的图是 blob 地址，每张照片每种铺法只做一次并留在内存；每行要画两遍才能首尾相接；照片要同源才能画进画布；直铺和斜铺不需要拼图，返回 null
+tour-video.ts[KA6M]: F:用各房间的全景做漫游视频：镜头脚本（每间环视 7 秒、房间之间淡入淡出）和把它实时录成 MP4 的录制器，带房间名和门店字幕 | R:code:apps/editor/components/kitchen/proposals.tsx,code:apps/editor/components/kitchen/tour-viewer.tsx | A:recordTour,frameAt,shotView,videoSeconds,videoBitrate,videoType | S:录制是实时的，页面不在前台时浏览器停画面会卡住；码率按时长算，保证文件不超过约 14 MB（WhatsApp 视频上限 16 MB）；球体的朝向要和漫游查看器一致（绕竖轴转 -90°），图片正中才在正前方；MP4 录不了时退到 WebM，都不行返回 null；不另外渲染，画质取决于全景
 ui-locale.ts[CL3T]: F:编辑器界面语言的请求头名和取值规则 | R:code:apps/editor/proxy.ts | A:resolveUiLocale,PASCAL_LOCALE_HEADER | S:-
 use-thumbnail-autosave.ts[AD4T]: F:场景被编辑后自动重拍项目缩略图的钩子 | R:code:apps/editor/components/scene-loader.tsx | A:useThumbnailAutosave | S:第一次节点替换是加载不是编辑，不触发
 utils.ts[CG2T]: F:合并 CSS 类名的小函数 | R:- | A:cn | S:-
@@ -414,7 +415,7 @@ server-setup.sh[OV8S]: F:在服务器上运行（由 push.sh 传过去）：装�
 ===/<repository>/e2e/===
 lib.mjs[TQ6S]: F:浏览器场景测试的公共部分：带真显卡的浏览器、断言记录、新建户型或厨房、打开报价栏等常用步骤 | R:code:e2e/run.mjs,code:e2e/scenarios.mjs | A:launch,session,newHome,newKitchen,quotePanel,savedScene | S:必须用有界面的 Chrome，无头浏览器里 WebGPU 是黑的；窗口在后台也要保持绘制；页面自己报的错误算失败
 run.mjs[TQ6T]: F:对一个运行中的应用跑浏览器场景，可只跑指定的或加上慢的 | R:code:e2e/lib.mjs,code:e2e/scenarios.mjs,code:scripts/e2e.sh | A:- | S:失败的截图放在 e2e/out
-scenarios.mjs[TQ7L]: F:十个浏览器场景：厨房报价、导入 CAD 图到自动设计、任意户型自动设计、客户预算、施工图、装修施工、饰面与铺法、BIM 导出、单张效果图、全屋漫游 | R:code:e2e/lib.mjs,code:e2e/run.mjs,code:scripts/verify.sh | A:scenarios,SLOW | S:每个场景自建项目，可单独跑、顺序无关；效果图和漫游两个是慢场景，只有带 --slow 才跑；饰面场景点地面和截地面用的是画面上的固定比例位置，改了默认户型或相机要跟着调；铺法要靠比较截图判断画面真的变了，只查数据查不出渲染没更新；图纸场景按默认户型的张数（9 张）断言
+scenarios.mjs[TQ7L]: F:十一个浏览器场景：厨房报价、导入 CAD 图到自动设计、任意户型自动设计、客户预算、施工图、装修施工、饰面与铺法、漫游视频、BIM 导出、单张效果图、全屋漫游 | R:code:e2e/lib.mjs,code:e2e/run.mjs,code:scripts/verify.sh | A:scenarios,SLOW | S:每个场景自建项目，可单独跑、顺序无关；效果图和漫游两个是慢场景，只有带 --slow 才跑；饰面场景点地面和截地面用的是画面上的固定比例位置，改了默认户型或相机要跟着调；铺法要靠比较截图判断画面真的变了，只查数据查不出渲染没更新；图纸场景按默认户型的张数（9 张）断言
 
 ===/<repository>/gpu-server/===
 requirements.txt[FV2T]: F:可选 GPU 服务器的 Python 依赖 | R:code:gpu-server/server.py | A:- | S:转三维还需从源码另装 TRELLIS.2
