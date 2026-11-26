@@ -1,6 +1,7 @@
 'use client'
 
 import { formatMoney, type MessageKey } from '@kitchen/quote/messages'
+import { DEFAULT_TILING, TILE_PATTERNS, type TilePattern } from '@kitchen/quote/tiling'
 import {
   getCatalogMaterialById,
   getMaterialSwatch,
@@ -9,11 +10,13 @@ import {
   toLibraryMaterialRef,
   unregisterLibraryMaterials,
 } from '@pascal-app/core'
-import { useEditor } from '@pascal-app/editor'
+import { useEditor, useScene } from '@pascal-app/editor'
 import { useEffect, useMemo, useState } from 'react'
 import type { CatalogProduct } from '@/lib/market'
-import { isSurface, surfaceMaterialId } from '@/lib/surface-prices'
+import { isSurface, surfaceMaterialId, surfaceRef } from '@/lib/surface-prices'
+import { patternPicture, patternPlacement, patternRows } from '@/lib/tile-pattern'
 import { useT } from '../kitchen/lang'
+import { useLiveQuote } from '../kitchen/live-quote'
 import { OwnAssets } from './own-assets'
 
 const CURRENCY = 'KZT'
@@ -28,11 +31,24 @@ const KIND: Partial<Record<CatalogProduct['category'], MaterialCatalogItem['cate
   front: 'wood',
 }
 
+/** What is laid piece by piece, and so can be laid in a pattern: wallpaper and panels are not. */
+const isLaid = (product: CatalogProduct) =>
+  product.category === 'tile' || product.category === 'flooring'
+
 /**
  * A supplier's surface as a material: its photo is one piece, laid edge to edge at the piece's real
- * size, so a 600 mm tile comes out 600 mm in the room.
+ * size, so a 600 mm tile comes out 600 mm in the room. A tile or a board follows the project's
+ * pattern: turned for a diagonal lay, and for a bond drawn from `picture`, the photo set out row
+ * over row; until that picture is made it is laid straight.
  */
-export function surfaceMaterial(product: CatalogProduct): MaterialCatalogItem {
+export function surfaceMaterial(
+  product: CatalogProduct,
+  pattern: TilePattern = 'straight',
+  picture?: string,
+): MaterialCatalogItem {
+  const bonded = patternRows(pattern).length > 1
+  const laid = isLaid(product) && (!bonded || picture) ? pattern : 'straight'
+  const placement = patternPlacement(product.width, product.height, laid)
   return {
     id: surfaceMaterialId(product),
     label: product.own ? product.name : `${product.name} · ${product.supplier.name}`,
@@ -41,15 +57,15 @@ export function surfaceMaterial(product: CatalogProduct): MaterialCatalogItem {
     surfaces: ['floor', 'wall'],
     previewThumbnailUrl: product.photoUrl!,
     preset: {
-      maps: { albedoMap: product.photoUrl! },
+      maps: { albedoMap: laid !== 'straight' && picture ? picture : product.photoUrl! },
       mapProperties: {
         color: '#ffffff',
         roughness: product.category === 'tile' ? 0.35 : 0.6,
         metalness: 0,
-        // Repeats per metre: one piece per its own width and length.
-        repeatX: 1000 / product.width,
-        repeatY: 1000 / product.height,
-        rotation: 0,
+        // Repeats per metre: one piece per its own width and length, or one picture of a bond.
+        repeatX: placement.repeatX,
+        repeatY: placement.repeatY,
+        rotation: placement.rotation,
         wrapS: 'Repeat',
         wrapT: 'Repeat',
         normalScaleX: 1,
@@ -73,12 +89,68 @@ export function surfaceMaterial(product: CatalogProduct): MaterialCatalogItem {
  * Makes suppliers' surfaces known to the editor for as long as a project is open, so a floor laid
  * with one is drawn with it the next time the project opens too.
  */
-export function useSupplierSurfaces(products: CatalogProduct[]) {
-  const materials = useMemo(() => products.filter(isSurface).map(surfaceMaterial), [products])
+export function useSupplierSurfaces(products: CatalogProduct[], pattern: TilePattern = 'straight') {
+  // A bond needs a picture of its own for every tile. Only the tiles that are laid somewhere, and
+  // the one about to be, get one: a shop may have hundreds.
+  const laidWith = useScene((s) => {
+    const refs = new Set<string>()
+    const take = (value: unknown) => {
+      if (typeof value === 'string' && value.startsWith('library:market-')) refs.add(value)
+    }
+    for (const node of Object.values(s.nodes) as Record<string, unknown>[]) {
+      if (node.type !== 'zone' && node.type !== 'wall' && node.type !== 'slab') continue
+      take((node.floor as { finish?: unknown } | undefined)?.finish)
+      take(node.wallMaterial)
+      for (const over of (node.wallOverrides as { finish?: unknown }[] | undefined) ?? [])
+        take(over.finish)
+      for (const slot of Object.values((node.slots as Record<string, unknown> | undefined) ?? {}))
+        take(slot)
+    }
+    return [...refs].sort().join(' ')
+  })
+  const armed = useEditor((s) => s.activePaintMaterial?.materialPreset)
+  const [pictures, setPictures] = useState<Record<string, string>>({})
+  useEffect(() => {
+    if (patternRows(pattern).length === 1) return
+    let live = true
+    const wanted = new Set([...laidWith.split(' '), armed])
+    for (const product of products) {
+      if (!isSurface(product) || !isLaid(product) || !wanted.has(surfaceRef(product))) continue
+      const key = `${pattern} ${product.photoUrl}`
+      void patternPicture(product.photoUrl!, pattern).then((picture) => {
+        if (live && picture) setPictures((all) => (all[key] ? all : { ...all, [key]: picture }))
+      })
+    }
+    return () => {
+      live = false
+    }
+  }, [products, pattern, laidWith, armed])
+  const materials = useMemo(
+    () =>
+      products
+        .filter(isSurface)
+        .map((product) =>
+          surfaceMaterial(product, pattern, pictures[`${pattern} ${product.photoUrl}`]),
+        ),
+    [products, pattern, pictures],
+  )
   useEffect(() => {
     registerLibraryMaterials(materials)
     return () => unregisterLibraryMaterials(materials.map((material) => material.id))
   }, [materials])
+  return Object.keys(pictures).filter((key) => key.startsWith(`${pattern} `)).length
+}
+
+/**
+ * Keeps the suppliers' and the shop's own surfaces known to the editor while a project is open,
+ * laid in the pattern the project names. Stands inside the live quote, where the project's choices
+ * are.
+ */
+export function SupplierSurfaces({ products }: { products: CatalogProduct[] }) {
+  const { options } = useLiveQuote()
+  const pattern = options?.site.tile?.pattern ?? DEFAULT_TILING.pattern
+  const pictures = useSupplierSurfaces(products, pattern)
+  return <span data-pattern={pattern} data-pictures={pictures} data-testid="tile-pictures" hidden />
 }
 
 /** What the app itself brings for floors and walls, so a room can be finished with no supplier. */
@@ -151,6 +223,8 @@ export function SurfacePicker({ products }: { products: CatalogProduct[] }) {
   const active = useEditor((s) => s.activePaintMaterial?.materialPreset)
   const surfaces = products.filter((product) => isSurface(product) && !product.own)
   const [tab, setTab] = useState<Tab>('floor')
+  const { options, setOptions } = useLiveQuote()
+  const tile = options?.site.tile ?? DEFAULT_TILING
   const stop = () => useEditor.getState().setMode('select')
   const arm = (ref: string) => {
     const editor = useEditor.getState()
@@ -262,6 +336,34 @@ export function SurfacePicker({ products }: { products: CatalogProduct[] }) {
             )
           })}
         </ul>
+      )}
+      {options && products.some((product) => isSurface(product) && isLaid(product)) && (
+        <label
+          className="flex items-center justify-between gap-2 text-muted-foreground text-xs"
+          title={t('tilePatternHint')}
+        >
+          {t('tilePattern')}
+          <select
+            className="h-8 rounded-lg border border-border bg-background px-1 text-foreground text-xs"
+            data-testid="lay-pattern"
+            onChange={(event) =>
+              setOptions({
+                ...options,
+                site: {
+                  ...options.site,
+                  tile: { ...tile, pattern: event.target.value as TilePattern },
+                },
+              })
+            }
+            value={tile.pattern}
+          >
+            {TILE_PATTERNS.map((pattern) => (
+              <option key={pattern} value={pattern}>
+                {t(`tp_${pattern}`)}
+              </option>
+            ))}
+          </select>
+        </label>
       )}
       {painting && (
         <button

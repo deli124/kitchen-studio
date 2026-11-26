@@ -357,6 +357,12 @@ const ROWS = {
   l_w_doorInstall: ['Дверь: установка', 'Есік орнату', '室内门安装', 'Fitting a door'],
   siteTiles: ['Раскладка плитки', 'Плитка төсеу сызбасы', '排砖图', 'Tile layout'],
   tilePattern: ['Укладка', 'Төсеу түрі', '铺法', 'Pattern'],
+  tilePatternHint: [
+    'Для плитки и досок поставщиков и своих. Видно в 3D, на рендерах и в раскладке.',
+    'Жеткізушілердің және өз плиткаңыз бен тақтайларыңыз үшін. 3D-де, рендерде және сызбада көрінеді.',
+    '对供应商和自己上传的砖、地板有效。3D、效果图和排砖图里都按这个铺法。',
+    "For suppliers' and your own tiles and boards. Shown in 3D, in pictures and on the layout sheet.",
+  ],
   tp_straight: ['Прямая', 'Тура', '直铺', 'Straight'],
   tp_brick: ['Вразбежку на 1/2', '1/2 ығыстырып', '工字铺', 'Brick bond'],
   tp_third: ['Вразбежку на 1/3', '1/3 ығыстырып', '三分之一错缝', 'Third bond'],

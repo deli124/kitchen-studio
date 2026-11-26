@@ -17,6 +17,7 @@ import {
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useRef } from 'react'
 import { FrontSide, type Group, type Material, type Mesh, type Object3D } from 'three'
+import { useLibraryMaterialsVersion } from '../../hooks/use-library-materials-version'
 import { disposeObject3DResources } from '../../lib/dispose-object3d'
 import {
   type ColorPreset,
@@ -72,6 +73,7 @@ export const GeometrySystem = () => {
   // pure geometry builders can resolve `scene:<id>` slot refs without
   // importing `useScene`.
   const sceneMaterials = useScene((s) => s.materials)
+  const libraryMaterials = useLibraryMaterialsVersion()
   // Per-node cache of the last-built geometry key (for kinds that declare
   // `def.geometryKey`). Lets us skip a dispose+rebuild when a node is dirty
   // but its geometry inputs are unchanged — e.g. an item reparenting onto a
@@ -128,6 +130,21 @@ export const GeometrySystem = () => {
       useScene.getState().markDirty(node.id as AnyNodeId)
     }
   }, [sceneMaterials])
+
+  // A library material registered or changed after the scene was drawn (a supplier's tile arriving
+  // with the catalog, the same tile laid in another pattern) must reach what is already built. The
+  // node that draws it need not be the one that names it: a floor plate reads its rooms' finishes.
+  // So every geometry node is built again, past the skip for unchanged inputs.
+  useEffect(() => {
+    void libraryMaterials
+    const nodes = useScene.getState().nodes
+    for (const node of Object.values(nodes)) {
+      const def = nodeRegistry.get(node.type)
+      if (!def?.geometry) continue
+      builtGeometryKeyRef.current.delete(node.id)
+      useScene.getState().markDirty(node.id as AnyNodeId)
+    }
+  }, [libraryMaterials])
 
   useFrame(() => {
     if (dirtyNodes.size === 0 && liveBuildIds.current.size === 0) return

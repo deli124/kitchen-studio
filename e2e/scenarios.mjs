@@ -1,7 +1,8 @@
 // What a shop does with the app, step by step, and what must be true after each step. Each
 // scenario makes its own project, so they can run in any order and by themselves.
-import { readFileSync } from 'node:fs'
-import { newHome, newKitchen, quotePanel, savedScene, sleep } from './lib.mjs'
+import { mkdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { newHome, newKitchen, OUT, quotePanel, savedScene, sleep } from './lib.mjs'
 
 const number = (text) => Number(String(text).replace(/[^\d]/g, ''))
 
@@ -294,6 +295,40 @@ export const scenarios = {
     if ((await page.locator('[data-testid=surface-picker]').count()) === 0)
       await page.locator('[data-surface=icon-rail] button', { hasText: '户型' }).click()
     await page.waitForSelector('[data-testid=surface-picker]', { timeout: 15_000 })
+    // The same tile in a bond and turned: the editor lays it so, and the choice is kept.
+    const pictures = page.locator('[data-testid=tile-pictures]')
+    check('a tile is laid straight until told otherwise', (await pictures.getAttribute('data-pattern')) === 'straight')
+    mkdirSync(OUT, { recursive: true })
+    // What the floor looks like, taken from the middle of the picture: the same twice when nothing
+    // changes, so a difference is the pattern and not the drawing settling.
+    const view = await page.locator('canvas').first().boundingBox()
+    const clip = {
+      x: view.x + view.width * 0.3,
+      y: view.y + view.height * 0.25,
+      width: view.width * 0.3,
+      height: view.height * 0.3,
+    }
+    const floor = async (name) => {
+      await sleep(2500)
+      await page.screenshot({ path: join(OUT, `pattern-${name}.png`) })
+      return (await page.screenshot({ clip })).toString('base64')
+    }
+    const straight = await floor('straight')
+    const still = (await page.screenshot({ clip })).toString('base64')
+    await page.locator('[data-testid=lay-pattern]').selectOption('brick')
+    await page.waitForSelector('[data-testid=tile-pictures][data-pattern=brick][data-pictures="1"]', { timeout: 20_000, state: 'attached' })
+    const brick = await floor('brick')
+    await page.locator('[data-testid=lay-pattern]').selectOption('diagonal')
+    const diagonal = await floor('diagonal')
+    if (straight === still) {
+      check('a brick bond changes how the laid floor is drawn', brick !== straight)
+      check('and a diagonal lay changes it again', diagonal !== brick && diagonal !== straight)
+    } else check('the picture holds still enough to compare patterns', false, 'the floor changed with nothing done')
+    const kept = await page.evaluate(
+      (id) => fetch(`/api/kitchen/options/${id}`, { cache: 'no-store' }).then((r) => r.json()),
+      id,
+    )
+    check('the pattern is kept with the project', kept.site?.tile?.pattern === 'diagonal', kept.site?.tile)
     if ((await page.locator('[data-testid=own-assets]').count()) === 0)
       await page.locator('[data-surface-tab=mine]').click()
     await page.waitForSelector('[data-testid=own-assets]', { timeout: 15_000 })

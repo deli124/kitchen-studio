@@ -12,7 +12,7 @@ CODE_OF_CONDUCT.md[SG1T]: F:上游社区行为准则（Contributor Covenant） |
 CONTRIBUTING.md[SG2S]: F:上游贡献指南：环境准备、代码风格、测试、界面文案、提交 PR 与发布 | R:code:SETUP.md | A:- | S:-
 DECISIONS.md[SG5T]: F:上游 Pascal 的既定决策：愿景与原则、交给模型自行决定的事、带编号的工程规则 | R:code:AGENTS.md | A:- | S:-
 Dockerfile[OV4T]: F:两段式构建上游 Pascal 编辑器镜像：bun 构建并裁出便携运行时，在 node 镜像里以非 root 运行，数据在 /data | R:code:.dockerignore | A:PORT,PASCAL_DATA_DIR,/api/health | S:本项目上线不用它，用 deploy/build.sh 打包
-HANDOFF.md[SG7S]: F:交接记录：现在的状态和各轮做了什么、对标 Coohom 与 Snaptrude 的功能清单、AOCI 索引的范围与维护方法、用户定的方向、没验证的事、已知的坑、用户的规矩 | R:code:README-KITCHEN.md,code:AGENTS.md,code:scripts/aoci-call.mjs | A:- | S:绝不 push 到 origin（别人的公开仓库）；部署和 SSH 由用户自己做，只给命令；全程用简体中文回复
+HANDOFF.md[SG7M]: F:交接记录：现在的状态和各轮做了什么、对标 Coohom 与 Snaptrude 的功能清单、AOCI 索引的范围与维护方法、用户定的方向、没验证的事、已知的坑、用户的规矩 | R:code:README-KITCHEN.md,code:AGENTS.md,code:scripts/aoci-call.mjs | A:- | S:绝不 push 到 origin（别人的公开仓库）；部署和 SSH 由用户自己做，只给命令；全程用简体中文回复
 LICENSE[SG2T]: F:上游 Pascal 的 MIT 许可全文 | R:code:THIRD_PARTY_NOTICES.md | A:- | S:-
 README-KITCHEN.md[SB7M]: F:Kitchen Studio 的产品说明：运行与上线、门店账号、入驻方、编辑器、任意户型自动设计、向导、报价、预算模式、方案、图纸、排砖图、素材、全景、装修报价、检查与发布、代码位置 | R:code:HANDOFF.md,code:deploy/push.sh,code:scripts/verify.sh | A:- | S:-
 README.md[SG3M]: F:上游 Pascal Editor 的说明：接入 AI 助手（MCP）、本地运行、自托管、已发布的包、从源码开发 | R:code:SETUP.md | A:- | S:-
@@ -280,7 +280,7 @@ embed-viewer.tsx[AU3M]: F:已共享项目的只读查看器，等同编辑器的
 kitchen-browser.tsx[AU4S]: F:厨房模块的浏览与放置列表，并把相关命令注册进命令面板 | R:code:apps/editor/components/kitchen/cabinet-panel.tsx,code:apps/editor/components/build-tab.tsx | A:KitchenBrowser,KitchenCommands | S:-
 paint-panel.tsx[AU3T]: F:材质涂刷面板：面板打开期间保持涂刷模式，离开就回到选择 | R:code:apps/editor/lib/build-palette.ts | A:PaintPanel | S:-
 scene-card.tsx[AB5M]: F:工作台上的项目卡片：缩略图、客户、金额、状态，可改名、复制、删除 | R:code:apps/editor/lib/shop-projects.ts,code:apps/editor/components/app-shell.tsx,code:apps/editor/components/kitchen/me.tsx | A:SceneCard,SceneCardData | S:缩略图在页面激活前就加载失败时收不到 onError，要另行检查
-scene-loader.tsx[AD9L]: F:编辑器页的总装：加载项目、挂上简洁和专业两种模式的侧栏与顶栏、自动保存、缩略图、接收其他会话的更新 | R:code:apps/editor/lib/empty-graph-guard.ts,code:apps/editor/lib/scene-signature.ts,code:apps/editor/components/kitchen/cabinet-panel.tsx,code:apps/editor/components/kitchen/quote-panel.tsx,code:apps/editor/components/kitchen/live-quote.tsx,code:apps/editor/components/editor-navbar.tsx,code:apps/editor/components/build-tab.tsx | A:SceneLoader,SceneMeta | S:绝不把零节点的图存到已有内容的服务器副本上（编辑器还没加载完时会序列化出空图）；只有页面关闭时的那次保存带 keepalive，因为浏览器限制它不超过 64KB；自己刚存的图从事件流回来时不要再套用，否则重置工具和选择；编辑器固定深色，根节点和 body 都要带 dark
+scene-loader.tsx[AD9L]: F:编辑器页的总装：加载项目、挂上简洁和专业两种模式的侧栏与顶栏、自动保存、缩略图、接收其他会话的更新 | R:code:apps/editor/lib/empty-graph-guard.ts,code:apps/editor/lib/scene-signature.ts,code:apps/editor/components/kitchen/cabinet-panel.tsx,code:apps/editor/components/kitchen/quote-panel.tsx,code:apps/editor/components/kitchen/live-quote.tsx,code:apps/editor/components/market/supplier-surfaces.tsx,code:apps/editor/components/build-tab.tsx | A:SceneLoader,SceneMeta | S:绝不把零节点的图存到已有内容的服务器副本上（编辑器还没加载完时会序列化出空图）；只有页面关闭时的那次保存带 keepalive，因为浏览器限制它不超过 64KB；自己刚存的图从事件流回来时不要再套用，否则重置工具和选择；编辑器固定深色，根节点和 body 都要带 dark
 share-panel.tsx[AU4M]: F:分享面板：把项目设为公开只读并给出可复制的链接 | R:code:apps/editor/components/editor-navbar.tsx | A:SharePanel | S:面板里的按键不能传到编辑器的快捷键；纯 http 部署没有剪贴板接口，链接框要保持可选中
 toolbar-tooltip.tsx[CU2T]: F:工具栏用的悬停提示组件 | R:- | A:Tooltip,TooltipContent,TooltipTrigger,TooltipProvider | S:-
 viewer-toolbar.tsx[AU5L]: F:视图上方的左右工具栏：切换二维三维和分屏、楼层显示、相机，以及集中所有显示选项的“显示”菜单 | R:code:apps/editor/lib/display-menu.ts,code:apps/editor/components/toolbar-tooltip.tsx | A:EditorViewerToolbarLeft,EditorViewerToolbarRight | S:点菜单里的开关时菜单要保持打开
@@ -336,7 +336,7 @@ partner-desk.tsx[AB6L]: F:合作方工作台：施工队在这里回客户消息
 partners-admin.tsx[AI5S]: F:管理员审核入驻申请：批准并发登录账号、拒绝、暂停或恢复合作方 | R:code:apps/editor/app/api/admin/partners/route.ts,code:apps/editor/components/kitchen/account-forms.tsx | A:PartnersAdmin,PartnerRow | S:-
 photo.ts[KG4T]: F:把手机照片缩到最长边 1600 像素的 JPEG，并能生成一个真实尺寸、正面贴照片的盒子模型 | R:code:apps/editor/components/market/own-assets.tsx,code:apps/editor/components/market/partner-desk.tsx | A:shrinkPhoto,boxModel | S:透明底的图转 JPEG 前要先铺白，否则变黑；盒子尺寸单位是米，立在地面并居中
 supplier-catalog.tsx[AB5S]: F:门店自己上传的素材加平台供应商在售商品的合并目录：取数钩子和带价格、尺寸、电话的列表 | R:code:apps/editor/app/api/market/catalog/route.ts,code:apps/editor/app/api/kitchen/assets/route.ts,code:apps/editor/lib/market.ts | A:useSupplierCatalog,reloadCatalog,SupplierCatalog | S:多个面板共用一次请求，结果保留半分钟；门店增删素材后要调 reloadCatalog
-supplier-surfaces.tsx[AB6M]: F:铺贴选择器（地面、墙面、供应商、自己的）和把供应商或自有的瓷砖板材注册成编辑器材质 | R:code:apps/editor/lib/surface-prices.ts,code:apps/editor/components/market/own-assets.tsx,code:apps/editor/lib/market.ts,code:apps/editor/components/kitchen/house-panel.tsx | A:SurfacePicker,useSupplierSurfaces,surfaceMaterial,surfaceMaterialId,isSurface | S:照片按单块真实尺寸平铺，600 mm 的砖在房间里就是 600 mm；项目一打开就要注册这些材质，否则铺过的地面下次打开画不出来
+supplier-surfaces.tsx[AB6M]: F:铺贴选择器（地面、墙面、供应商、自己的，带铺法下拉）和把供应商或自有的瓷砖板材按项目的铺法注册成编辑器材质 | R:code:apps/editor/lib/surface-prices.ts,code:apps/editor/lib/tile-pattern.ts,code:apps/editor/components/market/own-assets.tsx,code:apps/editor/components/kitchen/live-quote.tsx,code:apps/editor/components/scene-loader.tsx | A:SurfacePicker,SupplierSurfaces,useSupplierSurfaces,surfaceMaterial,surfaceMaterialId,isSurface | S:照片按单块真实尺寸平铺，600 mm 的砖在房间里就是 600 mm；项目一打开就要注册这些材质，否则铺过的地面下次打开画不出来；铺法只对瓷砖和地板类生效，错缝的拼图只给场景里铺着的和正要铺的砖做（门店可能有几百种）；拼图没做好前按直铺显示；SupplierSurfaces 必须放在 LiveQuoteProvider 里面
 
 ===/<repository>/apps/editor/components/work/===
 activity.tsx[AB4S]: F:客户动态列表（谁看了、谁确认了方案）和导航上的未读数 | R:code:apps/editor/lib/activity.ts,code:apps/editor/components/work/nav.tsx | A:ActivityFeed,useNewActivity | S:时间文字由服务端写好，避免服务端和浏览器渲染不一致
@@ -396,6 +396,7 @@ shop-context.ts[MI9T]: F:当前请求是谁、属于哪家门店、数据放在�
 shop-projects.ts[DB5T]: F:列出门店的全部项目及其客户、金额、状态和缩略图，最新的在前 | R:code:apps/editor/lib/kitchen-store.ts,code:apps/editor/lib/scene-store-server.ts,code:apps/editor/lib/scene-thumbnails.ts | A:shopProjects,ShopProject | S:-
 snapshot-download.ts[CU3T]: F:把用户手动截的图下载到本机 | R:code:apps/editor/components/scene-loader.tsx | A:downloadSnapshot | S:事件里的地址只有 60 秒有效，不是长期存储
 surface-prices.ts[DB6T]: F:把供应商和门店自有的铺贴产品变成报价用的价格表，并给出它们在材质库里的编号和引用 | R:code:packages/quote/src/work-keys.ts,code:apps/editor/lib/market.ts,code:apps/editor/components/kitchen/live-quote.tsx,code:apps/editor/lib/kitchen-project.ts | A:surfacePrices,surfaceRef,surfaceMaterialId,isSurface | S:引用必须和编辑器写进场景的一致（library:market-加产品编号），有测试对照；不依赖编辑器代码，服务端可用；类别是瓷砖的标 tile，铺它按贴砖算工
+tile-pattern.ts[KU6T]: F:把一块砖的照片变成按铺法铺开的贴图：错缝铺法逐行错位拼成一张可重复的图，斜铺给出旋转角，并算每米重复数 | R:code:packages/quote/src/tiling.ts,code:apps/editor/components/market/supplier-surfaces.tsx | A:patternPicture,patternPlacement,patternRows,patternDraws | S:拼出的图是 blob 地址，每张照片每种铺法只做一次并留在内存；每行要画两遍才能首尾相接；照片要同源才能画进画布；直铺和斜铺不需要拼图，返回 null
 ui-locale.ts[CL3T]: F:编辑器界面语言的请求头名和取值规则 | R:code:apps/editor/proxy.ts | A:resolveUiLocale,PASCAL_LOCALE_HEADER | S:-
 use-thumbnail-autosave.ts[AD4T]: F:场景被编辑后自动重拍项目缩略图的钩子 | R:code:apps/editor/components/scene-loader.tsx | A:useThumbnailAutosave | S:第一次节点替换是加载不是编辑，不触发
 utils.ts[CG2T]: F:合并 CSS 类名的小函数 | R:- | A:cn | S:-
@@ -413,7 +414,7 @@ server-setup.sh[OV8S]: F:在服务器上运行（由 push.sh 传过去）：装�
 ===/<repository>/e2e/===
 lib.mjs[TQ6S]: F:浏览器场景测试的公共部分：带真显卡的浏览器、断言记录、新建户型或厨房、打开报价栏等常用步骤 | R:code:e2e/run.mjs,code:e2e/scenarios.mjs | A:launch,session,newHome,newKitchen,quotePanel,savedScene | S:必须用有界面的 Chrome，无头浏览器里 WebGPU 是黑的；窗口在后台也要保持绘制；页面自己报的错误算失败
 run.mjs[TQ6T]: F:对一个运行中的应用跑浏览器场景，可只跑指定的或加上慢的 | R:code:e2e/lib.mjs,code:e2e/scenarios.mjs,code:scripts/e2e.sh | A:- | S:失败的截图放在 e2e/out
-scenarios.mjs[TQ7M]: F:九个浏览器场景：厨房报价、任意户型自动设计、客户预算、施工图、装修施工、饰面与自有素材、BIM 导出、单张效果图、全屋漫游 | R:code:e2e/lib.mjs,code:e2e/run.mjs,code:scripts/verify.sh | A:scenarios,SLOW | S:每个场景自建项目，可单独跑、顺序无关；效果图和漫游两个是慢场景，合计约十多分钟，只有带 --slow 才跑；饰面场景里点地面用的是画面上的固定比例位置，改了默认户型或相机要跟着调；图纸场景按默认户型的张数（9 张）断言
+scenarios.mjs[TQ7L]: F:九个浏览器场景：厨房报价、任意户型自动设计、客户预算、施工图、装修施工、饰面与自有素材、BIM 导出、单张效果图、全屋漫游 | R:code:e2e/lib.mjs,code:e2e/run.mjs,code:scripts/verify.sh | A:scenarios,SLOW | S:每个场景自建项目，可单独跑、顺序无关；效果图和漫游两个是慢场景，只有带 --slow 才跑；饰面场景点地面和截地面用的是画面上的固定比例位置，改了默认户型或相机要跟着调；铺法要靠比较截图判断画面真的变了，只查数据查不出渲染没更新；图纸场景按默认户型的张数（9 张）断言
 
 ===/<repository>/gpu-server/===
 requirements.txt[FV2T]: F:可选 GPU 服务器的 Python 依赖 | R:code:gpu-server/server.py | A:- | S:转三维还需从源码另装 TRELLIS.2
@@ -421,7 +422,7 @@ server.py[IA5S]: F:可选的 GPU 服务：图片换风格和单张照片转三�
 
 ===/<repository>/packages/quote/===
 bunfig.toml[FQ3T]: F:报价包测试的 bun 配置：预加载 three 垫片 | R:- | A:- | S:这版 bun 不读这里的超时，要在命令行给 --timeout
-package.json[FV6T]: F:报价包的清单和对外子路径（消息、价格表、方案、漫游、施工项等轻量入口） | R:code:packages/quote/src/index.ts | A:- | S:服务端路由和客户页只能用轻量子路径，从包的主入口引入会把画图和视图代码带进服务端而构建失败；test 脚本带 --timeout 30000，bunfig 里写超时不生效
+package.json[FV6T]: F:报价包的清单和对外子路径（消息、价格表、方案、漫游、排砖、施工项等轻量入口） | R:code:packages/quote/src/index.ts | A:- | S:服务端路由和客户页只能用轻量子路径，从包的主入口引入会把画图和视图代码带进服务端而构建失败；test 脚本带 --timeout 30000，bunfig 里写超时不生效
 tsconfig.json[FV2T]: F:报价包的 TypeScript 配置 | R:- | A:- | S:-
 
 ===/<repository>/packages/quote/src/===
