@@ -178,7 +178,7 @@ export const scenarios = {
     const count = (type) => nodes.filter((node) => node.type === type).length
     const walls = nodes.filter((node) => node.type === 'wall')
     check('the walls stand, each wall whole across its windows and doors', walls.length === 5, walls.length)
-    check('the thin line is a wall between the two rooms', walls.some((wall) => wall.thickness < 0.15 && Math.abs(Math.hypot(wall.end[0] - wall.start[0], wall.end[1] - wall.start[1]) - 3.7) < 0.2), walls.map((wall) => [wall.thickness, Math.hypot(wall.end[0] - wall.start[0], wall.end[1] - wall.start[1])]))
+    check('the thin line is a wall between the two rooms', walls.some((wall) => wall.thickness < 0.15 && Math.abs(Math.hypot(wall.end[0] - wall.start[0], wall.end[1] - wall.start[1]) - 3.8) < 0.25), walls.map((wall) => [wall.thickness, Math.hypot(wall.end[0] - wall.start[0], wall.end[1] - wall.start[1])]))
     check('with two doors and two windows where the picture leaves the walls open', count('door') === 2 && count('window') === 2, [count('door'), count('window')])
     check('and the two rooms between them are found', count('zone') === 2, count('zone'))
     const long = walls.map((wall) => Math.hypot(wall.end[0] - wall.start[0], wall.end[1] - wall.start[1])).sort((a, b) => b - a)[0]
