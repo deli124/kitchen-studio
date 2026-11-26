@@ -188,6 +188,18 @@ export const scenarios = {
     const long = walls.map((wall) => Math.hypot(wall.end[0] - wall.start[0], wall.end[1] - wall.start[1])).sort((a, b) => b - a)[0]
     check('at the size the known length gives', Math.abs(long - 6.8) < 0.1, long)
     await page.screenshot({ path: join(OUT, 'picture-built.png') })
+    // Undone back to the empty plan, the empty plan is what is kept: the walls do not come back
+    // when the page is loaded again (the guard against wiping a scene once stopped this save).
+    for (let i = 0; i < 6 && (await page.locator('[data-testid=undo]').getAttribute('aria-disabled')) === 'false'; i++) {
+      await page.locator('[data-testid=undo]').click()
+      await sleep(500)
+    }
+    await sleep(3000)
+    await page.reload({ waitUntil: 'networkidle' })
+    await page.waitForSelector('[data-surface=icon-rail]', { timeout: 90_000 })
+    await sleep(4000)
+    const kept = Object.values((await savedScene(page, id)).graph.nodes)
+    check('undone back to the empty plan, it is still empty after a reload', kept.filter((node) => node.type === 'wall').length === 0 && kept.some((node) => node.type === 'level'), kept.map((node) => node.type))
   },
 
   /**

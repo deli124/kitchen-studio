@@ -44,6 +44,8 @@ step "Types" bash -c 'cd apps/editor && tsc --noEmit'
 # five seconds for one test is not a failure of the code.
 step "Unit tests: quote engine" bash -c 'cd packages/quote && bun test --timeout 30000'
 step "Unit tests: app" bash -c 'cd apps/editor && bun test lib proxy.test.ts'
+# The autosave guard is upstream's, changed here (an undo back to the empty plan is saved): its own tests run.
+step "Unit tests: editor autosave" bash -c 'cd packages/editor && bun test src/hooks/use-auto-save.test.ts'
 if [ "${1:-}" != "quick" ]; then
   step "Unit tests: viewer" bash -c 'cd packages/viewer && bun test'
 fi

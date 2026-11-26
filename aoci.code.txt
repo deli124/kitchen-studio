@@ -487,7 +487,7 @@ benchmark.ts[TQ7L]: F:基准跑分：每套户型图依次读墙、定比例、�
 bun-preload-three.ts[TQ5T]: F:测试前先加载 React 和 three，避开 bun 下 CommonJS 与 ESM 混用的加载竞争 | R:code:bunfig.toml,code:apps/editor/bunfig.toml | A:- | S:不预加载时同时引入两种写法的测试会以“require() async module is unsupported”失败；要从被测的包里解析 three，而不是从本文件所在目录
 check-render-bundle.ts[TQ4M]: F:上游的打包检查：渲染用的包不得直接或间接引入编辑器和 Next 的代码，也不得用检查不到的动态加载 | R:- | A:- | S:-
 check-viewer-live-fixture.ts[TQ3M]: F:上游的检查：把视图包按发布形态装进一个独立项目，用浏览器验证能画出示例场景 | R:- | A:- | S:-
-check.sh[XQ8T]: F:提交和部署前的一条命令检查：代码规则、类型、单元测试，结尾给一张结果表 | R:code:deploy/push.sh,code:scripts/verify.sh,code:biome.jsonc,code:e2e/scenarios.mjs | A:- | S:在 /tmp 的副本里跑，因为带中文和空格的目录名会让一些工具和测试无故失败；类型检查前要先让 Next 生成它自己的页面类型；报价包测试要带 --timeout 30000；加 quick 参数跳过上游包较慢的测试；任何一项失败整体以错误结束
+check.sh[XQ8T]: F:提交和部署前的一条命令检查：代码规则、类型、单元测试，结尾给一张结果表 | R:code:deploy/push.sh,code:scripts/verify.sh,code:biome.jsonc,code:e2e/scenarios.mjs | A:- | S:在 /tmp 的副本里跑，因为带中文和空格的目录名会让一些工具和测试无故失败；类型检查前要先让 Next 生成它自己的页面类型；报价包测试要带 --timeout 30000；上游编辑器包只跑自动保存那一个测试（防清空保护被我们改过）；加 quick 参数跳过上游包较慢的测试；任何一项失败整体以错误结束
 claude-mcp-config-policy.ts[TQ2S]: F:上游的策略检查：插件里的 MCP 配置形状固定，授权头必须引用用户配置而不能写死令牌 | R:- | A:validateClaudeMcpPolicy | S:-
 clawhub-ignore-policy.ts[TQ1T]: F:上游的策略检查：发布到技能市场时必须忽略的文件清单 | R:- | A:validateClawHubIgnorePolicy | S:-
 compile-kitchen-locales.ts[XL6T]: F:为编辑器自带界面编译本产品要用的语言包：中文草稿全部编入，俄语和哈萨克语来自一份对照表 | R:code:lingui.config.ts | A:- | S:俄哈译文在 i18n/kitchen/ru-kk.tsv，按英文原文匹配，缺的保持英文；中文是机器翻译未校对；上游升级改了英文原文后要重跑

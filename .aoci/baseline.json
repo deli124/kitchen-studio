@@ -1,7 +1,7 @@
 {
   "version": 1,
   "created_at": "2026-11-26T01:53:58Z",
-  "updated_at": "2026-11-26T21:26:09Z",
+  "updated_at": "2026-11-26T21:41:22Z",
   "files": {
     ".claude/settings.json": {
       "role": "index",
@@ -161,9 +161,9 @@
     },
     "aoci.code.txt": {
       "role": "index",
-      "sha256": "7f03f516a2f7097bf2c994a96eeec6a4f48d2aec900d7701c3232bd1427d77d7",
-      "size": 128399,
-      "normalized_sha256": "7f03f516a2f7097bf2c994a96eeec6a4f48d2aec900d7701c3232bd1427d77d7"
+      "sha256": "1cc91271f8ef46aac958a6de81dd3a4d2dcf4661090bd5521cdedd4a3dc256c8",
+      "size": 128489,
+      "normalized_sha256": "1cc91271f8ef46aac958a6de81dd3a4d2dcf4661090bd5521cdedd4a3dc256c8"
     },
     "aoci.meta.txt": {
       "role": "index",
@@ -1789,9 +1789,9 @@
     },
     "e2e/scenarios.mjs": {
       "role": "index",
-      "sha256": "e1b965171bea49390d9af9d98a08a93acb0535afd545d2af66dbea59a4b67869",
-      "size": 53581,
-      "normalized_sha256": "e1b965171bea49390d9af9d98a08a93acb0535afd545d2af66dbea59a4b67869"
+      "sha256": "25735930e8e01b5b10e884c96081f6b2698b469c2e3afb932230c1c91274465c",
+      "size": 54441,
+      "normalized_sha256": "25735930e8e01b5b10e884c96081f6b2698b469c2e3afb932230c1c91274465c"
     },
     "gemini-extension.json": {
       "role": "index",
@@ -2299,9 +2299,9 @@
     },
     "scripts/check.sh": {
       "role": "index",
-      "sha256": "41922e0db2838db8f6502c0eb2c96c3460939b4216136226c1085d2613008b97",
-      "size": 2528,
-      "normalized_sha256": "41922e0db2838db8f6502c0eb2c96c3460939b4216136226c1085d2613008b97"
+      "sha256": "f502006c9801f12808af11ad3c491ccb00fcf20750fbc11c7537151ce9300835",
+      "size": 2747,
+      "normalized_sha256": "f502006c9801f12808af11ad3c491ccb00fcf20750fbc11c7537151ce9300835"
     },
     "scripts/claude-mcp-config-policy.test.ts": {
       "role": "observe",

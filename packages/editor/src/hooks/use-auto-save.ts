@@ -2,6 +2,7 @@
 
 import {
   endScenePreview,
+  isRestoringSceneHistory,
   isScenePreviewing,
   subscribeScenePreview,
   useScene,
@@ -45,9 +46,16 @@ export function createStoredNodeCountTracker(initialNodeCount: number) {
      * `false` when the write would drop a populated scene to a bare scaffold,
      * which is an accidental full deletion far more often than an intent. The
      * caller reports the block; on `true` the write becomes the new baseline.
+     *
+     * `fromHistory`: the person reached this scene with undo or redo. Stepping
+     * back to the empty plan they started from is what they asked for, and a
+     * blocked save would leave the screen and the stored scene apart (the
+     * walls come back on the next load). A wipe from a store that never
+     * hydrated has no history behind it, so the guard still stops that.
      */
-    allowWrite(nodeCount: number, guardAgainstSceneWipe = true) {
-      if (guardAgainstSceneWipe && isSuspiciousNodeDrop(count, nodeCount)) return false
+    allowWrite(nodeCount: number, guardAgainstSceneWipe = true, fromHistory = false) {
+      if (guardAgainstSceneWipe && !fromHistory && isSuspiciousNodeDrop(count, nodeCount))
+        return false
       count = nodeCount
       return true
     },
@@ -75,11 +83,14 @@ export function decideExitFlush(opts: {
   storedNodeCount: number
   currentNodeCount: number
   guardAgainstSceneWipe?: boolean
+  /** The scene on screen was reached with undo or redo (see `allowWrite`). */
+  fromHistory?: boolean
 }): ExitFlushDecision {
   if (!opts.hasDirtyChanges) return 'skip-clean'
   if (opts.isLoadingScene) return 'skip-loading'
   if (
     opts.guardAgainstSceneWipe !== false &&
+    !opts.fromHistory &&
     isSuspiciousNodeDrop(opts.storedNodeCount, opts.currentNodeCount)
   ) {
     return 'blocked-suspicious'
@@ -167,6 +178,14 @@ export function useAutoSave({
     let lastCollectionsRef = useScene.getState().collections
     let lastMaterialsRef = useScene.getState().materials
     let lastInstalledPluginsRef = useScene.getState().installedPlugins
+    // Whether the scene was last brought where it is by an undo or redo. Only a
+    // new edit of the person's own (one the history records) ends it: the
+    // store's own writes after a jump (derived geometry) are not recorded. An
+    // undo also leaves a step to redo until the next edit, which is asked too.
+    let lastChangeFromHistory = false
+    let pastLength = useScene.temporal.getState().pastStates.length
+    const fromHistory = () =>
+      lastChangeFromHistory || useScene.temporal.getState().futureStates.length > 0
 
     async function executeSave() {
       // A held scene preview is on screen, not in the document: wait for it to end.
@@ -192,7 +211,13 @@ export function useAutoSave({
 
       const currentNodeCount = Object.keys(nodes).length
       const previousNodeCount = storedNodeCount.count
-      if (!storedNodeCount.allowWrite(currentNodeCount, guardAgainstSceneWipeRef.current)) {
+      if (
+        !storedNodeCount.allowWrite(
+          currentNodeCount,
+          guardAgainstSceneWipeRef.current,
+          fromHistory(),
+        )
+      ) {
         console.warn(
           `[autosave] Blocked: scene dropped from ${previousNodeCount} to ${currentNodeCount} nodes. Likely accidental deletion.`,
         )
@@ -234,6 +259,8 @@ export function useAutoSave({
       if (isLoadingSceneRef.current) {
         lastNodesSnapshot = JSON.stringify(state.nodes)
         storedNodeCount.trackLoadedGraph(Object.keys(state.nodes).length)
+        lastChangeFromHistory = false
+        pastLength = 0
         lastCollectionsRef = state.collections
         lastMaterialsRef = state.materials
         lastInstalledPluginsRef = state.installedPlugins
@@ -267,6 +294,12 @@ export function useAutoSave({
         pluginsEdited
       if (!changed) return
 
+      if (currentNodesSnapshot !== lastNodesSnapshot) {
+        const past = useScene.temporal.getState().pastStates.length
+        if (isRestoringSceneHistory()) lastChangeFromHistory = true
+        else if (past > pastLength) lastChangeFromHistory = false
+        pastLength = past
+      }
       lastNodesSnapshot = currentNodesSnapshot
       lastCollectionsRef = state.collections
       lastMaterialsRef = state.materials
@@ -305,6 +338,7 @@ export function useAutoSave({
         storedNodeCount: previousNodeCount,
         currentNodeCount,
         guardAgainstSceneWipe: guardAgainstSceneWipeRef.current,
+        fromHistory: fromHistory(),
       })
       if (decision === 'skip-clean') return
       if (decision === 'skip-loading') {
@@ -321,7 +355,7 @@ export function useAutoSave({
         return
       }
       // 'flush' — adopt the write as the new stored baseline.
-      storedNodeCount.allowWrite(currentNodeCount, guardAgainstSceneWipeRef.current)
+      storedNodeCount.allowWrite(currentNodeCount, guardAgainstSceneWipeRef.current, fromHistory())
 
       hasDirtyChangesRef.current = false
       const sceneGraph = {

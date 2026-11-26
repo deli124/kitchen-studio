@@ -56,6 +56,23 @@ describe('createStoredNodeCountTracker', () => {
     expect(tracker.allowWrite(0)).toBe(true)
   })
 
+  test('lets the person undo back to the empty plan, and still stops a wipe with no history', () => {
+    // Walls generated on an empty plan, then undone: 18 nodes back to the
+    // 3-node scaffold. Blocked, the screen shows the empty plan while the
+    // stored scene keeps the walls, which come back on the next load.
+    const undone = createStoredNodeCountTracker(0)
+    undone.trackLoadedGraph(18)
+    expect(undone.allowWrite(3, true, true)).toBe(true)
+    expect(undone.count).toBe(3)
+    // The same drop from a store that was never edited, or edited without the
+    // history behind it, is still taken for a wipe.
+    const wiped = createStoredNodeCountTracker(0)
+    wiped.trackLoadedGraph(18)
+    expect(wiped.allowWrite(3)).toBe(false)
+    expect(wiped.allowWrite(0, true, false)).toBe(false)
+    expect(wiped.count).toBe(18)
+  })
+
   test('adopts a smaller loaded graph, so restoring an older version still saves', () => {
     // Loading a 3-node version over a 40-node one is not a deletion.
     const tracker = createStoredNodeCountTracker(0)
@@ -67,6 +84,15 @@ describe('createStoredNodeCountTracker', () => {
 })
 
 describe('decideExitFlush', () => {
+  test('flushes an undo back to the empty plan, but never while a load is in flight', () => {
+    const undone = { hasDirtyChanges: true, storedNodeCount: 18, currentNodeCount: 3 }
+    expect(decideExitFlush({ ...undone, isLoadingScene: false, fromHistory: true })).toBe('flush')
+    expect(decideExitFlush({ ...undone, isLoadingScene: false })).toBe('blocked-suspicious')
+    expect(decideExitFlush({ ...undone, isLoadingScene: true, fromHistory: true })).toBe(
+      'skip-loading',
+    )
+  })
+
   test('reproduces the 2026-08-16 scene-wipe sequence and skips the flush', () => {
     // The exact traced wipe (dev repro, scenes a4993ec9f1ab/1befee38f973 and
     // the live sessions of 2026-08-18):
