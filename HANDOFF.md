@@ -73,6 +73,11 @@ Kitchen Studio：给哈萨克斯坦/中亚定制家具店用的设计 + 报价�
   第二十轮（2026-11-26）：**预算模式。** `ProjectOptions.budget`（0 = 没说）；报价栏总价下面的 `budget-box.tsx` 实时显示超出或剩余，
   "按预算配材料"调 `packages/quote/src/budget.ts` 的 `fitBudget()`：报价对门板单价、台面单价是直线，三次试算求斜率，
   所有组合用斜率估，选中的再完整报一次价（显示的总价是真的）。测试里和"所有组合逐个全算"对过。台面太浅的不选。
+  第二十一轮（2026-11-26，Coohom 缺口第一项）：**排砖图和算砖数。** `packages/quote/src/tiling.ts`：`layTiles()` 是纯几何
+  （四种铺法、从墙角或中间起、矩形裁剪、同向边条两两合用一块砖），`floorTilings()` 找出要逐块排的房间（供应商或自有的砖按自己的尺寸，
+  自带的砖按 `ProjectOptions.site.tile` 的尺寸）。图纸页多一张排砖图（`site-drawings.tsx` 的 `TilePlan` / `TileLegend`），
+  `siteDxf(site, tilings)` 多 `TILE` 图层，`surfaceLines()` 对按块卖的地砖用排出来的块数 × 1.03。
+  `isTileFinish` 搬到了轻量的 `work-keys.ts`（`price-book.ts` 现在引 `tiling.ts`，它只能引轻量文件和类型）。房间都按矩形处理。
 - **线上还是旧版**（2026-11-25 用 curl 核对过：静态文件和最新包不同，也没有 brotli）。
   网址 https://kitchen.3-65-33-24.sslip.io ，AWS 法兰克福 t3.micro。更新：用户自己运行 `bash deploy/push.sh`。
 
@@ -110,7 +115,8 @@ Coohom 的功能按它官网和评测页核对过；不抄它的界面、代码�
 | 效果图、720 全景、全屋漫游 | ✅（全景到 6K） |
 | 施工图 + CAD 导出 | ✅（尺寸、吊顶灯位、电路、DXF、IFC） |
 | 上传素材、手机 AR、发给客户 | ✅ |
-| 铺贴设计：工字铺、人字铺、排砖图、算砖数 | ❌ 只能平铺。**下一个做** |
+| 铺贴设计：排砖图、算砖数（直铺、工字铺、1/3 错缝、斜铺） | ✅ 第二十一轮 |
+| 铺贴设计：3D 和效果图里显示铺法、人字铺、每个房间各自的铺法 | ❌ 铺法只在图纸和块数上，全项目共用一种。**下一个做** |
 | 导入 CAD 户型（DWG/DXF） | ❌ 只能导图片 |
 | 漫游视频（镜头走一圈出 MP4） | ❌ |
 | 导入 OBJ / FBX / SKP 模型 | ❌ 只收 GLB |

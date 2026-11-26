@@ -1,5 +1,6 @@
 import { type Plan, plan } from './drawings'
 import { inPolygon } from './rooms'
+import type { TilingOptions } from './tiling'
 import type { ApplianceKind, SceneGraphLike, Takeoff } from './types'
 
 /**
@@ -17,6 +18,8 @@ export type SiteOptions = {
   border: boolean
   /** The distance between ceiling lights. */
   lightSpacing: number
+  /** How tiled floors are set out; left out, as `DEFAULT_TILING`. */
+  tile?: TilingOptions
 }
 export const DEFAULT_SITE: SiteOptions = { ceilingDrop: 100, border: false, lightSpacing: 1200 }
 export const BORDER_WIDTH = 400

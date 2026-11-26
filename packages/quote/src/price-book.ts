@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { DEFAULT_TILING, TILE_PATTERNS, TILE_STARTS } from './tiling'
 
 const money = z.number().finite().min(0).max(1e9)
 const percent = z.number().finite().min(0).max(100)
@@ -359,8 +360,18 @@ export const ProjectOptionsSchema = z.object({
       ceilingDrop: z.number().int().min(0).max(600),
       border: z.boolean(),
       lightSpacing: z.number().int().min(600).max(3000),
+      /** How tiled floors are set out: the app's own tiles in this size, any tile in this pattern. */
+      tile: z
+        .object({
+          width: z.number().int().min(50).max(3000),
+          height: z.number().int().min(50).max(3000),
+          pattern: z.enum(TILE_PATTERNS),
+          joint: z.number().min(0).max(20),
+          start: z.enum(TILE_STARTS),
+        })
+        .default(DEFAULT_TILING),
     })
-    .default({ ceilingDrop: 100, border: false, lightSpacing: 1200 }),
+    .default({ ceilingDrop: 100, border: false, lightSpacing: 1200, tile: DEFAULT_TILING }),
   /** What a finished kitchen really took, by quote line, to check the estimate against. */
   actual: z.record(z.string().max(40), z.number().finite().min(0).max(1e9)).default({}),
   /** What the customer means to spend, for the quote to be held against. 0: nothing was said. */
@@ -380,7 +391,7 @@ export const DEFAULT_PROJECT_OPTIONS: ProjectOptions = {
   order: { status: 'new', total: 0, currency: 'KZT', paid: 0, due: '', payments: [] },
   rooms: {},
   works: { enabled: false },
-  site: { ceilingDrop: 100, border: false, lightSpacing: 1200 },
+  site: { ceilingDrop: 100, border: false, lightSpacing: 1200, tile: DEFAULT_TILING },
   actual: {},
   budget: 0,
 }

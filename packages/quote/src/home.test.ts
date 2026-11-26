@@ -18,6 +18,7 @@ import { buildQuote } from './quote'
 import { roomShares } from './rooms'
 import { DEFAULT_SITE, lightGrid, sitePlan } from './site'
 import { tierOf, tierQuotes } from './tiers'
+import { DEFAULT_TILING, floorTilings } from './tiling'
 import { renovation } from './works'
 
 const list = JSON.parse(
@@ -577,6 +578,25 @@ describe("the builders' work", () => {
       qty(before, 'wallTile') + qty(before, 'wallPaint'),
     )
   })
+  test('the tiled floors of a flat are laid out piece by piece, in the size the project names', () => {
+    const { graph, bom } = flat()
+    const site = sitePlan(graph, bom, DEFAULT_SITE)
+    const laid = floorTilings(site, DEFAULT_TILING)
+    const wet = site.rooms.filter((room) => /ceramic|tile/.test(room.floorFinish ?? ''))
+    expect(wet.length).toBeGreaterThan(0)
+    expect(laid.map((floor) => floor.name)).toEqual(wet.map((room) => room.name))
+    for (const floor of laid) {
+      const room = site.rooms[floor.room]!
+      expect([floor.width, floor.height, floor.product]).toEqual([600, 600, null])
+      // Enough tiles to cover the floor, and not wildly more.
+      expect(floor.tiling.pieces * 0.36).toBeGreaterThanOrEqual(room.area * 0.98)
+      expect(floor.tiling.pieces * 0.36).toBeLessThan(room.area * 1.6 + 1)
+    }
+    // A wooden floor is not set out, and the builders' CAD file carries the joints.
+    expect(laid.length).toBeLessThan(site.rooms.length)
+    expect(siteDxf(site, laid)).toContain('TILE')
+    expect(siteDxf(site)).not.toContain('TILE')
+  })
   test("what is laid with a supplier's tile is bought at the supplier's price", () => {
     const { graph } = flat()
     const zone = Object.values(graph.nodes).find((node) => node.type === 'zone')!
@@ -609,11 +629,25 @@ describe("the builders' work", () => {
     const tileWork = (q: typeof plain) => q.lines.find((l) => l.id === 'w_floorTile')?.qty ?? 0
     expect(tileWork(priced)).toBeGreaterThan(tileWork(plain))
     expect(plain.lines.some((l) => l.key === 'surfaceFloor')).toBe(false)
-    // Sold by the piece: whole tiles, enough to cover.
-    const pieces = buildQuote(graph, SAMPLE_PRICE_BOOK, options, undefined, [
-      { ...tile, unit: 'pcs', price: 3300 },
-    ]).lines.find((l) => l.key === 'surfaceFloor')!
-    expect(pieces.qty).toBe(Math.ceil((room.area * 1.07) / 0.36))
+    // Sold by the piece: counted off the layout of that floor, with a few to spare.
+    const byPiece = { ...tile, unit: 'pcs' as const, price: 3300 }
+    const pieces = buildQuote(graph, SAMPLE_PRICE_BOOK, options, undefined, [byPiece]).lines.find(
+      (l) => l.key === 'surfaceFloor',
+    )!
+    const [laid] = floorTilings(site, DEFAULT_TILING, [byPiece]).filter((f) => f.ref === tile.ref)
+    expect(laid!.tiling.whole).toBeGreaterThan(0)
+    expect(pieces.qty).toBe(Math.ceil(laid!.tiling.pieces * 1.03))
+    expect(pieces.qty).toBeGreaterThanOrEqual(Math.ceil(room.area / 0.36))
+    expect(pieces.qty).toBeLessThan((room.area * 1.3) / 0.36)
+    // Laid at an angle the same floor takes more tiles, and the quote says so.
+    const turned = buildQuote(
+      graph,
+      SAMPLE_PRICE_BOOK,
+      { ...options, site: { ...options.site, tile: { ...DEFAULT_TILING, pattern: 'diagonal' } } },
+      undefined,
+      [byPiece],
+    ).lines.find((l) => l.key === 'surfaceFloor')!
+    expect(turned.qty).toBeGreaterThan(pieces.qty)
     // Without the builders' work in the quote the shop sells no tile either.
     const furnitureOnly = buildQuote(graph, SAMPLE_PRICE_BOOK, DEFAULT_PROJECT_OPTIONS, undefined, [
       tile,

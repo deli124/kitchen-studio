@@ -1,5 +1,6 @@
 import { BORDER_WIDTH, type SitePlan } from './site'
-import { type SurfacePrice, WORK_KEYS, WORK_UNITS, type WorkKey } from './work-keys'
+import { floorTilings, type TilingOptions } from './tiling'
+import { isTileFinish, type SurfacePrice, WORK_KEYS, WORK_UNITS, type WorkKey } from './work-keys'
 
 export * from './work-keys'
 
@@ -14,10 +15,8 @@ const DOOR_HEIGHT = 2.05
 const WINDOW_HEIGHT = 1.4
 /** Cut tiles and boards that cannot be used. */
 const WASTE = 1.07
-
-/** Tile, stone or concrete underfoot: a wet room's floor, and its walls are tiled too. */
-export const isTileFinish = (finish: string | null) =>
-  !!finish && /flooring-|tile|ceramic|stone|marble|granite|terrazzo|concrete/i.test(finish)
+/** A few more than the layout counts, for the ones that break. */
+const SPARE = 1.03
 
 export type SurfaceLine = {
   ref: string
@@ -119,8 +118,21 @@ export function renovation(
  * walls, with the same allowance for cutting as the work itself. What has no price is left out:
  * its cost is in the rate for the work.
  */
-export function surfaceLines(site: SitePlan, prices: readonly SurfacePrice[]): SurfaceLine[] {
+export function surfaceLines(
+  site: SitePlan,
+  prices: readonly SurfacePrice[],
+  tiling?: TilingOptions,
+): SurfaceLine[] {
   if (prices.length === 0) return []
+  // Sold by the piece and laid piece by piece: the count is taken off the layout, not off the area.
+  const counted = new Map<string, number>()
+  const laidOut = tiling ? floorTilings(site, tiling, prices) : []
+  for (const floor of laidOut)
+    counted.set(floor.ref, (counted.get(floor.ref) ?? 0) + floor.tiling.pieces)
+  const allLaidOut = (ref: string) =>
+    site.rooms.every(
+      (room, index) => room.floorFinish !== ref || laidOut.some((floor) => floor.room === index),
+    )
   const area = new Map<string, number>()
   const lay = (on: SurfaceLine['on'], ref: string | null, m2: number) => {
     if (ref && m2 > 0) area.set(`${on} ${ref}`, (area.get(`${on} ${ref}`) ?? 0) + m2)
@@ -136,7 +148,9 @@ export function surfaceLines(site: SitePlan, prices: readonly SurfacePrice[]): S
     const needed = m2 * WASTE
     const qty =
       product.unit === 'pcs'
-        ? Math.ceil(needed / ((product.width * product.height) / 1e6))
+        ? on === 'floor' && counted.has(ref) && allLaidOut(ref)
+          ? Math.ceil(counted.get(ref)! * SPARE)
+          : Math.ceil(needed / ((product.width * product.height) / 1e6))
         : product.unit === 'm'
           ? Math.ceil((needed / (product.width / 1000)) * 10) / 10
           : Math.ceil(needed * 10) / 10

@@ -1,10 +1,12 @@
 'use client'
 
 import {
+  DEFAULT_TILING,
   type DrawModule,
   drawingsDxf,
   type Elevation,
   elevations,
+  floorTilings,
   formatDate,
   middle,
   type Plan,
@@ -12,6 +14,9 @@ import {
   type SiteOptions,
   siteDxf,
   sitePlan,
+  TILE_PATTERNS,
+  TILE_STARTS,
+  type TilingOptions,
   widthChain,
 } from '@kitchen/quote'
 import { Download, Printer } from 'lucide-react'
@@ -19,7 +24,14 @@ import { type ReactNode, useMemo, useState } from 'react'
 import type { KitchenProject } from '@/lib/kitchen-project'
 import { download } from './download'
 import { LangPicker, useT } from './lang'
-import { CeilingPlan, ElectricLegend, ElectricPlan, SizePlan } from './site-drawings'
+import {
+  CeilingPlan,
+  ElectricLegend,
+  ElectricPlan,
+  SizePlan,
+  TileLegend,
+  TilePlan,
+} from './site-drawings'
 import { useClientQuote } from './use-client-quote'
 import { useKitchenData } from './use-kitchen-data'
 
@@ -263,17 +275,21 @@ export function DrawingSheet({ project, today }: { project: KitchenProject; toda
   const changeSite = (patch: Partial<SiteOptions>) => {
     const next = { ...site, ...patch }
     setSite(next)
-    if (saved.options) saved.setOptions({ ...saved.options, site: next })
+    if (saved.options)
+      saved.setOptions({ ...saved.options, site: { ...next, tile: next.tile ?? DEFAULT_TILING } })
   }
-  const drawn = useMemo(
-    () =>
-      quote && {
-        views: elevations(project.graph, quote.takeoff),
-        floor: plan(project.graph, quote.takeoff),
-        site: sitePlan(project.graph, quote.takeoff, site),
-      },
-    [project, quote, site],
-  )
+  const tile = site.tile ?? DEFAULT_TILING
+  const changeTile = (patch: Partial<TilingOptions>) => changeSite({ tile: { ...tile, ...patch } })
+  const drawn = useMemo(() => {
+    if (!quote) return null
+    const laidOut = sitePlan(project.graph, quote.takeoff, site)
+    return {
+      views: elevations(project.graph, quote.takeoff),
+      floor: plan(project.graph, quote.takeoff),
+      site: laidOut,
+      tilings: floorTilings(laidOut, site.tile ?? DEFAULT_TILING, project.surfaces),
+    }
+  }, [project, quote, site])
   if (error) return <p className="p-8 text-red-700">{error}</p>
   if (!drawn) return <p className="p-8">{t('loading')}</p>
   const { views, floor } = drawn
@@ -293,6 +309,15 @@ export function DrawingSheet({ project, today }: { project: KitchenProject; toda
       drawing: <ElectricPlan site={drawn.site} title={t('siteElectric')} />,
       below: <ElectricLegend site={drawn.site} />,
     },
+    ...(drawn.tilings.length > 0
+      ? [
+          {
+            title: `${t('siteTiles')} · ${t(`tp_${tile.pattern}`)}, ${t(`ts_${tile.start}`)}`,
+            drawing: <TilePlan site={drawn.site} tilings={drawn.tilings} title={t('siteTiles')} />,
+            below: <TileLegend tilings={drawn.tilings} />,
+          },
+        ]
+      : []),
     ...views.map((view) => {
       const title = [view.room, t('elevation', { n: view.name })].filter(Boolean).join(' · ')
       return { title, drawing: <ElevationDrawing title={title} view={view} /> }
@@ -319,7 +344,7 @@ export function DrawingSheet({ project, today }: { project: KitchenProject; toda
             download(
               `kitchen-${project.id.slice(0, 8)}-site.dxf`,
               'application/dxf',
-              siteDxf(drawn.site),
+              siteDxf(drawn.site, drawn.tilings),
             )
           }
           type="button"
@@ -361,6 +386,55 @@ export function DrawingSheet({ project, today }: { project: KitchenProject; toda
           />
           {t('siteBorder')}
         </label>
+        {drawn.tilings.length > 0 && (
+          <>
+            <label className="kd-setting">
+              {t('tilePattern')}
+              <select
+                data-testid="tile-pattern"
+                onChange={(e) =>
+                  changeTile({ pattern: e.target.value as TilingOptions['pattern'] })
+                }
+                value={tile.pattern}
+              >
+                {TILE_PATTERNS.map((pattern) => (
+                  <option key={pattern} value={pattern}>
+                    {t(`tp_${pattern}`)}
+                  </option>
+                ))}
+              </select>
+              <select
+                data-testid="tile-start"
+                onChange={(e) => changeTile({ start: e.target.value as TilingOptions['start'] })}
+                value={tile.start}
+              >
+                {TILE_STARTS.map((start) => (
+                  <option key={start} value={start}>
+                    {t(`ts_${start}`)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="kd-setting" title={t('tileOwnSize')}>
+              {t('tileSize')}
+              {(['width', 'height'] as const).map((side) => (
+                <input
+                  data-testid={`tile-${side}`}
+                  key={side}
+                  max={3000}
+                  min={50}
+                  onChange={(e) => {
+                    const value = Math.round(Number(e.target.value))
+                    if (value >= 50 && value <= 3000) changeTile({ [side]: value })
+                  }}
+                  step={50}
+                  type="number"
+                  value={tile[side]}
+                />
+              ))}
+            </label>
+          </>
+        )}
         <button onClick={() => window.print()} type="button">
           <Printer size={16} /> {t('printPdf')}
         </button>

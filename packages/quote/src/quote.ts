@@ -377,7 +377,7 @@ export function buildQuote(
           price: work.price,
         })
     // What the floors and walls are laid with, at its seller's price: the shop passes it on.
-    for (const laid of surfaceLines(site, surfaces))
+    for (const laid of surfaceLines(site, surfaces, options.site.tile))
       lines.push({
         id: `s_${laid.on}@${laid.ref}`,
         group: 'works',

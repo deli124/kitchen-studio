@@ -1,6 +1,12 @@
 'use client'
 
-import { BORDER_WIDTH, type ElectricKind, type MessageKey, type SitePlan } from '@kitchen/quote'
+import {
+  BORDER_WIDTH,
+  type ElectricKind,
+  type MessageKey,
+  type RoomTiling,
+  type SitePlan,
+} from '@kitchen/quote'
 import type { ReactNode } from 'react'
 import { Dimension, textSize } from './drawing-sheet'
 import { useT } from './lang'
@@ -90,6 +96,78 @@ export function SizePlan({ site, title }: { site: SitePlan; title: string }) {
         })
       }
     </Base>
+  )
+}
+
+/**
+ * The floors that are laid piece by piece, every piece drawn where it lies: whole ones plain, cut
+ * ones tinted, so the tiler sees where the cuts fall before the first tile is down.
+ */
+export function TilePlan({
+  site,
+  tilings,
+  title,
+}: {
+  site: SitePlan
+  tilings: RoomTiling[]
+  title: string
+}) {
+  return (
+    <Base furniture={false} site={site} title={title}>
+      {(size) =>
+        tilings.map((laid) => {
+          const room = site.rooms[laid.room]!
+          const [cx, cy] = [(room.min[0] + room.max[0]) / 2, (room.min[1] + room.max[1]) / 2]
+          const font = Math.min(size, (room.max[0] - room.min[0]) / 9)
+          return (
+            <g data-tile-room={laid.name} key={`${laid.room}`}>
+              {laid.tiling.tiles.map((tile, i) => (
+                <polygon
+                  // biome-ignore lint/suspicious/noArrayIndexKey: the pieces of one layout, drawn together
+                  key={i}
+                  points={shape(tile.corners)}
+                  style={{
+                    fill: tile.whole ? '#fbfaf7' : '#f3dcae',
+                    stroke: '#8d8478',
+                    strokeWidth: 0.5,
+                  }}
+                />
+              ))}
+              <text className="kd-label" fontSize={font} textAnchor="middle" x={cx} y={cy}>
+                {laid.name}
+              </text>
+              <text
+                className="kd-label"
+                fontSize={font * 0.8}
+                textAnchor="middle"
+                x={cx}
+                y={cy + font * 1.2}
+              >
+                {laid.width}×{laid.height} · {laid.tiling.pieces}
+              </text>
+            </g>
+          )
+        })
+      }
+    </Base>
+  )
+}
+
+/** Room by room: what the floor is laid with, and how many whole, cut and bought. */
+export function TileLegend({ tilings }: { tilings: RoomTiling[] }) {
+  const { t } = useT()
+  return (
+    <div className="kd-legend" data-testid="tile-legend">
+      <ul>
+        {tilings.map((laid) => (
+          <li key={`${laid.room}`}>
+            <b>{laid.name}</b>: {laid.product ? `${laid.product}, ` : ''}
+            {laid.width}×{laid.height} ·{' '}
+            {t('tileCount', { w: laid.tiling.whole, c: laid.tiling.cut, n: laid.tiling.pieces })}
+          </li>
+        ))}
+      </ul>
+    </div>
   )
 }
 

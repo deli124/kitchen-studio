@@ -9,6 +9,7 @@ import {
 import { makeProposal, ProposalSchema, publicProposal } from './proposal'
 import { buildQuote } from './quote'
 import { DEFAULT_SITE, sitePlan } from './site'
+import { DEFAULT_TILING } from './tiling'
 import { TourSceneSchema, tourPlan } from './tour'
 import { renovation } from './works'
 
@@ -20,10 +21,17 @@ const without = <T extends object>(value: T, ...keys: string[]) =>
 
 describe('data saved by earlier versions', () => {
   test('a project saved before rooms, site drawings and builders work existed', () => {
-    const old = without(DEFAULT_PROJECT_OPTIONS, 'rooms', 'site', 'works', 'order')
+    const old = without(DEFAULT_PROJECT_OPTIONS, 'rooms', 'site', 'works', 'order', 'budget')
     const read = ProjectOptionsSchema.parse(old)
     expect(read.rooms).toEqual({})
-    expect(read.site).toEqual(DEFAULT_SITE)
+    expect(read.site).toEqual({ ...DEFAULT_SITE, tile: DEFAULT_TILING })
+    expect(read.budget).toBe(0)
+    // A ceiling saved before floors were set out keeps its own figures and gains the tile's.
+    const ceiling = { ceilingDrop: 250, border: true, lightSpacing: 900 }
+    expect(ProjectOptionsSchema.parse({ ...old, site: ceiling }).site).toEqual({
+      ...ceiling,
+      tile: DEFAULT_TILING,
+    })
     expect(read.works).toEqual({ enabled: false })
     expect(read.order.status).toBe('new')
     // And it prices exactly as today's default does.

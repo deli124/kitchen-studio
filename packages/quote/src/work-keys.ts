@@ -42,3 +42,7 @@ export type SurfacePrice = {
   /** A tile: laid by a tiler, whatever it is called. */
   tile?: boolean
 }
+
+/** Tile, stone or concrete underfoot: a wet room's floor, and its walls are tiled too. */
+export const isTileFinish = (finish: string | null) =>
+  !!finish && /flooring-|tile|ceramic|stone|marble|granite|terrazzo|concrete/i.test(finish)

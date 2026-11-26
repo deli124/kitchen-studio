@@ -104,6 +104,7 @@
 /* The builders' drawings: settings in the toolbar, and the list of points under the plan. */
 .kd-setting { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #4a453d; }
 .kd-setting input[type='number'] { width: 76px; height: 30px; padding: 0 6px; border: 1px solid #bbb0a0; border-radius: 6px; background: #fff; color: #1c1a17; }
+.kd-setting select { height: 30px; padding: 0 6px; border: 1px solid #bbb0a0; border-radius: 6px; background: #fff; color: #1c1a17; }
 .kd-legend { flex: none; font-size: 10px; line-height: 1.35; color: #1c1a17; margin-top: 2mm; }
 .kd-legend ul { display: flex; flex-wrap: wrap; gap: 3px 14px; margin-bottom: 1.5mm; }
 .kd-legend li { display: inline-flex; align-items: center; gap: 4px; }

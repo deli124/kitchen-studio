@@ -92,23 +92,34 @@ export const scenarios = {
     await sheet.goto(`${base}/drawings/${id}`, { waitUntil: 'networkidle' })
     await sheet.waitForSelector('.kd-page', { timeout: 30_000 })
     const titles = await sheet.locator('.kd-page .kd-stamp').allInnerTexts()
-    check('plan, sizes, ceiling, sockets, then an elevation for every room', titles.length === 8, titles.length)
-    for (const title of ['平面尺寸图', '吊顶布置图', '开关插座布置图'])
+    check('plan, sizes, ceiling, sockets, tiles, then an elevation for every room', titles.length === 9, titles.length)
+    for (const title of ['平面尺寸图', '吊顶布置图', '开关插座布置图', '排砖图'])
       check(`there is a sheet "${title}"`, titles.some((text) => text.includes(title)))
-    const legend = await sheet.locator('.kd-legend ul').innerText()
+    const legend = await sheet.locator('.kd-legend ul').first().innerText()
     check('the legend counts sockets and switches', /插座/.test(legend) && /开关/.test(legend) && number(legend) > 0, legend)
     const lights = () => sheet.locator('.kd-page').nth(2).locator('circle').count()
     const before = await lights()
     await sheet.locator('label.kd-setting', { hasText: '灯距' }).locator('input').fill('900')
     await sleep(800)
     check('lights set closer together are more of them', (await lights()) > before, [before, await lights()])
+    // The tiled floors, piece by piece: how many to buy, and more of them when laid at an angle.
+    const toBuy = async () =>
+      (await sheet.locator('[data-testid=tile-legend] li').allInnerTexts())
+        .map((line) => Number(line.match(/需购 (\d+) 块/)?.[1] ?? 0))
+        .reduce((sum, n) => sum + n, 0)
+    const pieces = () => sheet.locator('[data-tile-room] polygon').count()
+    const straight = await toBuy()
+    check('every tiled floor is drawn tile by tile and counted', straight > 10 && (await pieces()) >= straight, [straight, await pieces()])
+    await sheet.locator('[data-testid=tile-pattern]').selectOption('diagonal')
+    await sleep(800)
+    check('laid at an angle the floors take more tiles', (await toBuy()) > straight, [straight, await toBuy()])
     const [download] = await Promise.all([
       sheet.waitForEvent('download'),
       sheet.getByRole('button', { name: 'DXF 施工图' }).click(),
     ])
     const dxf = readFileSync(await download.path(), 'utf8')
     const layers = new Set(dxf.split(/\r?\n/).filter((_, i, all) => i > 0 && all[i - 1].trim() === '8'))
-    for (const layer of ['WALL', 'ROOM', 'LIGHT', 'ELECTRIC'])
+    for (const layer of ['WALL', 'ROOM', 'LIGHT', 'ELECTRIC', 'TILE'])
       check(`the CAD file has the layer ${layer}`, layers.has(layer), [...layers])
     check('the CAD file is closed properly', dxf.trimEnd().endsWith('EOF'))
     await sleep(1500)
@@ -116,6 +127,8 @@ export const scenarios = {
     await sheet.waitForSelector('.kd-page')
     const kept = await sheet.locator('label.kd-setting', { hasText: '灯距' }).locator('input').inputValue()
     check('the spacing is kept with the project', kept === '900', kept)
+    const pattern = await sheet.locator('[data-testid=tile-pattern]').inputValue()
+    check('and so is the way the tiles are laid', pattern === 'diagonal', pattern)
     await sheet.close()
   },
 
