@@ -5,7 +5,7 @@
 .env.example[FC3T]: F:上游 Pascal 可选环境变量样例：端口、公开地址、管理口令、场景接口令牌 | R:code:SETUP.md | A:PORT,PASCAL_PUBLIC_URL,PASCAL_ADMIN_PASSWORD,PASCAL_SCENE_API_TOKEN | S:-
 .gitattributes[FV3T]: F:所有文本统一以 LF 检出，保证 AOCI 基线按原始字节比对时各平台一致 | R:- | A:- | S:改掉 eol=lf 会让整棵树在 Windows 上被判为过期
 .gitignore[FV3T]: F:忽略依赖、构建产物、本机数据与工具、部署输出、回归截图、演示产物、基准集的图片和跑分输出，以及 AOCI 宿主配置 | R:- | A:- | S:AOCI 的索引文件不能写进这里，被忽略的资产会被扫描悄悄跳过
-AGENTS.md[SG6S]: F:给编码助手的仓库地图：各包职责、去哪查架构文档、命令与工作约定，末尾是 AOCI 认知规则区块 | R:code:DECISIONS.md,code:HANDOFF.md,code:README-KITCHEN.md | A:- | S:CLAUDE.md 等是指向本文件的软链接；aoci:begin 到 aoci:end 之间由 aoci init 管理，不要手改
+AGENTS.md[SG6S]: F:给编码助手的仓库地图：各包职责、架构文档、命令与工作约定、Kitchen Studio 的规矩（中文、不 push、图片版权、不调付费模型、验证同时只跑一个），末尾是 AOCI 区块 | R:code:DECISIONS.md,code:HANDOFF.md,code:README-KITCHEN.md | A:- | S:CLAUDE.md 等是指向本文件的软链接；aoci:begin 到 aoci:end 之间由 aoci init 管理，不要手改
 CC0_ASSETS.md[SG3S]: F:列出取自 Poly Haven 的 CC0 模型与贴图及作者，由脚本生成 | R:code:scripts/fetch-cc0-assets.py | A:- | S:-
 CHANGELOG.md[SV2M]: F:上游 Pascal 各版本的功能、修复、破坏性变更与贡献者记录 | R:- | A:- | S:-
 CODE_OF_CONDUCT.md[SG1T]: F:上游社区行为准则（Contributor Covenant） | R:- | A:- | S:-

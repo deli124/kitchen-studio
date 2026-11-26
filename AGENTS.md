@@ -39,6 +39,24 @@ Use the Bun version in `package.json`. Run focused checks for the changed behavi
 - Never cite private-repo plan paths from this repo (E-015).
 - Complete authorized work; honor review-only requests. Merge on green required CI and actual GitHub reviews, resolving P0/P1 findings. No fleet approval is needed. Reuse authorization; obtain it for secrets, spend, new access, sign-ins, destructive or access-widening data, and messages under a person's name. Preserve checks and branch protection.
 
+## Kitchen Studio 的规矩
+
+这个分支（`kitchen-studio`）是 Kitchen Studio，不是上游的 Pascal 仓库。每个会话和子代理都要照下面做：
+
+- 全程用简体中文回复（always reply in Simplified Chinese）。
+- 部署和 SSH 由用户自己来，只给命令（the user deploys and uses SSH themselves, so give commands only）。
+- 绝不 push 到 `origin`（别人的公开仓库），只在本地提交。
+- 不扫描 `~/.ssh`。
+- 不索要、不输入密码。
+- 不碰 Elastic IP 63.189.254.68（另一个项目）。
+- 不抄 Coohom 的界面、代码、模型、品牌。
+- 目前是测试阶段：做简单。
+- 开发商的户型图片有版权：只在本机当测试输入，不进 Git、不进演示、不进任何公开页面，只留来源网址、目录信息和事实性标注。叠图等派生物只放临时目录。
+- 任何测试都不能产生付费的模型调用：不要设置或使用 `ANTHROPIC_API_KEY`。
+- 运行 git、bun、biome 之前先 `export PATH="$PWD/.tools/node_modules/.bin:$PWD/node_modules/.bin:$PATH"`。
+- 目录名带中文和空格，检查用 `bash scripts/check.sh`（它会拷到 /tmp 里跑），不要直接在原地跑 `bun test` 判断对错。
+- 整套验证 `scripts/verify.sh` 和浏览器场景 `scripts/e2e.sh` 同一时间只能跑一个，子代理不许跑。
+
 <!-- aoci:begin -->
 ## AOCI 仓库认知
 
