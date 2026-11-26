@@ -238,6 +238,9 @@ class Room {
   clearOf(side: Side, from: number, to: number, what: 'doors' | 'windows') {
     return !this.spans(side, this[what]).some((s) => s.from < to - 0.01 && s.to > from + 0.01)
   }
+  doorMiddles(side: Side) {
+    return this.spans(side, this.doors).map((s) => (s.from + s.to) / 2)
+  }
   windowMiddles(side: Side) {
     return this.spans(side, this.windows).map((s) => ({
       at: (s.from + s.to) / 2,
@@ -288,6 +291,22 @@ class Furnisher {
       frontStyle: this.brief.frontStyle,
       handle: this.brief.handle,
       wardrobeDoors: this.brief.wardrobeDoors,
+    }
+  }
+
+  /** A real plant in its pot where the app has the model, the drawn one where it has not. */
+  private plant() {
+    return this.assets['cc0-potted-plant-02'] ? 'cc0-potted-plant-02' : 'ks-floor-plant'
+  }
+
+  /** A clock over the door, where there is wall enough above it. */
+  private clock() {
+    if (this.brief.ceiling < 2550) return
+    for (const side of SIDES) {
+      const [door] = this.room.doorMiddles(side)
+      if (!door) continue
+      this.put('cc0-wall-clock', side, door, { decor: true, gap: 0.005, y: 2.3 })
+      return
     }
   }
 
@@ -515,7 +534,7 @@ class Furnisher {
       }
     }
     if (room.w * room.d > 12)
-      this.place('ks-floor-plant', SIDES, { prefer: 1, windows: true, gap: 0.05 })
+      this.place(this.plant(), SIDES, { prefer: 1, windows: true, gap: 0.05 })
     this.windows()
     if (spot) this.airConditioner([OPPOSITE[spot.side], ...SIDES])
   }
@@ -592,7 +611,7 @@ class Furnisher {
           SIDES.filter((s) => s !== tvWall && s !== seat),
           { windows: true, apron: 0.3, gap: 0.05 },
         )
-        this.place('ks-floor-plant', [tvWall, ...SIDES], { windows: true, prefer: 1, gap: 0.05 })
+        this.place(this.plant(), [tvWall, ...SIDES], { windows: true, prefer: 1, gap: 0.05 })
         this.windows()
         this.airConditioner([seat, ...SIDES])
         return
@@ -970,7 +989,7 @@ class Furnisher {
     }
     this.wardrobe(sides.reverse(), 1.8, 0.45)
     this.place('ks-sofa-2', SIDES, { windows: true, apron: 0.3 })
-    this.place('ks-floor-plant', SIDES, { windows: true, prefer: 1, gap: 0.05 })
+    this.place(this.plant(), SIDES, { windows: true, prefer: 1, gap: 0.05 })
     this.windows()
     this.airConditioner(SIDES)
   }
@@ -981,11 +1000,13 @@ class Furnisher {
         this.kitchen()
         this.dining()
         this.windows()
+        this.clock()
         break
       case 'kitchenLiving':
         this.kitchen()
         this.living(5)
         this.dining()
+        this.clock()
         break
       case 'living':
         this.living()

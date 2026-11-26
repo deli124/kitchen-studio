@@ -80,6 +80,9 @@ export function dress(
         }
         // A lamp hangs over the middle of the table.
         put('cc0-modern-ceiling-lamp-01', x, ceiling, z, turn)
+      } else if (id.startsWith('ks-bed')) {
+        // The bedroom's lamp hangs over the bed, where nobody walks into it.
+        put('cc0-modern-ceiling-lamp-01', x, ceiling, z, turn)
       } else if (id === 'ks-coffee-table') {
         on('cc0-ceramic-vase-01', 0.16, -0.12)
         on('cc0-potted-plant-04', -0.2, 0.14)
@@ -109,6 +112,18 @@ export function dress(
       onModule(modules[0], 'cc0-ceramic-vase-03', -0.3, 0)
       onModule(modules[0], 'cc0-standing-picture-frame-01', 0.05, -0.05)
       onModule(modules[0], 'cc0-mantel-clock-01', 0.32, 0)
+      continue
+    }
+    const [only] = modules
+    const wide = Number(only?.width ?? run.width ?? 0)
+    if (name === 'TV unit' && only && wide >= 1.7) {
+      // Clear of the screen, towards the front edge at either end.
+      onModule(only, 'cc0-potted-plant-04', -(wide / 2 - 0.13), 0.08)
+      onModule(only, 'cc0-ceramic-vase-03', wide / 2 - 0.1, 0.08)
+      continue
+    }
+    if (name === 'Vanity' && only && wide >= 0.8) {
+      onModule(only, 'cc0-potted-plant-04', wide / 2 - 0.13, -0.1)
       continue
     }
     if (FURNITURE_RUNS.has(name) || run.withCountertop === false) continue
