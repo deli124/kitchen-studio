@@ -14,7 +14,7 @@ DECISIONS.md[SG5T]: F:上游 Pascal 的既定决策：愿景与原则、交给�
 Dockerfile[OV4T]: F:两段式构建上游 Pascal 编辑器镜像：bun 构建并裁出便携运行时，在 node 镜像里以非 root 运行，数据在 /data | R:code:.dockerignore | A:PORT,PASCAL_DATA_DIR,/api/health | S:本项目上线不用它，用 deploy/build.sh 打包
 HANDOFF.md[SG7M]: F:交接记录：现在的状态和各轮做了什么、对标 Coohom 与 Snaptrude 的功能清单、AOCI 索引的范围与维护方法、用户定的方向、没验证的事、已知的坑、用户的规矩 | R:code:README-KITCHEN.md,code:AGENTS.md,code:scripts/aoci-call.mjs | A:- | S:绝不 push 到 origin（别人的公开仓库）；部署和 SSH 由用户自己做，只给命令；全程用简体中文回复
 LICENSE[SG2T]: F:上游 Pascal 的 MIT 许可全文 | R:code:THIRD_PARTY_NOTICES.md | A:- | S:-
-README-KITCHEN.md[SB7M]: F:Kitchen Studio 的产品说明：运行与上线、门店账号、入驻方、编辑器、任意户型自动设计、向导、报价、预算模式、方案、图纸、排砖图、素材、全景、装修报价、检查与发布、代码位置 | R:code:HANDOFF.md,code:deploy/push.sh,code:scripts/verify.sh | A:- | S:-
+README-KITCHEN.md[SB7M]: F:Kitchen Studio 的产品说明：运行与上线、门店账号、入驻方、编辑器、照户型图画、导入 CAD、自动设计、向导、报价、预算模式、方案、图纸、排砖图、素材、全景、装修报价、检查与发布、代码位置 | R:code:HANDOFF.md,code:deploy/push.sh,code:scripts/verify.sh | A:- | S:-
 README.md[SG3M]: F:上游 Pascal Editor 的说明：接入 AI 助手（MCP）、本地运行、自托管、已发布的包、从源码开发 | R:code:SETUP.md | A:- | S:-
 SECURITY.md[SS2T]: F:上游的漏洞报告渠道、支持版本与受理范围 | R:- | A:- | S:-
 SETUP.md[SO3S]: F:上游安装说明：前置条件、快速开始、环境变量、自托管、CLI 托管的编辑器、仓库结构 | R:code:.env.example | A:- | S:-
@@ -301,7 +301,7 @@ drawing-sheet.tsx[AB6L]: F:图纸页：平面图、三张施工图、排砖图�
 excel.ts[KD4T]: F:把报价整理成 Excel 的各张表并下载 | R:code:packages/quote/src/quote.ts | A:quoteSheets,downloadExcel | S:以 = + - @ 开头的单元格要先处理，否则会被表格软件当成公式；行带 name 时（供应商材料）要把名字写进品名
 finish-picker.tsx[AB4T]: F:饰面选择器：一次把所有匹配的柜子刷成同一种饰面，算一个撤销步 | R:code:packages/quote/src/finishes.ts | A:FinishPicker | S:-
 furniture-only.ts[KB4T]: F:从导出的模型里去掉所有大平板，只留家具，供手机 AR 用 | R:code:apps/editor/components/kitchen/ar-dialog.tsx | A:furnitureOnly | S:不能在导出时直接排除地块，那样整栋建筑会一起消失，所以改为事后删大平板
-house-panel.tsx[AB6M]: F:简洁模式的“户型”面板：铺墙面地面材质、自动设计、照户型图自动描墙、画房间 | R:code:apps/editor/components/market/supplier-surfaces.tsx,code:apps/editor/components/kitchen/auto-design.tsx,code:apps/editor/components/kitchen/plan-dialog.tsx,code:packages/quote/src/plan-trace.ts | A:HousePanel | S:自动找出的房间带英文名，描墙后要改成当前语言的“房间 N”
+house-panel.tsx[AB6M]: F:简洁模式的“户型”面板：铺墙面地面材质、自动设计、照户型图自动描墙、导入 CAD 图（DXF）、画房间 | R:code:apps/editor/components/market/supplier-surfaces.tsx,code:apps/editor/components/kitchen/auto-design.tsx,code:apps/editor/components/kitchen/plan-dialog.tsx,code:apps/editor/lib/plan-image.ts,code:packages/quote/src/dxf-plan.ts | A:HousePanel | S:自动找出的房间带英文名，建墙后要改成当前语言的“房间 N”；描墙和导入 CAD 共用 raise() 建墙，各算一个撤销步；CAD 图以图的中心对准场景原点；选了 DWG 时直接提示另存为 DXF
 interior-camera.ts[KB7M]: F:为效果图选站位：找看得见最多家具又不被高柜挡住的位置，并给出房间中间的空地、俯视整套的机位、吊柜灯带的位置和可拍的房间列表 | R:code:packages/quote/src/rooms.ts,code:apps/editor/components/kitchen/path-trace.ts,code:apps/editor/components/scene-loader.tsx | A:interiorView,roomChoices,overviewPose,ledStrips,InteriorView | S:房间序号必须和 roomZones 的顺序一致；没有柜子也没有家具的房间返回 null，进不去
 lang.tsx[CL5T]: F:界面语言的上下文、取词函数和语言切换器 | R:code:packages/quote/src/messages.ts,code:apps/editor/lib/kitchen-lang.ts | A:LangProvider,useT,LangPicker | S:-
 live-quote.tsx[AB7T]: F:为打开的项目算一份实时报价（含地面墙面铺贴材料的价格表），供顶栏总价和报价栏共用 | R:code:packages/quote/src/quote.ts,code:apps/editor/lib/surface-prices.ts,code:apps/editor/components/market/supplier-catalog.tsx,code:apps/editor/components/kitchen/use-kitchen-data.ts,code:apps/editor/components/kitchen/use-settled-nodes.ts | A:LiveQuoteProvider,useLiveQuote | S:整个项目只在这里算一次，别处不要再各自调 buildQuote；铺贴价格 surfaces 也从这里拿，算三档时要一并传下去，否则三档总价和主报价对不上
@@ -377,7 +377,7 @@ local-artifact-store.ts[IG4T]: F:把编辑器的大对象存储接到本应用�
 market.ts[PB8L]: F:平台市场的数据：合作方的申请与审批、施工队与客户的对话出价成交和评分、供应商的商品及其照片和模型、合并目录 | R:code:apps/editor/lib/accounts.ts,code:apps/editor/lib/kitchen-store.ts,code:apps/editor/lib/partner-session.ts,code:apps/editor/app/api/market/deals/route.ts,code:apps/editor/app/api/p/[token]/crews/route.ts,code:apps/editor/components/market/partner-desk.tsx | A:applyToJoin,approvePartner,askCrew,agreeInDeal,saveProduct,catalog | S:数据放在各门店文件夹旁边而不在任何一家里面；小 JSON 文件整份重写、一次一个改动；客户身份只存方案令牌的 sha256；对外只给 publicPartner 的字段；上传文件按字节判断类型，照片限 3 MB、模型限 24 MB
 panorama.ts[KA7S]: F:全景的纯算术部分：六个视图各朝哪个方向，以及把六张方图拼成一张 2:1 全景 | R:code:apps/editor/components/kitchen/path-trace.ts,code:apps/editor/lib/panorama.test.ts | A:joinViews,viewBasis,PANORAMA_VIEWS,PANORAMA_VIEW_ANGLE,PanoramaView | S:每个视图 100°，比四分之一圈多出的边用来和相邻视图混合，消掉接缝；转向再俯仰的顺序等同 three.js 的 YXZ；不依赖画布和三维库
 partner-session.ts[MI6T]: F:从请求的会话 cookie 认出是哪家施工队或供应商，认不出时给出 401 或 403 | R:code:apps/editor/lib/accounts.ts,code:apps/editor/lib/market.ts | A:partnerOfRequest | S:没开账号时一律 403；被暂停的合作方在这里再挡一道
-plan-image.ts[KB5S]: F:户型图片的浏览器端处理：缩成 JPEG、转灰度、按已知长度定出图片在地面上的位置和大小、把识别出的墙门窗变成节点 | R:code:packages/quote/src/plan-trace.ts,code:apps/editor/components/kitchen/plan-dialog.tsx,code:apps/editor/components/kitchen/house-panel.tsx | A:planJpeg,planGray,placedPlan,tracedNodes,GrayPlan | S:透明底的图要先铺白纸色再处理
+plan-image.ts[KB5S]: F:户型图的浏览器端处理：缩成 JPEG、转灰度、按已知长度定出图片在地面上的位置和大小，以及把量出的墙门窗（来自图片或 CAD）变成节点 | R:code:packages/quote/src/plan-trace.ts,code:apps/editor/components/kitchen/plan-dialog.tsx,code:apps/editor/components/kitchen/house-panel.tsx | A:planJpeg,planGray,placedPlan,tracedNodes,planNodes,GrayPlan | S:透明底的图要先铺白纸色再处理
 plan-store.ts[PB4T]: F:门店上传的户型图片的存取，按内容哈希命名，同一张只存一份 | R:code:apps/editor/lib/image-kind.ts,code:apps/editor/lib/kitchen-store.ts | A:savePlan,readPlan,PLAN_NAME,MAX_PLAN_BYTES | S:单张上限 4 MB
 proposal-store.ts[PB9M]: F:客户方案的存储：冻结报价和图片生成不可猜的链接，记录客户的查看与确认，按令牌给客户页取内容和图片 | R:code:packages/quote/src/proposal.ts,code:packages/quote/src/tour.ts,code:apps/editor/lib/render-store.ts,code:apps/editor/lib/ar-store.ts,code:apps/editor/lib/accounts.ts,code:apps/editor/app/api/p/[token]/route.ts,code:apps/editor/app/api/kitchen/proposals/[id]/route.ts | A:proposalForCustomer,listProposals,PROPOSAL_TOKEN,MAX_PROPOSALS,ProposalSummary | S:给客户的内容只经 publicProposal，不含进货价和毛利；图片文件名是“序号-编号.jpg/webp”，两段都可以是两位数，路由的正则要跟着放宽；方案一经生成内容冻结，门店之后改项目不影响它；全景的房间和站位随图片一起冻结；每个项目最多 60 份
 public-url.ts[CN4T]: F:按请求算出本站对外的地址，同一份构建可服务任意域名 | R:- | A:resolvePublicUrl | S:PASCAL_PUBLIC_URL 优先，其次代理转发头，最后请求自身的 host
@@ -414,7 +414,7 @@ server-setup.sh[OV8S]: F:在服务器上运行（由 push.sh 传过去）：装�
 ===/<repository>/e2e/===
 lib.mjs[TQ6S]: F:浏览器场景测试的公共部分：带真显卡的浏览器、断言记录、新建户型或厨房、打开报价栏等常用步骤 | R:code:e2e/run.mjs,code:e2e/scenarios.mjs | A:launch,session,newHome,newKitchen,quotePanel,savedScene | S:必须用有界面的 Chrome，无头浏览器里 WebGPU 是黑的；窗口在后台也要保持绘制；页面自己报的错误算失败
 run.mjs[TQ6T]: F:对一个运行中的应用跑浏览器场景，可只跑指定的或加上慢的 | R:code:e2e/lib.mjs,code:e2e/scenarios.mjs,code:scripts/e2e.sh | A:- | S:失败的截图放在 e2e/out
-scenarios.mjs[TQ7L]: F:九个浏览器场景：厨房报价、任意户型自动设计、客户预算、施工图、装修施工、饰面与自有素材、BIM 导出、单张效果图、全屋漫游 | R:code:e2e/lib.mjs,code:e2e/run.mjs,code:scripts/verify.sh | A:scenarios,SLOW | S:每个场景自建项目，可单独跑、顺序无关；效果图和漫游两个是慢场景，只有带 --slow 才跑；饰面场景点地面和截地面用的是画面上的固定比例位置，改了默认户型或相机要跟着调；铺法要靠比较截图判断画面真的变了，只查数据查不出渲染没更新；图纸场景按默认户型的张数（9 张）断言
+scenarios.mjs[TQ7L]: F:十个浏览器场景：厨房报价、导入 CAD 图到自动设计、任意户型自动设计、客户预算、施工图、装修施工、饰面与铺法、BIM 导出、单张效果图、全屋漫游 | R:code:e2e/lib.mjs,code:e2e/run.mjs,code:scripts/verify.sh | A:scenarios,SLOW | S:每个场景自建项目，可单独跑、顺序无关；效果图和漫游两个是慢场景，只有带 --slow 才跑；饰面场景点地面和截地面用的是画面上的固定比例位置，改了默认户型或相机要跟着调；铺法要靠比较截图判断画面真的变了，只查数据查不出渲染没更新；图纸场景按默认户型的张数（9 张）断言
 
 ===/<repository>/gpu-server/===
 requirements.txt[FV2T]: F:可选 GPU 服务器的 Python 依赖 | R:code:gpu-server/server.py | A:- | S:转三维还需从源码另装 TRELLIS.2
@@ -422,7 +422,7 @@ server.py[IA5S]: F:可选的 GPU 服务：图片换风格和单张照片转三�
 
 ===/<repository>/packages/quote/===
 bunfig.toml[FQ3T]: F:报价包测试的 bun 配置：预加载 three 垫片 | R:- | A:- | S:这版 bun 不读这里的超时，要在命令行给 --timeout
-package.json[FV6T]: F:报价包的清单和对外子路径（消息、价格表、方案、漫游、排砖、施工项等轻量入口） | R:code:packages/quote/src/index.ts | A:- | S:服务端路由和客户页只能用轻量子路径，从包的主入口引入会把画图和视图代码带进服务端而构建失败；test 脚本带 --timeout 30000，bunfig 里写超时不生效
+package.json[FV6T]: F:报价包的清单和对外子路径（消息、价格表、方案、漫游、排砖、读 CAD 图、施工项等轻量入口） | R:code:packages/quote/src/index.ts | A:- | S:服务端路由和客户页只能用轻量子路径，从包的主入口引入会把画图和视图代码带进服务端而构建失败；test 脚本带 --timeout 30000，bunfig 里写超时不生效
 tsconfig.json[FV2T]: F:报价包的 TypeScript 配置 | R:- | A:- | S:-
 
 ===/<repository>/packages/quote/src/===
@@ -433,6 +433,7 @@ contract.ts[DB6M]: F:按语言和事实（金额、定金、工期、双方）�
 drawings.ts[KB7M]: F:从场景算出图纸用的几何：俯视平面（墙、门窗、家具、柜子）和每面墙的柜体立面，全部毫米 | R:code:packages/quote/src/takeoff.ts,code:packages/quote/src/site.ts,code:packages/quote/src/export.ts,code:apps/editor/components/kitchen/drawing-sheet.tsx | A:plan,elevations,widthChain,middle,Plan,Elevation | S:经 takeoff 间接依赖柜体几何和视图代码，服务端路由和客户页不能引入本文件，否则构建失败
 dress.ts[KB5S]: F:自动软装：在台面、餐桌、柜顶等现成的面上放水壶、砧板、花瓶、果盘，餐桌和床上方挂灯 | R:code:packages/quote/src/home.ts,code:packages/quote/src/layout.ts,code:packages/quote/src/rooms.ts,code:packages/quote/src/memory-scene.ts | A:dress | S:只放在已有的面上，不占地面；台面小件在所有柜排之间只排一轮，L 形厨房不会出现两个水壶；先取好要装点的对象，新加的不再被装点
 drilling.ts[KB6T]: F:35 mm 暗铰链的钻孔位：门板上的杯孔和螺丝孔、侧板上的底座孔，以及铰链中心的高度 | R:code:packages/quote/src/takeoff.ts,code:packages/quote/src/export.ts | A:drillPanels,hingeHeights | S:按 45/9.5 孔型和 32 系统；杯孔从门背面钻，图是镜像的；左侧板的前沿在图的右边
+dxf-plan.ts[KB7M]: F:读 CAD 画的户型图（文本 DXF）：从线条里找出墙、门洞和窗，给出和图片描墙同样的结果 | R:code:packages/quote/src/plan-trace.ts,code:packages/quote/src/export.ts,code:apps/editor/components/kitchen/house-panel.tsx,code:apps/editor/lib/plan-image.ts | A:cadPlan,CadPlan,CadProblem | S:只读 LINE、LWPOLYLINE、POLYLINE，不读图块、斜墙、弧墙、DWG、二进制 DXF；同向两线间距 5–60 cm 配成墙，近的先配，一段线只做一堵墙的面；墙段之间的空当是门，空当里或墙里有平行线的是窗；墙端要延到相交墙的中线并在丁字相交处断开，否则编辑器找不出房间；坐标是米，从图的左上角量，y 要翻转；单位取 $INSUNITS，没有就按图的大小猜
 export.ts[KB7M]: F:给车间和施工方的文件：板件 CSV、开料 DXF、钻孔 DXF、图纸 DXF、施工图 DXF（可带砖缝图层） | R:code:packages/quote/src/drawings.ts,code:packages/quote/src/site.ts,code:packages/quote/src/tiling.ts,code:packages/quote/src/quote.ts,code:apps/editor/components/kitchen/drawing-sheet.tsx | A:partsCsv,nestingDxf,drillingDxf,drawingsDxf,siteDxf | S:CSV 用分号并带 BOM，俄语和哈萨克语的 Excel 才认；DXF 是最小的 R12、单位毫米、文字只能是 ASCII，所以点位用字母加高度表示；每类线各占一个图层
 finishes.ts[DB6M]: F:内置饰面目录（颜色、木纹、石材、金属）及把某种饰面刷到所有匹配柜子上的改动 | R:code:apps/editor/components/kitchen/finish-picker.tsx,code:apps/editor/lib/finish-swatches.json,code:packages/quote/src/proposal.ts | A:FINISHES,finishUpdates,isUpper,finishName,finishesInUse,FinishTarget | S:木纹和石材是 Poly Haven 的 CC0 贴图；吊柜的判定包括挂墙的柜排、其中的模块和叠在别的模块上的模块
 home-plans.ts[DB7M]: F:哈萨克斯坦常见户型的房间布置数据：七种新房、三种老房和几种单间，含门窗位置 | R:code:packages/quote/src/home.ts,code:apps/editor/components/work/start-gallery.tsx,code:apps/editor/components/work/plan-picture.tsx | A:HOME_PLANS,NEW_HOME_IDS,OLD_HOME_IDS,HomePlan,RoomPlan,RoomKind | S:单位是米；房间在隔墙中线相接并填满整个平面；面积取市场常见值，新房遵守厨房不小于 9 m²（三居及以上 12 m²）、三居起独立卫生间

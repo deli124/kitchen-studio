@@ -53,6 +53,53 @@ export const scenarios = {
     )
   },
 
+  /** A plan drawn in a CAD program: walls, doors, windows and rooms at once, then a design and a price. */
+  async cad({ page, check }, base) {
+    await page.goto(base, { waitUntil: 'networkidle' })
+    await page.locator('[data-start=blank]').click()
+    await page.locator('dialog[open] button', { hasText: '创建' }).click()
+    await page.waitForURL(/\/project\//, { timeout: 90_000 })
+    await page.waitForSelector('[data-surface=icon-rail]', { timeout: 90_000 })
+    await sleep(6000)
+    const id = new URL(page.url()).pathname.split('/').pop()
+    // Two rooms, 7 by 4 metres outside, walls 200 thick, in millimetres: a door from outside, one
+    // between the rooms, and a window in each room drawn as two lines inside the wall.
+    const lines = [
+      [0, 0, 1500, 0], [2400, 0, 7000, 0],
+      [200, 200, 1500, 200], [2400, 200, 3900, 200], [4100, 200, 6800, 200],
+      [0, 4000, 7000, 4000], [200, 3800, 3900, 3800], [4100, 3800, 6800, 3800],
+      [1000, 3870, 2500, 3870], [1000, 3930, 2500, 3930], [4800, 3870, 6200, 3870], [4800, 3930, 6200, 3930],
+      [0, 0, 0, 4000], [200, 200, 200, 3800], [7000, 0, 7000, 4000], [6800, 200, 6800, 3800],
+      [3900, 200, 3900, 1500], [3900, 2400, 3900, 3800], [4100, 200, 4100, 1500], [4100, 2400, 4100, 3800],
+    ]
+    const dxf = ['0', 'SECTION', '2', 'ENTITIES', ...lines.flatMap(([x1, y1, x2, y2]) => ['0', 'LINE', '8', 'A-WALL', '10', x1, '20', y1, '11', x2, '21', y2]), '0', 'ENDSEC', '0', 'EOF', ''].join('\n')
+    await page.locator('[data-surface=icon-rail] button', { hasText: '户型' }).click()
+    await page.locator('[data-testid=cad-file]').setInputFiles({ name: 'plan.dwg', mimeType: 'application/octet-stream', buffer: Buffer.from('AC1032 not a text drawing') })
+    await page.waitForSelector('[data-testid=cad-problem]', { timeout: 10_000 })
+    check('a DWG is turned away with what to do about it', (await page.locator('[data-testid=cad-problem]').innerText()).includes('DXF'))
+    await page.locator('[data-testid=cad-file]').setInputFiles({ name: 'plan.dxf', mimeType: 'application/dxf', buffer: Buffer.from(dxf) })
+    await sleep(6000)
+    const nodes = Object.values((await savedScene(page, id)).graph.nodes)
+    const count = (type) => nodes.filter((node) => node.type === type).length
+    check('the walls of the drawing stand, cut where they meet', count('wall') === 7, count('wall'))
+    check('with its two doors and two windows', count('door') === 2 && count('window') === 2, [count('door'), count('window')])
+    check('and the two rooms between them are found', count('zone') === 2, count('zone'))
+    const thick = nodes.filter((node) => node.type === 'wall').map((wall) => wall.thickness)
+    check('the walls are as thick as they were drawn', thick.every((value) => Math.abs(value - 0.2) < 0.005), thick)
+    await page.screenshot({ path: join(OUT, 'cad-imported.png') })
+    // From the drawing straight to a furnished design with a price.
+    await page.locator('[data-testid=auto-design-read]').click()
+    await page.waitForSelector('[data-auto-room]', { timeout: 20_000 })
+    await page.locator('[data-testid=auto-design-make]').click()
+    await page.waitForURL((url) => /\/project\//.test(url.pathname) && !url.pathname.endsWith(id), { timeout: 60_000 })
+    await page.waitForSelector('[data-testid=quote-chip]', { timeout: 90_000 })
+    await sleep(6000)
+    const made = Object.values((await savedScene(page, new URL(page.url()).pathname.split('/').pop())).graph.nodes)
+    check('the drawing becomes a furnished design', made.filter((node) => node.type === 'item').length >= 4, made.filter((node) => node.type === 'item').length)
+    check('with a price', number(await page.locator('[data-testid=quote-chip]').innerText()) > 0)
+    await page.screenshot({ path: join(OUT, 'cad-designed.png') })
+  },
+
   /** A plan somebody drew, empty: every room gets a use and its furniture, in a project of its own. */
   async auto({ page, check }, base) {
     const source = await newHome(page, base)

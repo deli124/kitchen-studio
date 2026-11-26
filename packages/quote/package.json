@@ -10,6 +10,7 @@
     "./messages": "./src/messages.ts",
     "./tour": "./src/tour.ts",
     "./tiling": "./src/tiling.ts",
+    "./dxf-plan": "./src/dxf-plan.ts",
     "./work-keys": "./src/work-keys.ts",
     "./price-book": "./src/price-book.ts",
     "./finishes": "./src/finishes.ts",

@@ -134,6 +134,48 @@ const ROWS = {
   h_column: ['Колонна', 'Баған', '柱子', 'Column'],
   h_rooms: ['Комнаты', 'Бөлмелер', '房间名称', 'Rooms'],
   h_room: ['Комната', 'Бөлме', '房间', 'Room'],
+  h_cad: [
+    'Загрузить чертёж CAD (DXF)',
+    'CAD сызбасын жүктеу (DXF)',
+    '导入 CAD 图（DXF）',
+    'Import a CAD drawing (DXF)',
+  ],
+  h_cadHint: [
+    'План из AutoCAD и подобных программ, сохранённый как DXF: стены, двери и окна появятся сразу, в настоящем размере.',
+    'AutoCAD сияқты бағдарламада сызылып, DXF болып сақталған жоспар: қабырғалар, есіктер мен терезелер бірден нақты өлшемде пайда болады.',
+    'AutoCAD 等软件画的户型图，另存为 DXF 后导入：墙、门、窗按真实尺寸直接生成。',
+    'A plan from AutoCAD or the like, saved as DXF: walls, doors and windows stand at once, at their real size.',
+  ],
+  h_cad_binary: [
+    'Это DWG или двоичный DXF. В CAD-программе выберите «Сохранить как» → DXF и загрузите его.',
+    'Бұл DWG немесе екілік DXF. CAD бағдарламасында «Басқаша сақтау» → DXF таңдап, соны жүктеңіз.',
+    '这是 DWG 或二进制 DXF。请在 CAD 软件里"另存为"→ DXF 后再导入。',
+    'This is a DWG or a binary DXF. In the CAD program choose Save as → DXF and import that.',
+  ],
+  h_cad_empty: [
+    'В чертеже ничего нет.',
+    'Сызбада ештеңе жоқ.',
+    '图里没有内容。',
+    'There is nothing in the drawing.',
+  ],
+  h_cad_noWalls: [
+    'Стены не найдены. Нужны стены, начерченные двумя линиями вдоль осей чертежа.',
+    'Қабырғалар табылмады. Сызба осьтері бойымен екі сызықпен сызылған қабырғалар керек.',
+    '没找到墙。需要用两条线画出的、横平竖直的墙。',
+    'No walls were found. They have to be drawn as two lines, along the axes of the drawing.',
+  ],
+  h_cad_large: [
+    'Файл больше 30 МБ.',
+    'Файл 30 МБ-тан үлкен.',
+    '文件超过 30 MB。',
+    'The file is over 30 MB.',
+  ],
+  h_cadSlanted: [
+    'Косые стены пропущены ({n} линий): дорисуйте их вручную.',
+    'Қиғаш қабырғалар өткізілді ({n} сызық): оларды қолмен сызыңыз.',
+    '有 {n} 条斜线的墙没有导入，请手动补画。',
+    'Walls at an angle were left out ({n} lines): draw them by hand.',
+  ],
   h_roomName: ['Название комнаты', 'Бөлме атауы', '房间名', 'Room name'],
   // Editing cabinets
   c_cabinets: ['Шкафы', 'Шкафтар', '柜子', 'Cabinets'],

@@ -1,5 +1,6 @@
 'use client'
 
+import { type CadProblem, cadPlan } from '@kitchen/quote/dxf-plan'
 import {
   type AnyNode,
   type AnyNodeId,
@@ -21,11 +22,11 @@ import {
   useWallDrawVariant,
 } from '@pascal-app/editor'
 import { useViewer } from '@pascal-app/viewer'
-import { Eye, EyeOff, ImageUp, Ruler, Trash2 } from 'lucide-react'
+import { Eye, EyeOff, FileUp, ImageUp, Ruler, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { activateBuildTool } from '@/lib/build-palette'
-import { placedPlan, planJpeg, tracedNodes } from '@/lib/plan-image'
+import { placedPlan, planJpeg, planNodes, tracedNodes } from '@/lib/plan-image'
 import { useSupplierCatalog } from '../market/supplier-catalog'
 import { SurfacePicker } from '../market/supplier-surfaces'
 import { AutoDesign } from './auto-design'
@@ -48,7 +49,9 @@ export function HousePanel() {
   const variant = useWallDrawVariant()
   const [source, setSource] = useState<{ blob: Blob; name: string } | null>(null)
   const [problem, setProblem] = useState(false)
+  const [cad, setCad] = useState<{ problem?: CadProblem | 'large'; slanted?: number } | null>(null)
   const file = useRef<HTMLInputElement>(null)
+  const drawing = useRef<HTMLInputElement>(null)
   const supplied = useSupplierCatalog()
 
   const again = async () => {
@@ -62,6 +65,50 @@ export function HousePanel() {
       console.error('[plan]', error)
       setProblem(true)
     }
+  }
+  /** Puts walls with their doors and windows into the level. Inside one step of the history. */
+  const raise = (
+    walls: ReturnType<typeof planNodes>['walls'],
+    openings: ReturnType<typeof planNodes>['openings'],
+  ) => {
+    if (!levelId || walls.length === 0) return
+    const scene = useScene.getState()
+    scene.createNodes(
+      walls.map((wall) => ({
+        node: WallNode.parse(wall) as AnyNode,
+        parentId: levelId as AnyNodeId,
+      })),
+    )
+    scene.createNodes(
+      openings.map(({ kind, ...opening }) => ({
+        node: (kind === 'door' ? DoorNode : WindowNode).parse(opening) as AnyNode,
+        parentId: opening.wallId as AnyNodeId,
+      })),
+    )
+    // Rooms found between the walls come with English names.
+    for (const zone of Object.values(useScene.getState().nodes)) {
+      const number = zone.type === 'zone' && /^Room (\d+)$/.exec(zone.name ?? '')?.[1]
+      if (number) scene.updateNode(zone.id as AnyNodeId, { name: `${t('h_room')} ${number}` })
+    }
+  }
+  /** A plan drawn in a CAD program: its walls, doors and windows stand at once, at their real size. */
+  const importCad = async (picked: File) => {
+    setCad(null)
+    if (!levelId) return
+    if (picked.size > 30 * 1024 * 1024) return setCad({ problem: 'large' })
+    const plan = cadPlan(await picked.text())
+    if ('problem' in plan) return setCad({ problem: plan.problem })
+    const level = useScene.getState().nodes[levelId as AnyNodeId] as { height?: number } | undefined
+    const round = (n: number) => Math.round(n * 1000) / 1000
+    const { walls, openings } = planNodes(
+      plan.walls,
+      ([x, y]) => [round(x - plan.width / 2), round(y - plan.height / 2)],
+      level?.height ?? 2.7,
+    )
+    runAsSingleSceneHistoryStep(useScene, () => raise(walls, openings))
+    setCad({ slanted: plan.slanted })
+    look(plan.width, plan.height)
+    useEditor.getState().showView('3d')
   }
   const build = async (answer: PlanAnswer) => {
     if (!levelId || !source) return
@@ -84,24 +131,7 @@ export function HousePanel() {
         // A stray drag must not move the picture away from the walls traced from it.
         useEditor.getState().setGuideLocked(made.id, true)
       }
-      if (walls.length === 0) return
-      scene.createNodes(
-        walls.map((wall) => ({
-          node: WallNode.parse(wall) as AnyNode,
-          parentId: levelId as AnyNodeId,
-        })),
-      )
-      scene.createNodes(
-        openings.map(({ kind, ...opening }) => ({
-          node: (kind === 'door' ? DoorNode : WindowNode).parse(opening) as AnyNode,
-          parentId: opening.wallId as AnyNodeId,
-        })),
-      )
-      // Rooms found between the walls come with English names.
-      for (const zone of Object.values(useScene.getState().nodes)) {
-        const number = zone.type === 'zone' && /^Room (\d+)$/.exec(zone.name ?? '')?.[1]
-        if (number) scene.updateNode(zone.id as AnyNodeId, { name: `${t('h_room')} ${number}` })
-      }
+      raise(walls, openings)
     })
     setSource(null)
     look(answer.plan.width * answer.metersPerPixel, answer.plan.height * answer.metersPerPixel)
@@ -153,6 +183,37 @@ export function HousePanel() {
         )}
         {source && (
           <PlanDialog onClose={() => setSource(null)} onDone={build} source={source.blob} />
+        )}
+        <input
+          accept=".dxf,.dwg"
+          className="hidden"
+          data-testid="cad-file"
+          onChange={(event) => {
+            const picked = event.currentTarget.files?.[0]
+            event.currentTarget.value = ''
+            if (picked) void importCad(picked)
+          }}
+          ref={drawing}
+          type="file"
+        />
+        <p className="text-muted-foreground text-xs">{t('h_cadHint')}</p>
+        <button
+          className={BUTTON}
+          disabled={!levelId}
+          onClick={() => drawing.current?.click()}
+          type="button"
+        >
+          <FileUp className="h-4 w-4" /> {t('h_cad')}
+        </button>
+        {cad?.problem && (
+          <p className="text-destructive text-xs" data-testid="cad-problem" role="alert">
+            {t(`h_cad_${cad.problem}`)}
+          </p>
+        )}
+        {!!cad?.slanted && (
+          <p className="text-amber-600 text-xs" role="status">
+            {t('h_cadSlanted', { n: cad.slanted })}
+          </p>
         )}
       </section>
       <BuildPanelRoomsSection

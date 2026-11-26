@@ -1,4 +1,4 @@
-import { darkThreshold, tracePlan } from '@kitchen/quote/plan-trace'
+import { darkThreshold, type TracedWall, tracePlan } from '@kitchen/quote/plan-trace'
 import { type GuideNode, generateId } from '@pascal-app/core'
 
 /** Wide enough to read a wall by, small enough to store and to trace in a moment. */
@@ -97,7 +97,18 @@ export function tracedNodes(
       round(guide.position[2] - dx * sin + dz * cos),
     ]
   }
-  const traced = tracePlan(gray, width, height, metersPerPixel, threshold)
+  return planNodes(tracePlan(gray, width, height, metersPerPixel, threshold), onFloor, ceiling)
+}
+
+/**
+ * Walls with their doors and windows as the scene keeps them, from walls measured on a plan:
+ * `onFloor` says where a point of the plan lies on the floor.
+ */
+export function planNodes(
+  traced: TracedWall[],
+  onFloor: (point: [number, number]) => [number, number],
+  ceiling: number,
+) {
   const walls = traced.map((wall) => ({
     id: generateId('wall'),
     start: onFloor(wall.start),
