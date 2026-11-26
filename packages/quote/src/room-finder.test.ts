@@ -148,6 +148,70 @@ describe('rooms between walls', () => {
     }
   })
 
+  test('an L-shaped room comes apart into rectangles, is outlined and furnished in the larger', () => {
+    const wall = (
+      start: [number, number],
+      end: [number, number],
+      openings: { kind: 'door' | 'window'; at: number; width: number }[] = [],
+    ) => ({ start, end, thickness: 0.2, openings })
+    // 7 by 3.6 with an arm 3 wide going on to 6: a window in the long top wall, a door at the
+    // foot of the arm.
+    const walls = [
+      wall([0, 0], [7, 0], [{ kind: 'window', at: 3.5, width: 1.6 }]),
+      wall([7, 0], [7, 3.6]),
+      wall([3, 3.6], [7, 3.6]),
+      wall([3, 3.6], [3, 6]),
+      wall([0, 6], [3, 6], [{ kind: 'door', at: 1.5, width: 0.9 }]),
+      wall([0, 0], [0, 6]),
+    ]
+    const [room] = findRooms(walls)
+    expect(findRooms(walls)).toHaveLength(1)
+    expect(room!.fill).toBeLessThan(0.9)
+    expect(room!.area).toBeCloseTo(6.8 * 3.4 + 2.8 * 2.4, 0)
+    expect(room!.parts).toHaveLength(2)
+    // To a cell of the grid the rooms are found on.
+    const near = (part: { min: number[]; max: number[] }, to: number[]) =>
+      [...part.min, ...part.max].every((at, i) => Math.abs(at - to[i]!) < 0.06)
+    expect(near(room!.parts[0]!, [0.1, 0.1, 6.9, 3.5])).toBe(true)
+    expect(near(room!.parts[1]!, [0.1, 3.5, 2.9, 5.9])).toBe(true)
+    // The app's own flats are rectangles and stay whole.
+    expect(findRooms(walled('euro2').plan.walls).every((found) => found.parts.length === 1)).toBe(
+      true,
+    )
+
+    const scene = planScene(walls)
+    const zones = Object.values(scene.nodes).filter((node) => node.type === 'zone')
+    expect(zones).toHaveLength(1)
+    expect(zones[0]!.polygon).toEqual([
+      [0, 0],
+      [7, 0],
+      [7, 3.6],
+      [3, 3.6],
+      [3, 6],
+      [0, 6],
+    ])
+    const [drawn] = drawnRooms(scene)
+    expect(drawn!.state).toBe('ready')
+    // The whole room's floor, not only the part that is furnished.
+    expect(drawn!.area).toBeCloseTo(room!.area, 0)
+    expect(drawn!.kind).toBe('kitchenLiving')
+    const result = autoDesign(scene, { [drawn!.id]: 'living' }, assets, names)
+    expect(result.skipped).toEqual([])
+    expect(result.done).toEqual([drawn!.id])
+    const placed = Object.values(result.graph.nodes)
+      .filter((node) => node.type === 'item' && Array.isArray(node.position))
+      .map((node) => node.position as number[])
+    expect(placed.length).toBeGreaterThan(3)
+    for (const [x, , z] of placed) {
+      // Everything stands in the larger arm, and the way through to the other is left clear.
+      expect(z!).toBeLessThan(3.5)
+      if (x! < 2.9) expect(z!).toBeLessThan(3.1)
+    }
+    expect(buildQuote(result.graph, SAMPLE_PRICE_BOOK, DEFAULT_PROJECT_OPTIONS).hasErrors).toBe(
+      false,
+    )
+  })
+
   test('a drawing becomes a furnished design without the editor: the demo, start to end', () => {
     const plan = cadPlan(demoDrawing())
     if ('problem' in plan) throw new Error(plan.problem)

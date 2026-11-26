@@ -120,6 +120,16 @@ Kitchen Studio：给哈萨克斯坦/中亚定制家具店用的设计 + 报价�
   **基线：端到端自动化率 2%**（读出墙 96%、房间数相符 13%、面积相符 2%、布置并报价 6%）。图片有版权，只在本机当测试输入，不进 Git、不对外。
   `room-finder.ts`：`findRooms()` 把墙栅格化后从外面灌水，灌不到的连通块就是房间；`planScene()` 从墙建出带房间的场景，
   所以"CAD → 房间 → 用途 → 自动设计 → 报价"现在不需要编辑器，也有了单元测试。
+  第三十轮（2026-11-26）：**L 形房间、逐房间检验、新读法进应用。**
+  `packages/quote/src/rectilinear.ts`：`unionOutline()`（几个矩形合起来的轮廓）、`largestInside()`（轮廓里最大的内接矩形）、
+  `openStretches()`（矩形的哪段边不是墙而是通向房间其余部分）。`room-finder.ts` 的 `FoundRoom.parts` 是房间拆成的矩形，
+  `planScene()` 给不规则房间描真实轮廓；`auto-design.ts` 在最大内接矩形里布置（不到房间四成就不布置），敞开的一侧当成宽门洞留通道，
+  房间面积按整间算。松口径的自动化率 44% → 54%。
+  **但叠图发现松口径虚高**（并成一间的几个房间也算通过），于是加了逐房间检验：`scripts/benchmark-text.swift` 用 macOS 自带的文字识别
+  读图上的字，`scripts/benchmark-labels.py` 把"面积 + 旁边的房间名"整理成 `benchmark/labels.json`（进 Git，是事实数据；图片和原始识别结果不进）。
+  结果：112 个房间里单独找到且尺寸对的 46%，用途也对的 29%，21 套里没有一套全对。**今后以这个口径为准**，下一步见 `ROADMAP.md`。
+  `readPlan`（加了 `shade` 参数）和 `bridgeGaps` 接进了"照户型图画"：`lib/plan-image.ts` 的 `pictureWalls()`，对话框预览和生成用同一个函数；
+  报价包多了 `./plan-read`、`./room-finder` 两个子路径；浏览器场景多一个 `picture`。
 - **线上还是旧版**（2026-11-25 用 curl 核对过：静态文件和最新包不同，也没有 brotli）。
   网址 https://kitchen.3-65-33-24.sslip.io ，AWS 法兰克福 t3.micro。更新：用户自己运行 `bash deploy/push.sh`。
 

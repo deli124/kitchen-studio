@@ -1,10 +1,9 @@
 'use client'
 
-import { darkThreshold, tracePlan } from '@kitchen/quote/plan-trace'
 import { X } from 'lucide-react'
 import { type PointerEvent, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { type GrayPlan, planGray } from '@/lib/plan-image'
+import { type GrayPlan, pictureWalls, planGray } from '@/lib/plan-image'
 import { useT } from './lang'
 
 const BUTTON =
@@ -66,8 +65,7 @@ export function PlanDialog({
   const askedShade = useDeferredValue(shade)
   const walls = useMemo(() => {
     if (!plan || asked === null) return []
-    const threshold = Math.min(235, Math.max(15, darkThreshold(plan.gray) + askedShade))
-    return tracePlan(plan.gray, plan.width, plan.height, asked, threshold)
+    return pictureWalls(plan, asked, askedShade)
   }, [plan, asked, askedShade])
 
   const svg = useRef<SVGSVGElement>(null)

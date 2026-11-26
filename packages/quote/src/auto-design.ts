@@ -3,6 +3,7 @@ import { dress } from './dress'
 import { furnishRooms, roomNeeds, type StandingRoom } from './home'
 import type { DoorPlan, HomePlan, RoomKind, WindowPlan } from './home-plans'
 import { createMemoryScene } from './memory-scene'
+import { largestInside, openStretches, outlineArea } from './rectilinear'
 import type { SceneGraphLike, SceneNode } from './types'
 
 // A design for a plan somebody drew or traced: every room is given a use, then furnished with the
@@ -18,8 +19,8 @@ export type DrawnRoom = {
   /** What the room looks like it is for; the person may say otherwise. */
   kind: RoomKind
   /**
-   * `ready`: can be furnished. `furnished`: something already stands in it. `shape`: not a
-   * rectangle with its sides along the plan's, which is all the furnisher knows.
+   * `ready`: can be furnished. `furnished`: something already stands in it. `shape`: its sides do
+   * not run along the plan's two directions, or no rectangle worth furnishing fits inside it.
    */
   state: 'ready' | 'furnished' | 'shape'
 }
@@ -46,9 +47,18 @@ const WORDS: [RoomKind, RegExp][] = [
 
 type Found = {
   zone: SceneNode
+  /**
+   * What is furnished: the room itself when it is a rectangle, the largest rectangle inside it
+   * when it is an L or the like. Sides on the middle lines of the walls.
+   */
   box: { x0: number; z0: number; x1: number; z1: number }
   clear: { x0: number; z0: number; x1: number; z1: number }
+  /** Whether there is such a rectangle. */
   rect: boolean
+  /** Floor between the walls, the whole room. */
+  area: number
+  /** Where a side of `box` is not a wall but open to the rest of the room. */
+  open: DoorPlan[]
   furnished: boolean
   windows: number
   doors: number
@@ -107,7 +117,7 @@ function read(graph: SceneGraphLike) {
       const polygon = zone.polygon as Point[]
       const xs = polygon.map((p) => p[0])
       const zs = polygon.map((p) => p[1])
-      const box = {
+      const around = {
         x0: Math.min(...xs),
         z0: Math.min(...zs),
         x1: Math.max(...xs),
@@ -117,39 +127,84 @@ function read(graph: SceneGraphLike) {
       // of its sides the outline has a point in the middle of that side. So: every point on the
       // edge of the box round it, and the outline as large as the box.
       const onSide = (p: Point) =>
-        Math.abs(p[0] - box.x0) < 0.02 ||
-        Math.abs(p[0] - box.x1) < 0.02 ||
-        Math.abs(p[1] - box.z0) < 0.02 ||
-        Math.abs(p[1] - box.z1) < 0.02
-      const outline =
-        Math.abs(
-          polygon.reduce((sum, [x, z], i) => {
-            const [nx, nz] = polygon[(i + 1) % polygon.length]!
-            return sum + x * nz - nx * z
-          }, 0),
-        ) / 2
-      const whole = (box.x1 - box.x0) * (box.z1 - box.z0)
+        Math.abs(p[0] - around.x0) < 0.02 ||
+        Math.abs(p[0] - around.x1) < 0.02 ||
+        Math.abs(p[1] - around.z0) < 0.02 ||
+        Math.abs(p[1] - around.z1) < 0.02
+      const outline = outlineArea(polygon)
+      const whole = (around.x1 - around.x0) * (around.z1 - around.z0)
+      const plain = polygon.length >= 4 && polygon.every(onSide) && outline > whole * 0.985
+      // An L, a T, a room with a corner taken out: furnished in the largest rectangle it holds,
+      // when that is a fair part of it. The rest of the room is left clear.
+      const inner = plain ? null : largestInside(polygon)
+      const core =
+        inner && (inner.x1 - inner.x0) * (inner.z1 - inner.z0) >= outline * CORE ? inner : null
+      const box = core ?? around
       const clear = {
         x0: box.x0 + wallOn(0, box.x0, box.z0, box.z1),
         x1: box.x1 - wallOn(0, box.x1, box.z0, box.z1),
         z0: box.z0 + wallOn(1, box.z0, box.x0, box.x1),
         z1: box.z1 - wallOn(1, box.z1, box.x0, box.x1),
       }
+      const sides = polygon.map((p, i): [Point, Point] => [p, polygon[(i + 1) % polygon.length]!])
+      // A door or a window belongs to the room when it stands on any side of its outline.
       const onEdge = (o: { x: number; z: number }) =>
-        ((Math.abs(o.z - box.z0) < 0.02 || Math.abs(o.z - box.z1) < 0.02) &&
-          o.x > box.x0 &&
-          o.x < box.x1) ||
-        ((Math.abs(o.x - box.x0) < 0.02 || Math.abs(o.x - box.x1) < 0.02) &&
-          o.z > box.z0 &&
-          o.z < box.z1)
+        sides.some(
+          ([p, q]) =>
+            (Math.abs(p[1] - q[1]) < 0.02 &&
+              Math.abs(o.z - p[1]) < 0.02 &&
+              o.x > Math.min(p[0], q[0]) &&
+              o.x < Math.max(p[0], q[0])) ||
+            (Math.abs(p[0] - q[0]) < 0.02 &&
+              Math.abs(o.x - p[0]) < 0.02 &&
+              o.z > Math.min(p[1], q[1]) &&
+              o.z < Math.max(p[1], q[1])),
+        )
+      const gap = (x: number, z: number, width: number): DoorPlan => ({
+        x,
+        z,
+        width,
+        kind: 'open',
+      })
+      const open: DoorPlan[] = core
+        ? [
+            ...[core.z0, core.z1].flatMap((z) =>
+              openStretches(polygon, 0, z, core.x0, core.x1).map(([a, b]) =>
+                gap((a + b) / 2, z, b - a),
+              ),
+            ),
+            ...[core.x0, core.x1].flatMap((x) =>
+              openStretches(polygon, 1, x, core.z0, core.z1).map(([a, b]) =>
+                gap(x, (a + b) / 2, b - a),
+              ),
+            ),
+          ]
+        : []
+      // The whole room's floor: its outline less half of each wall along it.
+      const walled = sides.reduce((sum, [p, q]) => {
+        const axis = Math.abs(p[0] - q[0]) < 0.02 ? 0 : 1
+        const other = axis === 0 ? 1 : 0
+        const [from, to] = [Math.min(p[other], q[other]), Math.max(p[other], q[other])]
+        return sum + (to - from) * wallOn(axis, p[axis], from, to)
+      }, 0)
       return {
         zone,
         box,
         clear,
-        rect: polygon.length >= 4 && polygon.every(onSide) && outline > whole * 0.985,
+        rect: plain || core !== null,
+        area: plain
+          ? Math.round((clear.x1 - clear.x0) * (clear.z1 - clear.z0) * 100) / 100
+          : Math.round((outline - walled) * 100) / 100,
+        open,
         furnished: standing.some((node) => {
           const [x, , z] = node.position as number[]
-          return x! > box.x0 && x! < box.x1 && z! > box.z0 && z! < box.z1
+          return (
+            x! > around.x0 &&
+            x! < around.x1 &&
+            z! > around.z0 &&
+            z! < around.z1 &&
+            within(polygon, x!, z!)
+          )
         }),
         windows: windows.filter(onEdge).length,
         doors: doors.filter(onEdge).length,
@@ -158,8 +213,20 @@ function read(graph: SceneGraphLike) {
   return { rooms, doors, windows, level: nodes.find((node) => node.type === 'level') }
 }
 
-const areaOf = (room: Found) =>
-  Math.round((room.clear.x1 - room.clear.x0) * (room.clear.z1 - room.clear.z0) * 100) / 100
+const areaOf = (room: Found) => room.area
+
+/** The least of a room that the rectangle furnished in it has to be. */
+const CORE = 0.4
+
+function within(polygon: Point[], x: number, z: number) {
+  let odd = false
+  for (let i = 0; i < polygon.length; i++) {
+    const [ax, az] = polygon[i]!
+    const [bx, bz] = polygon[(i + 1) % polygon.length]!
+    if (az > z !== bz > z && x < ax + ((z - az) / (bz - az)) * (bx - ax)) odd = !odd
+  }
+  return odd
+}
 
 /** What a room can be when it is too small for what it looked like. */
 const SMALLER: Partial<Record<RoomKind, RoomKind>> = {
@@ -279,7 +346,13 @@ export function autoDesign(
     })
   }
   const height = Number(level.height ?? 2.7)
-  const home: HomePlan = { w: 0, d: 0, rooms: wanted.map((room) => room.plan), doors, windows }
+  const home: HomePlan = {
+    w: 0,
+    d: 0,
+    rooms: wanted.map((room) => room.plan),
+    doors: [...doors, ...rooms.flatMap((room) => room.open)],
+    windows,
+  }
   const bare = !Object.values(copy.nodes).some((node) => node.type === 'item')
   const failed = furnishRooms(scene, level.id, wanted, home, { ceiling: height * 1000 }, assets)
   for (const room of wanted) {

@@ -110,13 +110,15 @@ function within(inner: TracedWall, outer: TracedWall): boolean {
  * The walls of a plan's picture: the thick bars, the walls drawn as two thin lines, and the
  * partitions drawn as one line from wall to wall. Furniture is drawn in thin lines too, so a thin
  * wall is kept only if it hangs together with the rest of the walls, end to end, and what stands
- * loose in the middle of a room is dropped.
+ * loose in the middle of a room is dropped. `shade` moves what counts as drawn: grey levels, up
+ * for paler lines.
  */
 export function readPlan(
   picture: Uint8Array,
   width: number,
   height: number,
   metersPerPixel: number,
+  shade = 0,
 ): TracedWall[] {
   const gray = onLight(picture)
   // A drawing in pale grey has nothing dark in it at all: what counts as drawn is then whatever
@@ -125,8 +127,14 @@ export function readPlan(
   for (let i = 0; i < gray.length; i++) counts[gray[i]!]!++
   let darkest = 0
   for (let seen = 0; darkest < 255 && seen < gray.length * 0.02; darkest++) seen += counts[darkest]!
-  const threshold =
-    darkest > 150 ? Math.min(245, Math.round(darkest + (255 - darkest) * 0.5)) : darkThreshold(gray)
+  // `shade` is the person's own correction: up to take paler lines for drawn, down for fewer.
+  const threshold = Math.min(
+    245,
+    Math.max(
+      15,
+      (darkest > 150 ? Math.round(darkest + (255 - darkest) * 0.5) : darkThreshold(gray)) + shade,
+    ),
+  )
   const thick = tracePlan(gray, width, height, metersPerPixel, threshold)
   const dark = new Uint8Array(width * height)
   for (let i = 0; i < dark.length; i++) dark[i] = gray[i]! <= threshold ? 1 : 0

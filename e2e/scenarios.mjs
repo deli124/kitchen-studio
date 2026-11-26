@@ -127,6 +127,65 @@ export const scenarios = {
   },
 
   /** A plan somebody drew, empty: every room gets a use and its furniture, in a project of its own. */
+  /**
+   * A plan that is only a picture: thick outer walls broken at the windows and doors, and a
+   * partition drawn as one thin line. Read, scaled by a known length, and built.
+   */
+  async picture({ page, check }, base) {
+    await page.goto(base, { waitUntil: 'networkidle' })
+    await page.locator('[data-start=blank]').click()
+    await page.locator('dialog[open] button', { hasText: '创建' }).click()
+    await page.waitForURL(/\/project\//, { timeout: 90_000 })
+    await page.waitForSelector('[data-surface=icon-rail]', { timeout: 90_000 })
+    await sleep(6000)
+    const id = new URL(page.url()).pathname.split('/').pop()
+    // 10 mm a dot: 7 by 4 metres outside, walls 200 thick, two windows in the top wall, two doors
+    // in the bottom one, and a line three dots thin between the two rooms.
+    const png = await page.evaluate(async () => {
+      const canvas = document.createElement('canvas')
+      canvas.width = 1000
+      canvas.height = 800
+      const context = canvas.getContext('2d')
+      context.fillStyle = '#fff'
+      context.fillRect(0, 0, 1000, 800)
+      context.fillStyle = '#111'
+      const bars = [
+        [150, 200, 250, 220], [410, 200, 600, 220], [740, 200, 850, 220],
+        [150, 580, 300, 600], [390, 580, 650, 600], [740, 580, 850, 600],
+        [150, 200, 170, 600], [830, 200, 850, 600],
+        [500, 220, 503, 580],
+      ]
+      for (const [x0, y0, x1, y1] of bars) context.fillRect(x0, y0, x1 - x0, y1 - y0)
+      const blob = await new Promise((done) => canvas.toBlob(done, 'image/png'))
+      return [...new Uint8Array(await blob.arrayBuffer())]
+    })
+    await page.locator('[data-surface=icon-rail] button', { hasText: '户型' }).click()
+    await page.locator('[data-testid=plan-file]').setInputFiles({ name: 'flat.png', mimeType: 'image/png', buffer: Buffer.from(png) })
+    await page.waitForSelector('[data-testid=plan-picture]', { timeout: 20_000 })
+    // The scale: the two ends of the outer wall, 7 metres apart.
+    const box = await page.locator('[data-testid=plan-picture]').boundingBox()
+    const at = (x, y) => [box.x + (x / 1000) * box.width, box.y + (y / 800) * box.height]
+    await page.mouse.click(...at(150, 640))
+    await page.mouse.click(...at(850, 640))
+    await page.locator('[data-testid=plan-length]').fill('7000')
+    await page.waitForFunction(() => /\d/.test(document.querySelector('[data-testid=plan-found]')?.textContent ?? ''), null, { timeout: 20_000 })
+    const found = await page.locator('[data-testid=plan-found]').innerText()
+    check('the dialog says what it read: five walls, two doors, two windows', (found.match(/\d+/g) ?? []).join() === '5,2,2', found)
+    await page.screenshot({ path: join(OUT, 'picture-read.png') })
+    await page.locator('button', { hasText: '生成墙' }).click()
+    await sleep(8000)
+    const nodes = Object.values((await savedScene(page, id)).graph.nodes)
+    const count = (type) => nodes.filter((node) => node.type === type).length
+    const walls = nodes.filter((node) => node.type === 'wall')
+    check('the walls stand, each wall whole across its windows and doors', walls.length === 5, walls.length)
+    check('the thin line is a wall between the two rooms', walls.some((wall) => wall.thickness < 0.15 && Math.abs(Math.hypot(wall.end[0] - wall.start[0], wall.end[1] - wall.start[1]) - 3.7) < 0.2), walls.map((wall) => [wall.thickness, Math.hypot(wall.end[0] - wall.start[0], wall.end[1] - wall.start[1])]))
+    check('with two doors and two windows where the picture leaves the walls open', count('door') === 2 && count('window') === 2, [count('door'), count('window')])
+    check('and the two rooms between them are found', count('zone') === 2, count('zone'))
+    const long = walls.map((wall) => Math.hypot(wall.end[0] - wall.start[0], wall.end[1] - wall.start[1])).sort((a, b) => b - a)[0]
+    check('at the size the known length gives', Math.abs(long - 6.8) < 0.1, long)
+    await page.screenshot({ path: join(OUT, 'picture-built.png') })
+  },
+
   async auto({ page, check }, base) {
     const source = await newHome(page, base)
     // The same flat as it would have been drawn: walls, doors, windows and unnamed rooms.

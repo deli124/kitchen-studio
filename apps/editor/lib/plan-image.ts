@@ -1,4 +1,6 @@
-import { darkThreshold, type TracedWall, tracePlan } from '@kitchen/quote/plan-trace'
+import { readPlan } from '@kitchen/quote/plan-read'
+import type { TracedWall } from '@kitchen/quote/plan-trace'
+import { bridgeGaps } from '@kitchen/quote/room-finder'
 import { type GuideNode, generateId } from '@pascal-app/core'
 
 /** Wide enough to read a wall by, small enough to store and to trace in a moment. */
@@ -76,15 +78,28 @@ export function placedPlan({
   }
 }
 
+/**
+ * The walls of a plan's picture, as the dialog shows them and as they are then built: thick bars,
+ * hollow walls and thin partitions alike, and walls on one line joined across the windows and
+ * doors a picture leaves open, so that the rooms between them close.
+ */
+export function pictureWalls(
+  { gray, width, height }: GrayPlan,
+  metersPerPixel: number,
+  shade: number,
+): TracedWall[] {
+  return bridgeGaps(readPlan(gray, width, height, metersPerPixel, shade))
+}
+
 /** Walls, doors and windows of a plan picture, where that picture lies on the floor. */
 export function tracedNodes(
   guide: Pick<GuideNode, 'position' | 'rotation' | 'scale'>,
-  { gray, width, height }: GrayPlan,
+  plan: GrayPlan,
   ceiling: number,
   shade: number,
 ) {
+  const { width, height } = plan
   const metersPerPixel = (GUIDE_WIDTH * guide.scale) / width
-  const threshold = Math.min(235, Math.max(15, darkThreshold(gray) + shade))
   const angle = guide.rotation[1]
   const cos = Math.cos(angle)
   const sin = Math.sin(angle)
@@ -97,7 +112,7 @@ export function tracedNodes(
       round(guide.position[2] - dx * sin + dz * cos),
     ]
   }
-  return planNodes(tracePlan(gray, width, height, metersPerPixel, threshold), onFloor, ceiling)
+  return planNodes(pictureWalls(plan, metersPerPixel, shade), onFloor, ceiling)
 }
 
 /**

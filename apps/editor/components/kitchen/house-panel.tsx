@@ -149,6 +149,7 @@ export function HousePanel() {
         <input
           accept="image/*"
           className="hidden"
+          data-testid="plan-file"
           onChange={(event) => {
             const picked = event.currentTarget.files?.[0]
             event.currentTarget.value = ''

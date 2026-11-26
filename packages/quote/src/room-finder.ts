@@ -11,6 +11,7 @@ import {
 } from '@pascal-app/core'
 import { createMemoryScene } from './memory-scene'
 import type { TracedWall } from './plan-trace'
+import { unionOutline } from './rectilinear'
 import type { SceneGraphLike } from './types'
 
 // From walls to rooms, and from there to a scene, without the editor: what a plan read from a
@@ -26,6 +27,12 @@ export type FoundRoom = {
   area: number
   /** How much of the box round it the room fills: 1 for a rectangle, less for an L. */
   fill: number
+  /**
+   * The room as rectangles, largest first: the box itself for a room that nearly fills it, the
+   * two or three an L, a T or a U comes apart into otherwise. Odd corners too small to stand in
+   * are left out.
+   */
+  parts: { min: Point; max: Point }[]
 }
 
 /**
@@ -135,7 +142,7 @@ function segment(
   }
   const boxes = new Map<
     number,
-    { count: number; cMin: number; cMax: number; rMin: number; rMax: number }
+    { label: number; count: number; cMin: number; cMax: number; rMin: number; rMax: number }
   >()
   let outside = 0
   for (let at = 0; at < grid.length; at++) {
@@ -145,7 +152,7 @@ function segment(
     const c = at % cols
     const r = (at - c) / cols
     const box = boxes.get(label)
-    if (!box) boxes.set(label, { count: 1, cMin: c, cMax: c, rMin: r, rMax: r })
+    if (!box) boxes.set(label, { label, count: 1, cMin: c, cMax: c, rMin: r, rMax: r })
     else {
       box.count++
       if (c < box.cMin) box.cMin = c
@@ -162,16 +169,70 @@ function segment(
     if (area < 0.6) continue
     const min: Point = [round(x0 + found.cMin * cell), round(y0 + found.rMin * cell)]
     const max: Point = [round(x0 + (found.cMax + 1) * cell), round(y0 + (found.rMax + 1) * cell)]
-    rooms.push({
-      min,
-      max,
-      area: Math.round(area * 100) / 100,
-      fill: Math.round((area / ((max[0] - min[0]) * (max[1] - min[1]))) * 100) / 100,
-    })
+    const fill = Math.round((area / ((max[0] - min[0]) * (max[1] - min[1]))) * 100) / 100
+    const parts: FoundRoom['parts'] = []
+    if (fill >= RECTANGLE) parts.push({ min, max })
+    else {
+      const w = found.cMax - found.cMin + 1
+      const h = found.rMax - found.rMin + 1
+      const mask = new Uint8Array(w * h)
+      for (let r = 0; r < h; r++)
+        for (let c = 0; c < w; c++)
+          if (grid[(found.rMin + r) * cols + found.cMin + c] === found.label) mask[r * w + c] = 1
+      let covered = 0
+      while (parts.length < 4 && covered < found.count * 0.97) {
+        const part = largestBlock(mask, w, h)
+        const [pw, ph] = [(part.c1 - part.c0) * cell, (part.r1 - part.r0) * cell]
+        // Less than a place to stand: a notch in a wall, not part of the room's shape.
+        if (Math.min(pw, ph) < 0.6 || pw * ph < 0.8) break
+        for (let r = part.r0; r < part.r1; r++) mask.fill(0, r * w + part.c0, r * w + part.c1)
+        covered += (part.c1 - part.c0) * (part.r1 - part.r0)
+        parts.push({
+          min: [
+            round(x0 + (found.cMin + part.c0) * cell),
+            round(y0 + (found.rMin + part.r0) * cell),
+          ],
+          max: [
+            round(x0 + (found.cMin + part.c1) * cell),
+            round(y0 + (found.rMin + part.r1) * cell),
+          ],
+        })
+      }
+    }
+    rooms.push({ min, max, area: Math.round(area * 100) / 100, fill, parts })
   }
   // With no room found the walls do not close, and what is not outside is only the walls.
   const inside = rooms.length > 0 ? (grid.length - outside) * cell * cell : 0
   return { rooms, inside: Math.round(inside * 100) / 100 }
+}
+
+/** A room that fills this much of the box round it is taken for a rectangle with notches. */
+const RECTANGLE = 0.9
+
+/** The largest block of set cells, columns c0 up to c1 and rows r0 up to r1, the ends not in it. */
+function largestBlock(mask: Uint8Array, w: number, h: number) {
+  let best = { c0: 0, c1: 0, r0: 0, r1: 0 }
+  let most = 0
+  // For each row, how many set cells stand in each column up to it; then the widest stretch that
+  // is at least so high, for every height there is.
+  const high = new Int32Array(w + 1)
+  const stack: number[] = []
+  for (let r = 0; r < h; r++) {
+    for (let c = 0; c < w; c++) high[c] = mask[r * w + c] === 1 ? high[c]! + 1 : 0
+    stack.length = 0
+    for (let c = 0; c <= w; c++) {
+      while (stack.length > 0 && high[stack.at(-1)!]! >= high[c]!) {
+        const tall = high[stack.pop()!]!
+        const from = stack.length > 0 ? stack.at(-1)! + 1 : 0
+        if (tall * (c - from) > most) {
+          most = tall * (c - from)
+          best = { c0: from, c1: c, r0: r + 1 - tall, r1: r + 1 }
+        }
+      }
+      stack.push(c)
+    }
+  }
+  return best
 }
 
 /**
@@ -242,8 +303,8 @@ function flipped(wall: TracedWall, axis: 0 | 1): TracedWall {
 
 /**
  * A scene from walls: the walls with their doors and windows, and a room for every space they
- * close off, its outline on the middle lines of the walls round it. Rooms that are not near
- * enough to rectangles are left without an outline of their own and so are not furnished.
+ * close off, its outline on the middle lines of the walls round it. A room that is not near
+ * enough to a rectangle is outlined as the two or three rectangles it comes apart into.
  */
 export function planScene(walls: TracedWall[], ceiling = 2.7, seal = 0): SceneGraphLike {
   const scene = createMemoryScene()
@@ -319,23 +380,16 @@ export function planScene(walls: TracedWall[], ceiling = 2.7, seal = 0): SceneGr
   }
   let number = 0
   for (const room of findRooms(walls, 0.05, seal)) {
-    if (room.fill < 0.9) continue
-    const left = lineBeyond(0, room.min[0], -1, room.min[1], room.max[1])
-    const right = lineBeyond(0, room.max[0], 1, room.min[1], room.max[1])
-    const top = lineBeyond(1, room.min[1], -1, room.min[0], room.max[0])
-    const bottom = lineBeyond(1, room.max[1], 1, room.min[0], room.max[0])
-    add(
-      ZoneNode.parse({
-        name: `Room ${++number}`,
-        polygon: [
-          [left, top],
-          [right, top],
-          [right, bottom],
-          [left, bottom],
-        ],
-      }),
-      level.id,
-    )
+    const parts = room.parts.map(({ min, max }) => ({
+      x0: lineBeyond(0, min[0], -1, min[1], max[1]),
+      x1: lineBeyond(0, max[0], 1, min[1], max[1]),
+      z0: lineBeyond(1, min[1], -1, min[0], max[0]),
+      z1: lineBeyond(1, max[1], 1, min[0], max[0]),
+    }))
+    // All the parts where they make one outline; the largest alone where they do not.
+    const polygon = unionOutline(parts) ?? unionOutline(parts.slice(0, 1))
+    if (!polygon) continue
+    add(ZoneNode.parse({ name: `Room ${++number}`, polygon }), level.id)
   }
   return {
     nodes: scene.nodes as unknown as SceneGraphLike['nodes'],

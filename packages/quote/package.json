@@ -20,6 +20,8 @@
     "./xlsx-read": "./src/xlsx-read.ts",
     "./contract": "./src/contract.ts",
     "./plan-trace": "./src/plan-trace.ts",
+    "./plan-read": "./src/plan-read.ts",
+    "./room-finder": "./src/room-finder.ts",
     "./proposal": "./src/proposal.ts",
     "./types": "./src/types.ts"
   },
