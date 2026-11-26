@@ -1,7 +1,7 @@
 #AOCI-ROOT-MANIFEST: 1
 #Format-Version: cognition-volumes/v1
 #Locale: zh-CN
-#Project: kitchen-studio
-#Global-Invariants: -
+#Project: Kitchen Studio：面向哈萨克斯坦定制家具门店的厨房、衣柜与全屋设计报价应用（Pascal 编辑器的分支）。设计即出报价、图纸、开料、效果图与 720° 漫游、客户方案链接，并带施工队和供应商市场。
+#Global-Invariants: 自己的代码在 packages/quote 与 apps/editor，packages/core、viewer、nodes、editor 等是上游代码，未纳入本索引。进货价和毛利只给店主与服务端：给员工走 visiblePriceBook，给客户走 publicProposal。开账号后每家门店的数据各在自己的文件夹，身份只从会话 cookie 读，任何新接口都要在 scripts/accounts-e2e.ts 补越权检查。服务端路由和客户页只能用报价包的轻量子路径，引主入口会构建失败。报价包长度单位毫米，户型与漫游用米。界面文案四语（俄、哈、中、英）都要填。发布前跑 scripts/verify.sh；部署由用户本人执行 deploy/push.sh；只在本地提交，绝不推送到公开的上游 origin。命令前要把 .tools 和 node_modules 的 bin 加进 PATH。
 #Volume: id=meta kind=meta path=aoci.meta.txt format=meta-v1 depends=- state=enabled
 #Volume: id=code kind=code path=aoci.code.txt format=object-fras-v2 depends=meta state=enabled

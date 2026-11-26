@@ -72,11 +72,19 @@ Kitchen Studio：给哈萨克斯坦/中亚定制家具店用的设计 + 报价�
   许可是 FSL-1.1-MIT（源码可见，两年后转 MIT），不是严格意义的开源。装的是预发布版 v0.2.0-rc4，只核对了 SHA256，没验签名。
 - 装在哪：`.tools/aoci/aoci`（`.tools/` 已加进 `.gitignore`）。`aoci init --locale zh-CN --agent claude` 写了 `AGENTS.md` 末尾的 aoci 区块
   （`CLAUDE.md` 是它的软链接，所以对每个会话都生效）、`.mcp.json`（本机路径，不进 Git）、`aoci.txt` / `aoci.meta.txt` / `aoci.code.txt`、`.aoci/`。
-- 范围是用户两次确认的"整个仓库"：3580 个文件要写条目，约 73 轮、要读约 81 万行；估算索引 45.2 万 token，超过工具默认上限 40 万，
-  所以把预算调成了 46 万 / 50 万 / 56 万（`aoci scope budget show`）。我两次建议只索引自己的代码（约 230 个文件、2.6 万 token），用户都选了全部。
-- 现状：基线已建（`aoci scan`），条目 0，`authoring_required`。写条目只能通过 MCP 工具（`aoci_maintain` → `aoci_update_entry`），
-  而 MCP 服务要新开会话才会加载，所以要在新会话里建。可中断续跑：每轮落地后再调 `aoci_maintain` 就接着来。
-- 用法：`.tools/aoci/aoci --repo . status`、`doctor`、`verify`、`index agent guide --agent claude --json`。
+- **现状：索引已建好并对齐**（2026-11-26）。`aoci status` → 313 条、治理已对齐；`aoci check`、`aoci verify` 都通过。
+  `aoci.code.txt` 约 99 KB（三万多 token），根概览（项目是什么 + 全局约束）写在 `aoci.txt` 开头。
+- **范围是我们自己的代码，不是整个仓库。** 用户两次选过"整个仓库"（3580 个文件、约 73 轮、读 81 万行、索引 45 万 token），
+  条目为 0 时用户说"先把索引建好"，我就先建了自己的部分：`apps/editor`（不含 `public/`）、`packages/quote`、`deploy`、`e2e`、
+  `gpu-server`、`scripts`、根目录文件。上游的 `packages/{core,editor,viewer,nodes,mcp,cli,…}`、`wiki`、`skills`、`docs` 等
+  用 26 条 `upstream-<目录>` 排除规则挡在外面（`.aoci/config.json`）。要把某个上游包加回来：删掉对应规则，
+  `aoci scope activate`，再按下面的流程补条目。预算仍是 46 万 / 50 万 / 56 万。
+- **改了代码就要补索引**（`AGENTS.md` 的 aoci 区块对每个会话都有这条要求）。写条目只能走 MCP 工具：
+  `aoci_maintain`（给出缺失或过期的文件和 `code_plan.batch_id`）→ 每个文件写一行 → `aoci_update_entry` 整批提交，直到 `remaining` 为 0。
+  在本目录新开的会话会从 `.mcp.json` 直接拿到这些工具；没加载到的会话用 `node scripts/aoci-call.mjs <工具> [参数.json] [输出.json]`。
+- 条目格式踩过的上限：A 最多 6 项；R 只能是 `code:<路径>`，总长 ≤360 字符，重要度 1–4 的 ≤150 字节；F ≤160 字符；
+  S 只写"读代码推不出、写错会出事"的事实，否则 `S:-`；字段里不能有 `|`；E 规模字母必须等于工具给的 `expected_e`。
+- 用法：`.tools/aoci/aoci --repo . status`、`check`、`verify`、`doctor`。
 
 ## 方向（用户 2026-11-25 定的）
 
