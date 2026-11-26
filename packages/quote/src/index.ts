@@ -22,6 +22,7 @@ export {
   translate,
 } from './messages'
 export * from './nesting'
+export * from './plan-labels'
 export * from './plan-read'
 export * from './plan-trace'
 export * from './price-book'

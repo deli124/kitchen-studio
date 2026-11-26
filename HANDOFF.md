@@ -130,7 +130,15 @@ Kitchen Studio：给哈萨克斯坦/中亚定制家具店用的设计 + 报价�
   结果：112 个房间里单独找到且尺寸对的 46%，用途也对的 29%，21 套里没有一套全对。**今后以这个口径为准**，下一步见 `ROADMAP.md`。
   `readPlan`（加了 `shade` 参数）和 `bridgeGaps` 接进了"照户型图画"：`lib/plan-image.ts` 的 `pictureWalls()`，对话框预览和生成用同一个函数；
   报价包多了 `./plan-read`、`./room-finder` 两个子路径；浏览器场景多一个 `picture`。
-- **线上还是旧版**（2026-11-25 用 curl 核对过：静态文件和最新包不同，也没有 brotli）。
+  第三十一轮（2026-11-26）：**用图上的字读图；修全景拖不动。**
+  用户在线上（已是 `049602b`）发现"720° 全景"渲完拖不动：`TourViewer` 的内联样式写死了 `position: relative`，把渲染对话框传的
+  `absolute inset-0` 类名盖掉，查看器高度成了 0，看到的是底下画布上最后一个方向的方图。`PanoViewer` 现在收 `style`，对话框用样式定位；
+  慢场景 `tour` 开头加了单张全景的检查（铺满画面、拖动后画面变）。**教训：给 `TourViewer` / `PanoViewer` 定位只能用 `style`，类名不管用。**
+  `packages/quote/src/plan-labels.ts`：`labelSeal()`（封缝加宽到名字都落进房间）、`labelScale()`（按印的面积校比例）、
+  `labelPartitions()`（两个名字在一间就按面积补隔墙）、`labelUse()`（名字 → 用途）。只收标签，不管谁读的；基准里用 macOS 的文字识别。
+  逐房间检验：只看线条 46% 找对 / 29% 布置对，带字 63% / 60%，整套全对 3 / 21。应用里还没接（要服务器上的视觉模型，等用户同意）。
+  `readPlan` 里单根细线的两头截到所撞粗墙的中线。
+- **线上**：2026-11-26 用户已自己部署，`/api/health` 报的是 `049602b-202611260751`（用 curl 核对过）。之后的提交还没上线。
   网址 https://kitchen.3-65-33-24.sslip.io ，AWS 法兰克福 t3.micro。更新：用户自己运行 `bash deploy/push.sh`。
 
 ## AOCI-CODE（2026-11-26 用户要求必须用）

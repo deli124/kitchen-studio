@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo } from 'react'
+import { type CSSProperties, useMemo } from 'react'
 import { useT } from './lang'
 import { TourViewer } from './tour-viewer'
 
@@ -21,17 +21,24 @@ export function useTourWords() {
   )
 }
 
-/** One full turn of a room to look round in. */
+/**
+ * One full turn of a room to look round in. Where it lies is said in `style` when it is to cover
+ * something: the viewer sets its own position, which a class cannot override.
+ */
 export function PanoViewer({
   src,
   label,
   className = '',
+  style,
 }: {
   src: string
   label: string
   className?: string
+  style?: CSSProperties
 }) {
   const words = useTourWords()
   const stops = useMemo(() => [{ src, name: '', x: 0, z: 0, heading: 0 }], [src])
-  return <TourViewer className={className} label={label} stops={stops} words={words} />
+  return (
+    <TourViewer className={className} label={label} stops={stops} style={style} words={words} />
+  )
 }

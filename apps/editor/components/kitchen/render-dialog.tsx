@@ -450,7 +450,11 @@ export function RenderDialog({ projectId, onClose }: { projectId: string; onClos
             />
           )}
           {turn360 && (
-            <PanoViewer className="absolute inset-0" label={t('renderPano')} src={turn360} />
+            <PanoViewer
+              label={t('renderPano')}
+              src={turn360}
+              style={{ position: 'absolute', inset: 0 }}
+            />
           )}
           {tour && (
             <TourViewer

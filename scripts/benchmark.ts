@@ -17,6 +17,13 @@ import { join, resolve } from 'node:path'
 import type { AssetInput } from '@pascal-app/core'
 import { autoDesign, drawnRooms } from '../packages/quote/src/auto-design'
 import type { RoomKind } from '../packages/quote/src/home-plans'
+import {
+  labelPartitions,
+  labelScale,
+  labelSeal,
+  labelUse,
+  type PlanLabel,
+} from '../packages/quote/src/plan-labels'
 import { readPlan } from '../packages/quote/src/plan-read'
 import { darkThreshold, tracePlan } from '../packages/quote/src/plan-trace'
 import { DEFAULT_PROJECT_OPTIONS, SAMPLE_PRICE_BOOK } from '../packages/quote/src/price-book'
@@ -86,6 +93,35 @@ const read = (gray: Uint8Array, width: number, height: number, scale: number) =>
     ? tracePlan(gray, width, height, scale, darkThreshold(gray))
     : readPlan(gray, width, height, scale)
 
+type Held = { rooms: number; own: number; use: number; furnished: number }
+/** The printed rooms against the rooms of a design: `across` and `down` are the picture's size in metres. */
+function against(
+  rooms: { id: string; area: number; kind: RoomKind; polygon: [number, number][] }[],
+  done: string[],
+  printed: Label[],
+  across: number,
+  down: number,
+): Held {
+  const indoors = printed.filter((label) => label.kind !== 'outside')
+  const places = indoors.map((label) => ({
+    label,
+    room: rooms.find(({ polygon }) => within(polygon, label.x * across, label.y * down)),
+  }))
+  const own = places.filter(
+    ({ label, room }) =>
+      room !== undefined &&
+      places.filter((other) => other.room === room).length === 1 &&
+      Math.abs(room.area - label.area) <= label.area * 0.25,
+  )
+  const use = own.filter(({ label, room }) => MEANS[label.kind]?.includes(room!.kind))
+  return {
+    rooms: indoors.length,
+    own: own.length,
+    use: use.length,
+    furnished: use.filter(({ room }) => done.includes(room!.id)).length,
+  }
+}
+
 type Row = Plan & {
   /** Half the plans are looked at while the readers are worked on; the other half only to check. */
   set: 'dev' | 'held'
@@ -101,7 +137,13 @@ type Row = Plan & {
    * found on their own at their size, how many of those were taken for what they are, and how
    * many of those were furnished.
    */
-  printed: { rooms: number; own: number; use: number; furnished: number } | null
+  printed: Held | null
+  /**
+   * The same again with the print put to use in the reading itself: the scale from the printed
+   * areas, each room's use from its name, and a wall put in where two names stand in one room.
+   * `use` then says little, since the use is the name's; `own` and `furnished` say the most.
+   */
+  withPrint: (Held & { priced: boolean }) | null
   note: string
 }
 const rows: Row[] = []
@@ -133,6 +175,7 @@ for (const plan of plans) {
     total: 0,
     ok: { walls: false, rooms: false, area: false, furnished: false, all: false },
     printed: null,
+    withPrint: null,
     note: '',
   }
   try {
@@ -182,30 +225,91 @@ for (const plan of plans) {
         names,
       )
       row.furnished = design.done.length
-      const printed = (labels[String(plan.id)] ?? []).filter((label) => label.kind !== 'outside')
+      const printed = labels[String(plan.id)] ?? []
       if (printed.length > 0) {
-        const zones = drawn.map((room) => ({
-          room,
-          polygon: scene.nodes[room.id]!.polygon as [number, number][],
-        }))
-        const places = printed.map((label) => ({
-          label,
-          zone: zones.find(({ polygon }) =>
-            within(polygon, label.x * width * scale, label.y * height * scale),
-          ),
-        }))
-        const own = places.filter(
-          ({ label, zone }) =>
-            zone !== undefined &&
-            places.filter((other) => other.zone === zone).length === 1 &&
-            Math.abs(zone.room.area - label.area) <= label.area * 0.25,
+        const outlined = (
+          from: typeof scene,
+          list: typeof drawn,
+          kind?: Record<string, RoomKind>,
+        ) =>
+          list.map((room) => ({
+            id: room.id,
+            area: room.area,
+            kind: kind?.[room.id] ?? room.kind,
+            polygon: from.nodes[room.id]!.polygon as [number, number][],
+          }))
+        row.printed = against(
+          outlined(scene, drawn),
+          design.done,
+          printed,
+          width * scale,
+          height * scale,
         )
-        const use = own.filter(({ label, zone }) => MEANS[label.kind]?.includes(zone!.room.kind))
-        row.printed = {
-          rooms: printed.length,
-          own: own.length,
-          use: use.length,
-          furnished: use.filter(({ zone }) => design.done.includes(zone!.room.id)).length,
+        // Once more, reading the plan with its print. The scale first, then the walls again at
+        // that scale, then the walls that two names in one room say are missing.
+        const placed = (by: number): PlanLabel[] =>
+          printed.map((label) => ({
+            kind: label.kind as PlanLabel['kind'],
+            area: label.area,
+            at: [label.x * width * by, label.y * height * by],
+          }))
+        // The cracks are closed as wide as it takes for the names to stand inside rooms, and the
+        // scale is set again until the rooms come to their printed areas.
+        let by = scale
+        let lines = walls
+        let seal = SEAL
+        for (let round = 0; round < 3; round++) {
+          seal = labelSeal((width) => findRooms(lines, 0.05, width), placed(by))
+          const factor = labelScale(findRooms(lines, 0.05, seal), placed(by))
+          if (Math.abs(factor - 1) <= 0.03) break
+          by *= factor
+          lines = bridgeGaps(read(gray, width, height, by))
+        }
+        const all = [...lines, ...labelPartitions(findRooms(lines, 0.05, seal), placed(by))]
+        const scene2 = planScene(all, 2.7, seal)
+        const drawn2 = drawnRooms(scene2)
+        const named = placed(by).filter((label) => label.kind !== 'outside')
+        const uses = Object.fromEntries(
+          drawn2.map((room) => {
+            const polygon = scene2.nodes[room.id]!.polygon as [number, number][]
+            const own = named.filter((label) => within(polygon, label.at[0], label.at[1]))
+            return [room.id, (own.length === 1 ? labelUse(own[0]!) : null) ?? room.kind]
+          }),
+        )
+        const design2 = autoDesign(scene2, uses, assets, names)
+        const priced =
+          design2.done.length > 0 &&
+          !buildQuote(design2.graph, SAMPLE_PRICE_BOOK, DEFAULT_PROJECT_OPTIONS).hasErrors
+        row.withPrint = {
+          ...against(
+            outlined(scene2, drawn2, uses),
+            design2.done,
+            printed,
+            width * by,
+            height * by,
+          ),
+          priced,
+        }
+        if (process.env.BENCH_DUMP) {
+          writeFileSync(
+            join(out, 'gray', `${plan.id}.print.walls.json`),
+            JSON.stringify({ metersPerPixel: by, width, height, walls: all }),
+          )
+          writeFileSync(
+            join(out, 'gray', `${plan.id}.print.design.json`),
+            JSON.stringify({
+              rooms: drawn2.map((room) => ({
+                ...room,
+                kind: uses[room.id],
+                polygon: scene2.nodes[room.id]?.polygon,
+                done: design2.done.includes(room.id),
+                skipped: design2.skipped.find((skip) => skip.id === room.id)?.reason,
+              })),
+              items: Object.values(design2.graph.nodes)
+                .filter((node) => node.type === 'item' || node.type === 'cabinet')
+                .map((node) => node.position),
+            }),
+          )
         }
       }
       // And what became of it: every room's outline, its use, and where the furniture stands.
@@ -249,10 +353,14 @@ const dev = rows.filter((row) => row.set === 'dev')
 const held = rows.filter((row) => row.set === 'held')
 const stage = (name: string, pick: (row: Row) => boolean) =>
   `| ${name} | ${share(pick, dev)} | ${share(pick, held)} | ${share(pick)} |`
-const printedStage = (name: string, what: 'own' | 'use' | 'furnished') => {
+const printedStage = (
+  name: string,
+  what: 'own' | 'use' | 'furnished',
+  from: 'printed' | 'withPrint' = 'printed',
+) => {
   const of = (list: Row[]) => {
-    const rooms = list.reduce((sum, row) => sum + (row.printed?.rooms ?? 0), 0)
-    const right = list.reduce((sum, row) => sum + (row.printed?.[what] ?? 0), 0)
+    const rooms = list.reduce((sum, row) => sum + (row[from]?.rooms ?? 0), 0)
+    const right = list.reduce((sum, row) => sum + (row[from]?.[what] ?? 0), 0)
     return `${right} / ${rooms} (${rooms > 0 ? Math.round((right / rooms) * 100) : 0}%)`
   }
   return `| ${name} | ${of(dev)} | ${of(held)} | ${of(rows)} |`
@@ -260,6 +368,9 @@ const printedStage = (name: string, what: 'own' | 'use' | 'furnished') => {
 /** Nothing to do by hand, held to the plan's own print: every room right, furnished and priced. */
 const whole = (row: Row) =>
   row.printed !== null && row.printed.furnished === row.printed.rooms && row.total > 0
+const wholeWithPrint = (row: Row) =>
+  row.withPrint !== null && row.withPrint.furnished === row.withPrint.rooms && row.withPrint.priced
+const labelled = (list: Row[]) => list.filter((row) => row.printed)
 const lines = [
   `# Benchmark: ${rows.length} floor plans from developers' catalogues`,
   '',
@@ -302,14 +413,25 @@ const lines = [
     rows.filter((row) => row.printed),
   )}** |`,
   '',
-  '| plan | set | city | rooms | area | walls | found | area found | rectangles | furnished | walls | rooms | area | furnished | printed: own / use / furnished of | note |',
-  '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|',
+  '## Room by room, reading the print as well',
+  '',
+  'The same plans with what is printed on them put to use in the reading: the scale from the printed areas, each room taken for what its name says, and a wall put in where two names stand in one room. The print is then both what is read and what is checked against, so the use is right wherever the room is; what this table says is how many rooms come out on their own, at their size, and furnished.',
+  '',
+  '| of the printed rooms | worked with | held back | all |',
+  '|---|---|---|---|',
+  printedStage('found on its own, at its size (within a quarter)', 'own', 'withPrint'),
+  printedStage('and taken for what its name says', 'use', 'withPrint'),
+  printedStage('and furnished', 'furnished', 'withPrint'),
+  `| **plans with every printed room so, and priced** | **${share(wholeWithPrint, labelled(dev))}** | **${share(wholeWithPrint, labelled(held))}** | **${share(wholeWithPrint, labelled(rows))}** |`,
+  '',
+  '| plan | set | city | rooms | area | walls | found | area found | rectangles | furnished | walls | rooms | area | furnished | printed: own / use / furnished of | with the print | note |',
+  '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|',
   ...rows.map(
     (row) =>
-      `| ${row.id} | ${row.set} | ${row.city} | ${row.rooms} | ${row.area} | ${row.walls} | ${row.found} | ${row.foundArea} | ${row.rect} | ${row.furnished} | ${mark(row.ok.walls)} | ${mark(row.ok.rooms)} | ${mark(row.ok.area)} | ${mark(row.ok.furnished)} | ${row.printed ? `${row.printed.own} / ${row.printed.use} / ${row.printed.furnished} of ${row.printed.rooms}` : ''} | ${row.note} |`,
+      `| ${row.id} | ${row.set} | ${row.city} | ${row.rooms} | ${row.area} | ${row.walls} | ${row.found} | ${row.foundArea} | ${row.rect} | ${row.furnished} | ${mark(row.ok.walls)} | ${mark(row.ok.rooms)} | ${mark(row.ok.area)} | ${mark(row.ok.furnished)} | ${row.printed ? `${row.printed.own} / ${row.printed.use} / ${row.printed.furnished} of ${row.printed.rooms}` : ''} | ${row.withPrint ? `${row.withPrint.own} / ${row.withPrint.use} / ${row.withPrint.furnished}` : ''} | ${row.note} |`,
   ),
   '',
 ]
 writeFileSync(join(out, 'result.md'), lines.join('\n'))
 writeFileSync(join(out, 'result.json'), JSON.stringify(rows, null, 1))
-console.log(lines.slice(5, 29).join('\n'))
+console.log(lines.slice(5, 40).join('\n'))

@@ -189,5 +189,21 @@ export function readPlan(
       }
     }
   }
-  return kept
+  // A thin line is dark right through the bar it runs into, and so is read to the bar's far
+  // face: it ends on the bar's middle line, as walls that meet do.
+  return kept.map((wall) => {
+    if (!single.includes(wall)) return wall
+    const flat = level(wall)
+    const along = flat ? 0 : 1
+    const ended = (point: Point): Point => {
+      const bar = thick.find(
+        (other) => level(other) !== flat && away(point, other) < other.thickness / 2 + 0.03,
+      )
+      if (!bar) return point
+      const moved: Point = [...point]
+      moved[along] = bar.start[along]
+      return moved
+    }
+    return { ...wall, start: ended(wall.start), end: ended(wall.end) }
+  })
 }

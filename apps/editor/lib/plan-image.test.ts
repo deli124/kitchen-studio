@@ -28,7 +28,7 @@ describe('traced plan on the floor', () => {
 })
 
 describe('a room photographed off a plan', () => {
-  // 20 mm a pixel. A room 6 m by 4 m in bars 0.2 m thick; the top wall is drawn in two parts
+  // 20 mm a pixel. A room 6 m by 4.2 m in bars 0.2 m thick; the top wall is drawn in two parts
   // with a window's 1.6 m between them, and a thin line divides the room from wall to wall.
   const width = 500
   const height = 400
@@ -55,7 +55,8 @@ describe('a room photographed off a plan', () => {
     expect(openings[0]!.width).toBeCloseTo(1.6, 1)
     const partition = walls.find((wall) => wall.thickness < 0.15)!
     expect(partition.start[0]).toBeCloseTo(6.62, 1)
-    expect(Math.abs(partition.end[1] - partition.start[1])).toBeGreaterThan(3.5)
+    // From the middle of the top wall to the middle of the bottom one, not to their far faces.
+    expect(Math.abs(partition.end[1] - partition.start[1])).toBeCloseTo(4, 1)
   })
 
   test('the shade moves what counts as drawn', () => {
