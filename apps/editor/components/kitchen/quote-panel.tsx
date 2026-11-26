@@ -27,6 +27,7 @@ import {
 import { useParams } from 'next/navigation'
 import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import { ArDialog } from './ar-dialog'
+import { BudgetBox } from './budget-box'
 import { FinishPicker } from './finish-picker'
 import { useT } from './lang'
 import { useLiveQuote } from './live-quote'
@@ -130,6 +131,7 @@ export function QuotePanel() {
             </div>
           )}
         </div>
+        <BudgetBox />
         <button
           className={`${ACTION} border-transparent bg-primary text-primary-foreground hover:bg-primary/90`}
           disabled={quote.hasErrors}

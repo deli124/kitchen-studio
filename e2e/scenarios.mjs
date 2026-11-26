@@ -52,6 +52,39 @@ export const scenarios = {
     )
   },
 
+  /** A customer's budget: held against the price, and what it buys found from the price list. */
+  async budget({ page, check }, base) {
+    const id = await newKitchen(page, base)
+    await quotePanel(page)
+    const total = number(await page.locator('[data-testid=quote-total]').innerText())
+    const state = () => page.locator('[data-testid=budget-state]').getAttribute('data-over')
+    const budget = Math.round(total * 1.3)
+    await page.locator('[data-testid=budget-input]').fill(String(budget))
+    await sleep(800)
+    check('a budget above the price is within', (await state()) === 'false')
+    await page.locator('[data-testid=budget-fit]').click()
+    await page.waitForSelector('[data-testid=budget-result]', { timeout: 20_000 })
+    const offered = number(await page.locator('[data-testid=budget-total]').innerText())
+    check('better materials are offered for the money', offered > total && offered <= budget, [total, offered, budget])
+    await page.locator('[data-testid=budget-apply]').click()
+    await sleep(2500)
+    const after = number(await page.locator('[data-testid=quote-total]').innerText())
+    check('taking the offer brings the price to what was said', after === offered, [after, offered])
+    check('and it is still within the budget', (await state()) === 'false')
+    const saved = await page.evaluate(
+      (id) => fetch(`/api/kitchen/options/${id}`, { cache: 'no-store' }).then((r) => r.json()),
+      id,
+    )
+    check('the budget is kept with the project', JSON.stringify(saved).includes(`"budget":${budget}`), saved)
+    await page.locator('[data-testid=budget-input]').fill(String(Math.round(total * 0.5)))
+    await sleep(800)
+    check('a budget below the price says how much over', (await state()) === 'true')
+    await page.locator('[data-testid=budget-fit]').click()
+    await page.waitForSelector('[data-testid=budget-result]', { timeout: 20_000 })
+    const fits = await page.locator('[data-testid=budget-result]').getAttribute('data-fits')
+    check('and that nothing in the price list reaches it', fits === 'false', fits)
+  },
+
   /** The builders' drawings of a flat: the three sheets, their settings and the CAD file. */
   async drawings({ page, context, check }, base) {
     const id = await newHome(page, base)

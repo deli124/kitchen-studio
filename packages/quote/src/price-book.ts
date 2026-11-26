@@ -363,6 +363,8 @@ export const ProjectOptionsSchema = z.object({
     .default({ ceilingDrop: 100, border: false, lightSpacing: 1200 }),
   /** What a finished kitchen really took, by quote line, to check the estimate against. */
   actual: z.record(z.string().max(40), z.number().finite().min(0).max(1e9)).default({}),
+  /** What the customer means to spend, for the quote to be held against. 0: nothing was said. */
+  budget: money.default(0),
 })
 export type ProjectOptions = z.infer<typeof ProjectOptionsSchema>
 
@@ -380,4 +382,5 @@ export const DEFAULT_PROJECT_OPTIONS: ProjectOptions = {
   works: { enabled: false },
   site: { ceilingDrop: 100, border: false, lightSpacing: 1200 },
   actual: {},
+  budget: 0,
 }

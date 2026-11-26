@@ -1,7 +1,7 @@
 {
   "version": 1,
   "created_at": "2026-11-26T01:53:58Z",
-  "updated_at": "2026-11-26T02:34:05Z",
+  "updated_at": "2026-11-26T02:45:26Z",
   "files": {
     ".claude/settings.json": {
       "role": "index",
@@ -107,9 +107,9 @@
     },
     "HANDOFF.md": {
       "role": "index",
-      "sha256": "e92608931087a95bc7484ad7bbfb0b5189eac770005cafc1e4b9c0910f10b2e8",
-      "size": 18534,
-      "normalized_sha256": "e92608931087a95bc7484ad7bbfb0b5189eac770005cafc1e4b9c0910f10b2e8"
+      "sha256": "217c6d95c2ed2e92e07b758dd05e1496309eac8b8580c4912efa1bc833a95c67",
+      "size": 20537,
+      "normalized_sha256": "217c6d95c2ed2e92e07b758dd05e1496309eac8b8580c4912efa1bc833a95c67"
     },
     "LICENSE": {
       "role": "index",
@@ -119,9 +119,9 @@
     },
     "README-KITCHEN.md": {
       "role": "index",
-      "sha256": "9bf0f1163a98cda12b40445f31e4aacbe304c3029f8226e332cff02895bebdc4",
-      "size": 23577,
-      "normalized_sha256": "9bf0f1163a98cda12b40445f31e4aacbe304c3029f8226e332cff02895bebdc4"
+      "sha256": "65759b66b2cb4823ffcd45ef4259b2200a5a620e52e51ef97628756bb2fdfa13",
+      "size": 24148,
+      "normalized_sha256": "65759b66b2cb4823ffcd45ef4259b2200a5a620e52e51ef97628756bb2fdfa13"
     },
     "README.md": {
       "role": "index",
@@ -155,9 +155,9 @@
     },
     "aoci.code.txt": {
       "role": "index",
-      "sha256": "04b369ecd0d1b06d0ec081e0e15ee9b2687121a53fdc34b5bd0f11eab7df47db",
-      "size": 101961,
-      "normalized_sha256": "04b369ecd0d1b06d0ec081e0e15ee9b2687121a53fdc34b5bd0f11eab7df47db"
+      "sha256": "fa55a73604f5ddb26f82cace02808496897c64e168e1a822eb8d182ae2f9d614",
+      "size": 103344,
+      "normalized_sha256": "fa55a73604f5ddb26f82cace02808496897c64e168e1a822eb8d182ae2f9d614"
     },
     "aoci.meta.txt": {
       "role": "index",
@@ -720,6 +720,12 @@
       "size": 2102,
       "normalized_sha256": "3040a454f548aa88b128df19d9e0c62f59850e04869df0476c0823fe46dda4fc"
     },
+    "apps/editor/components/kitchen/budget-box.tsx": {
+      "role": "index",
+      "sha256": "4ee1f0c6376d3e53a933323edeca6834045af7acc5155bddeae0fb4fc0920e69",
+      "size": 4710,
+      "normalized_sha256": "4ee1f0c6376d3e53a933323edeca6834045af7acc5155bddeae0fb4fc0920e69"
+    },
     "apps/editor/components/kitchen/cabinet-panel.tsx": {
       "role": "index",
       "sha256": "ba9a02ace0e6f19ccf3b21ce49da4218f6e86771bfcbbbe1c2b2c058410f1f01",
@@ -884,9 +890,9 @@
     },
     "apps/editor/components/kitchen/quote-panel.tsx": {
       "role": "index",
-      "sha256": "55bdb370273cf932e3c411702d0ad6c39aaab73484fe8bc0fe01c541f5e38bfc",
-      "size": 23267,
-      "normalized_sha256": "55bdb370273cf932e3c411702d0ad6c39aaab73484fe8bc0fe01c541f5e38bfc"
+      "sha256": "08c297ce65f2b8e961acde7968789571e099870ed00072539234dc977635eae3",
+      "size": 23330,
+      "normalized_sha256": "08c297ce65f2b8e961acde7968789571e099870ed00072539234dc977635eae3"
     },
     "apps/editor/components/kitchen/quote-sheet.tsx": {
       "role": "index",
@@ -1663,9 +1669,9 @@
     },
     "e2e/scenarios.mjs": {
       "role": "index",
-      "sha256": "ec63f439e490e9487f0d3da96b1c8490705f70bb212617283edc21da95cf45b4",
-      "size": 16186,
-      "normalized_sha256": "ec63f439e490e9487f0d3da96b1c8490705f70bb212617283edc21da95cf45b4"
+      "sha256": "9e268290b4ecf5d17339acf9060de9fee497acfe9092d65100d6dff6f9fc8805",
+      "size": 18268,
+      "normalized_sha256": "9e268290b4ecf5d17339acf9060de9fee497acfe9092d65100d6dff6f9fc8805"
     },
     "gemini-extension.json": {
       "role": "index",
@@ -1720,6 +1726,18 @@
       "sha256": "11ecc3e6617e937e303b15e5a4cc7c4e2aee7bd8b192310955da63a1df8c15ad",
       "size": 1083,
       "normalized_sha256": "11ecc3e6617e937e303b15e5a4cc7c4e2aee7bd8b192310955da63a1df8c15ad"
+    },
+    "packages/quote/src/budget.test.ts": {
+      "role": "observe",
+      "sha256": "19417d784ac4038f043dc84c154a8b02277754147665c7c149504f0569e33e31",
+      "size": 2830,
+      "normalized_sha256": "19417d784ac4038f043dc84c154a8b02277754147665c7c149504f0569e33e31"
+    },
+    "packages/quote/src/budget.ts": {
+      "role": "index",
+      "sha256": "9cb32630ae472deadb28f44ac351d1eed1d3897388dc5ff04b158c10e31c0719",
+      "size": 5639,
+      "normalized_sha256": "9cb32630ae472deadb28f44ac351d1eed1d3897388dc5ff04b158c10e31c0719"
     },
     "packages/quote/src/cabinet-edit.test.ts": {
       "role": "observe",
@@ -1807,9 +1825,9 @@
     },
     "packages/quote/src/index.ts": {
       "role": "index",
-      "sha256": "251a7000b17f682b201954e468fb7e05f5e7d99813869db18bb1a8da3a306dca",
-      "size": 685,
-      "normalized_sha256": "251a7000b17f682b201954e468fb7e05f5e7d99813869db18bb1a8da3a306dca"
+      "sha256": "1c08213346dc4b9f6ab736b2fff95804a1f8437a55966ba35e9baec547d85c7e",
+      "size": 710,
+      "normalized_sha256": "1c08213346dc4b9f6ab736b2fff95804a1f8437a55966ba35e9baec547d85c7e"
     },
     "packages/quote/src/layout.ts": {
       "role": "index",
@@ -1831,9 +1849,9 @@
     },
     "packages/quote/src/messages.ts": {
       "role": "index",
-      "sha256": "037095a46a5c04fd0f2366fb1f43656bc6826ace807f2469b22b7b95dfac8dd3",
-      "size": 115461,
-      "normalized_sha256": "037095a46a5c04fd0f2366fb1f43656bc6826ace807f2469b22b7b95dfac8dd3"
+      "sha256": "c289cb724160cbbec1ccf5fe5e371bdac0e3f05c57aefadf83e796278c91f04f",
+      "size": 117183,
+      "normalized_sha256": "c289cb724160cbbec1ccf5fe5e371bdac0e3f05c57aefadf83e796278c91f04f"
     },
     "packages/quote/src/nesting.test.ts": {
       "role": "observe",
@@ -1861,9 +1879,9 @@
     },
     "packages/quote/src/price-book.ts": {
       "role": "index",
-      "sha256": "564210d89c1d6b1345cabc63ecd249be894b9cb0e2d9ea96d8b31de03fe13299",
-      "size": 11343,
-      "normalized_sha256": "564210d89c1d6b1345cabc63ecd249be894b9cb0e2d9ea96d8b31de03fe13299"
+      "sha256": "088ca8755daf72d806d1b08b7979fa73d2955d35a7171b55e66967ee8391f161",
+      "size": 11482,
+      "normalized_sha256": "088ca8755daf72d806d1b08b7979fa73d2955d35a7171b55e66967ee8391f161"
     },
     "packages/quote/src/price-sheet.test.ts": {
       "role": "observe",
