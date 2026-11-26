@@ -523,4 +523,4 @@ plans.json[FQ5L]: F:基准集的 48 套户型：编号、城市、楼盘、目�
 sources.json[FQ6T]: F:基准集的来源清单：哪些楼盘目录页上的哪些户型 | R:code:scripts/benchmark-fetch.py,code:benchmark/plans.json | A:- | S:图片是开发商的宣传材料，只取到本机当测试输入，不进 Git、不对外展示
 
 ===/<repository>/apps/editor/app/api/kitchen/plan-print/===
-route.ts[EA5T]: F:读户型图上的字：GET 报告是否配了密钥，POST 收一张 JPEG 返回图上印的房间 | R:code:apps/editor/lib/plan-print-server.ts,code:apps/editor/lib/scene-api-security.ts | A:GET /api/kitchen/plan-print,POST /api/kitchen/plan-print | S:没配密钥 503，当天读满 429；只有登录的门店成员能调，每次调用花的是服务器主人的钱；每次读完在日志里记模型和输入输出的 token 数
+route.ts[EA5T]: F:读户型图上的字：GET 报告是否配了密钥，POST 收一张 JPEG 返回图上印的房间 | R:code:apps/editor/lib/plan-print-server.ts,code:apps/editor/lib/scene-api-security.ts | A:GET /api/kitchen/plan-print,POST /api/kitchen/plan-print | S:没配密钥时 POST 回 404（不算服务器出错），当天读满 429；只有登录的门店成员能调，每次调用花的是服务器主人的钱；每次读完在日志里记模型和输入输出的 token 数

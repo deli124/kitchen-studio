@@ -17,7 +17,8 @@ export async function POST(request: NextRequest) {
   const guard = guardSceneApiRequest(request)
   if (guard) return guard
   const reader = printReader()
-  if (!reader) return sceneApiJson(request, { error: 'not_configured' }, { status: 503 })
+  // Not a fault of the server: there is simply no reader here, as GET says.
+  if (!reader) return sceneApiJson(request, { error: 'not_configured' }, { status: 404 })
   if (Number(request.headers.get('content-length')) > MAX_PRINT_BYTES)
     return sceneApiJson(request, { error: 'too_large' }, { status: 413 })
   const bytes = new Uint8Array(await request.arrayBuffer())

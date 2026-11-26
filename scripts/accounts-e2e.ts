@@ -631,7 +631,7 @@ try {
         available: boolean
       }
     ).available === false &&
-      (await call(staffA, 'POST', '/api/kitchen/plan-print', jpeg)).status === 503,
+      (await call(staffA, 'POST', '/api/kitchen/plan-print', jpeg)).status === 404,
   )
   for (const [name, change] of [
     ['a brand too long', { brands: { hinge: 'x'.repeat(81) } }],

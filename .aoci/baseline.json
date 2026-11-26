@@ -1,7 +1,7 @@
 {
   "version": 1,
   "created_at": "2026-11-26T01:53:58Z",
-  "updated_at": "2026-11-26T18:51:49Z",
+  "updated_at": "2026-11-26T18:56:58Z",
   "files": {
     ".claude/settings.json": {
       "role": "index",
@@ -161,9 +161,9 @@
     },
     "aoci.code.txt": {
       "role": "index",
-      "sha256": "8b1f91709e32a09515eb579c9384bdbccb59a3cf9b26611b12f5f155bce77b64",
-      "size": 126101,
-      "normalized_sha256": "8b1f91709e32a09515eb579c9384bdbccb59a3cf9b26611b12f5f155bce77b64"
+      "sha256": "eff7c8f5172557ebb2790570bdf12f876900ba016fad74474215a76db62580e6",
+      "size": 126140,
+      "normalized_sha256": "eff7c8f5172557ebb2790570bdf12f876900ba016fad74474215a76db62580e6"
     },
     "aoci.meta.txt": {
       "role": "index",
@@ -443,9 +443,9 @@
     },
     "apps/editor/app/api/kitchen/plan-print/route.ts": {
       "role": "index",
-      "sha256": "f53cc4463dff42e739e8a3827b9d3f89d7a73c72a2430d87651908a49904aae3",
-      "size": 1778,
-      "normalized_sha256": "f53cc4463dff42e739e8a3827b9d3f89d7a73c72a2430d87651908a49904aae3"
+      "sha256": "c0fd6a635dfb6614fedb6241ba18380898a6a906ce95378c0114532c94903721",
+      "size": 1855,
+      "normalized_sha256": "c0fd6a635dfb6614fedb6241ba18380898a6a906ce95378c0114532c94903721"
     },
     "apps/editor/app/api/kitchen/plans/[name]/route.ts": {
       "role": "index",
@@ -2209,9 +2209,9 @@
     },
     "scripts/accounts-e2e.ts": {
       "role": "index",
-      "sha256": "93b2a4aab82783fd1c890fbb097a7ed66c2712232f98135a5846b9024d0e6181",
+      "sha256": "b16b7872dac1547f2d8fd730659730cf28e7940be0ca34ef8eaf291a9e103889",
       "size": 58336,
-      "normalized_sha256": "93b2a4aab82783fd1c890fbb097a7ed66c2712232f98135a5846b9024d0e6181"
+      "normalized_sha256": "b16b7872dac1547f2d8fd730659730cf28e7940be0ca34ef8eaf291a9e103889"
     },
     "scripts/accounts.ts": {
       "role": "index",
