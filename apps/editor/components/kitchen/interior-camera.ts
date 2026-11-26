@@ -1,4 +1,11 @@
-import { inPolygon, isUpper, roomsOf, type SceneGraphLike, type SceneNode } from '@kitchen/quote'
+import {
+  inPolygon,
+  isUpper,
+  roomsOf,
+  roomZones,
+  type SceneGraphLike,
+  type SceneNode,
+} from '@kitchen/quote'
 
 export type InteriorView = {
   /** More than one room: seen from above, as a whole. */
@@ -174,9 +181,7 @@ export function interiorView(graph: SceneGraphLike, roomIndex?: number): Interio
   const rooms = roomChoices(graph)
   const home = rooms.length > 1
   const index = roomIndex ?? rooms[0]?.index
-  const zone = home
-    ? Object.values(graph.nodes).filter((n) => n.type === 'zone' && n.visible !== false)[index ?? 0]
-    : undefined
+  const zone = home ? roomZones(graph)[index ?? 0] : undefined
   const within = (point: Point) => !zone || inPolygon(point, zone.polygon as Point[])
   const everything = Object.values(graph.nodes)
   const all = zone

@@ -15,12 +15,23 @@ if [ -f "$HERE/deploy/target.env" ] && [ -z "${SERVER:-}" ]; then . "$HERE/deplo
 IP="${SERVER#*@}"
 DOMAIN="${DOMAIN:-kitchen.${IP//./-}.sslip.io}"
 
+# Nothing goes to the server that does not pass its own checks. SKIP_CHECK=1 for an emergency.
+[ -n "${SKIP_CHECK:-}" ] || bash "$HERE/scripts/check.sh"
 bash "$HERE/deploy/build.sh"
 echo "==> Upload to $SERVER"
 scp -q -i "$KEY" -o StrictHostKeyChecking=accept-new "$HERE/deploy/out/kitchen-app.tar.gz" "$HERE/deploy/out/kitchen-tools.tar.gz" "$SERVER:/tmp/"
 echo "==> Set up and start"
 ssh -i "$KEY" "$SERVER" "DOMAIN='$DOMAIN' bash -s" < "$HERE/deploy/server-setup.sh"
 printf 'SERVER=%q\nKEY=%q\nDOMAIN=%q\n' "$SERVER" "$KEY" "$DOMAIN" > "$HERE/deploy/target.env"
+# What is live must be what was just built, not what was there before.
+BUILT="$(cat "$HERE/deploy/out/BUILD")"
+LIVE=""
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+  LIVE="$(curl -fsS -m 10 "https://$DOMAIN/api/health" 2>/dev/null | sed -n 's/.*"build":"\([^"]*\)".*/\1/p')"
+  [ "$LIVE" = "$BUILT" ] && break
+  sleep 3
+done
+if [ "$LIVE" = "$BUILT" ]; then echo "==> Live: $LIVE"; else echo "!! The site answers with build '${LIVE:-none}', not '$BUILT'. The old version may still be running."; fi
 cat <<NEXT
 
 Done: https://$DOMAIN   (the first visit can take half a minute while Caddy gets the certificate)

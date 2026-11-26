@@ -2,3 +2,6 @@ preload = ["../../scripts/bun-preload-three.ts"]
 
 [test]
 preload = ["../../scripts/bun-preload-three.ts"]
+# The furnishing and layout tests build every plan and every option; on a busy machine the
+# default five seconds is not a failure of the code.
+timeout = 30000

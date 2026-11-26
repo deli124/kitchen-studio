@@ -35,7 +35,11 @@ export type TourScene = z.infer<typeof TourSceneSchema>
 const cm = (value: number) => Math.round(value * 100) / 100
 
 export function tourPlan(graph: SceneGraphLike): TourPlan {
-  const zones = Object.values(graph.nodes).filter((n) => n.type === 'zone' && n.visible !== false)
+  // The same rooms, in the same order, as `roomZones` gives; written out here to keep this file
+  // free of the pricing code that one lives beside.
+  const zones = Object.values(graph.nodes).filter(
+    (n) => n.type === 'zone' && n.visible !== false && Array.isArray(n.polygon),
+  )
   // Two rooms of one name are told apart by a number, as everywhere else they are listed.
   const total = new Map<string, number>()
   for (const zone of zones) total.set(String(zone.name), (total.get(String(zone.name)) ?? 0) + 1)

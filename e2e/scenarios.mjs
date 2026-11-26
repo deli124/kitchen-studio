@@ -1,0 +1,252 @@
+// What a shop does with the app, step by step, and what must be true after each step. Each
+// scenario makes its own project, so they can run in any order and by themselves.
+import { readFileSync } from 'node:fs'
+import { newHome, newKitchen, quotePanel, savedScene, sleep } from './lib.mjs'
+
+const number = (text) => Number(String(text).replace(/[^\d]/g, ''))
+
+export const scenarios = {
+  /** From the first page to a priced kitchen, and one change that moves the price. */
+  async kitchen({ page, check }, base) {
+    await page.goto(base, { waitUntil: 'networkidle' })
+    check('the first page offers the kitchen and the home plans', (await page.locator('[data-start]').count()) >= 10)
+    await page.locator('[data-start=kitchen]').click()
+    await page.waitForSelector('[data-testid=kitchen-preview]')
+    await sleep(600)
+    const estimate = await page.locator('[data-testid=kitchen-estimate]').innerText()
+    check('the wizard shows a price before anything is made', number(estimate) > 100_000, estimate)
+    const width = page.locator('dialog input[type=number]').first()
+    const usual = await width.inputValue()
+    await width.fill('1500')
+    await sleep(700)
+    check(
+      'a room too small says so instead of a price',
+      (await page.locator('[data-testid=kitchen-estimate]').count()) === 0,
+    )
+    await width.fill(usual)
+    await sleep(700)
+    await page.getByRole('button', { name: '创建' }).click()
+    await page.waitForURL(/\/project\//, { timeout: 90_000 })
+    await page.waitForSelector('[data-testid=quote-chip]', { timeout: 90_000 })
+    await sleep(6000)
+    const before = number(await page.locator('[data-testid=quote-chip]').innerText())
+    check('the editor shows the price', before > 100_000, before)
+    await page.locator('button', { hasText: /^B\d+/ }).filter({ hasText: '地柜' }).last().click()
+    await page.waitForSelector('[data-testid=cabinet-card]')
+    await page.locator('[data-testid=cabinet-card] select').first().selectOption({ label: '抽屉柜' })
+    await page.waitForSelector('[data-testid=quote-change]', { timeout: 10_000 }).catch(() => {})
+    check('changing a cabinet changes the price', (await page.locator('[data-testid=quote-change]').count()) === 1)
+    await page.keyboard.press('Escape')
+    await quotePanel(page)
+    const tiers = await page.locator('[data-testid=tiers] button[aria-pressed]').count()
+    check('the quote offers three levels of materials', tiers === 3, tiers)
+    const id = new URL(page.url()).pathname.split('/').pop()
+    const scene = await savedScene(page, id)
+    const items = Object.values(scene.graph.nodes).filter((node) => node.type === 'item')
+    check(
+      'the worktop is dressed with a kettle and a board',
+      ['cc0-vintage-electric-kettle', 'cc0-wooden-cutting-board'].every((asset) =>
+        items.some((item) => item.asset?.id === asset),
+      ),
+      items.map((item) => item.asset?.id),
+    )
+  },
+
+  /** The builders' drawings of a flat: the three sheets, their settings and the CAD file. */
+  async drawings({ page, context, check }, base) {
+    const id = await newHome(page, base)
+    const sheet = await context.newPage()
+    await sheet.goto(`${base}/drawings/${id}`, { waitUntil: 'networkidle' })
+    await sheet.waitForSelector('.kd-page', { timeout: 30_000 })
+    const titles = await sheet.locator('.kd-page .kd-stamp').allInnerTexts()
+    check('plan, sizes, ceiling, sockets, then an elevation for every room', titles.length === 8, titles.length)
+    for (const title of ['平面尺寸图', '吊顶布置图', '开关插座布置图'])
+      check(`there is a sheet "${title}"`, titles.some((text) => text.includes(title)))
+    const legend = await sheet.locator('.kd-legend ul').innerText()
+    check('the legend counts sockets and switches', /插座/.test(legend) && /开关/.test(legend) && number(legend) > 0, legend)
+    const lights = () => sheet.locator('.kd-page').nth(2).locator('circle').count()
+    const before = await lights()
+    await sheet.locator('label.kd-setting', { hasText: '灯距' }).locator('input').fill('900')
+    await sleep(800)
+    check('lights set closer together are more of them', (await lights()) > before, [before, await lights()])
+    const [download] = await Promise.all([
+      sheet.waitForEvent('download'),
+      sheet.getByRole('button', { name: 'DXF 施工图' }).click(),
+    ])
+    const dxf = readFileSync(await download.path(), 'utf8')
+    const layers = new Set(dxf.split(/\r?\n/).filter((_, i, all) => i > 0 && all[i - 1].trim() === '8'))
+    for (const layer of ['WALL', 'ROOM', 'LIGHT', 'ELECTRIC'])
+      check(`the CAD file has the layer ${layer}`, layers.has(layer), [...layers])
+    check('the CAD file is closed properly', dxf.trimEnd().endsWith('EOF'))
+    await sleep(1500)
+    await sheet.reload({ waitUntil: 'networkidle' })
+    await sheet.waitForSelector('.kd-page')
+    const kept = await sheet.locator('label.kd-setting', { hasText: '灯距' }).locator('input').inputValue()
+    check('the spacing is kept with the project', kept === '900', kept)
+    await sheet.close()
+  },
+
+  /** Builders' work in the quote: counted off the plan, the same on the panel and on paper. */
+  async works({ page, context, check }, base) {
+    await newHome(page, base)
+    await quotePanel(page, 'price')
+    const before = number(await page.locator('[data-testid=quote-total]').innerText())
+    await page.locator('label', { hasText: '含装修施工' }).click()
+    await sleep(1500)
+    const after = number(await page.locator('[data-testid=quote-total]').innerText())
+    check('builders work adds to the total', after > before, [before, after])
+    const lines = await page.locator('[data-fold=price] li').allInnerTexts()
+    for (const work of ['铺木地板', '铺地砖', '批灰刷漆', '吊顶', '电路点位', '室内门安装'])
+      check(`the quote lists "${work}"`, lines.some((line) => line.includes(work)))
+    await sleep(1500)
+    const [sheet] = await Promise.all([
+      context.waitForEvent('page'),
+      page.getByRole('button', { name: '客户报价单', exact: true }).click(),
+    ])
+    await sheet.waitForSelector('[data-testid=sheet-total]', { timeout: 30_000 })
+    const printed = number(await sheet.locator('[data-testid=sheet-total]').innerText())
+    check('the printed quote comes to the same', printed === after, [printed, after])
+    await sheet.close()
+    await page.locator('label', { hasText: '含装修施工' }).click()
+    await sleep(1500)
+    const off = number(await page.locator('[data-testid=quote-total]').innerText())
+    check('and taking it out again takes it off', off === before, [off, before])
+  },
+
+  /** Floors and walls: the app's own finishes, and what the shop uploads for itself. */
+  async finishes({ page, check }, base) {
+    const id = await newHome(page, base)
+    await page.locator('[data-surface=icon-rail] button', { hasText: '户型' }).click()
+    await page.waitForSelector('[data-testid=surface-picker]', { timeout: 15_000 })
+    const tabs = await page.locator('[data-surface-tab]').allInnerTexts()
+    check('floor, walls and the shop own finishes', ['地面', '墙面', '我的'].every((tab) => tabs.includes(tab)), tabs)
+    const broken = await page.locator('[data-built-in] img').evaluateAll(async (images) => {
+      await Promise.all(
+        images.map((image) =>
+          image.complete ? null : new Promise((done) => ((image.onload = done), (image.onerror = done))),
+        ),
+      )
+      return images.filter((image) => image.naturalWidth === 0).length
+    })
+    check('every finish has its picture', broken === 0, broken)
+    await page.locator('[data-built-in="flooring-tile86"]').click()
+    const box = await page.locator('canvas').first().boundingBox()
+    const at = [box.x + box.width * 0.38, box.y + box.height * 0.305]
+    await page.mouse.move(...at)
+    await sleep(500)
+    await page.mouse.click(...at)
+    await sleep(1200)
+    await page.getByRole('button', { name: '铺好了' }).click()
+    await sleep(4500)
+    const floors = Object.values((await savedScene(page, id)).graph.nodes)
+      .filter((node) => node.type === 'zone')
+      .map((node) => node.floor?.finish)
+    check('the floor clicked is laid with the tile', floors.includes('library:flooring-tile86'), floors)
+
+    await page.locator('[data-surface-tab=mine]').click()
+    await page.waitForSelector('[data-testid=own-assets]')
+    const png = await page.evaluate(async () => {
+      const canvas = document.createElement('canvas')
+      canvas.width = canvas.height = 400
+      const context = canvas.getContext('2d')
+      context.fillStyle = '#7c2f2a'
+      context.fillRect(0, 0, 400, 400)
+      context.fillStyle = '#d98f6a'
+      context.fillRect(10, 10, 180, 180)
+      const blob = await new Promise((done) => canvas.toBlob(done, 'image/png'))
+      return [...new Uint8Array(await blob.arrayBuffer())]
+    })
+    const name = `回归砖-${Date.now() % 100000}`
+    await page.locator('[data-testid=own-file]').setInputFiles({ name: `${name}.png`, mimeType: 'image/png', buffer: Buffer.from(png) })
+    await page.waitForSelector('[data-testid=own-form]')
+    await page.locator('[data-testid=own-form]').getByRole('button', { name: '保存' }).click()
+    await page.waitForSelector(`[data-own-surface="${name}"]`, { timeout: 20_000 })
+    const own = await page.evaluate(() => fetch('/api/kitchen/assets').then((response) => response.json()))
+    const mine = own.products.find((product) => product.name === name)
+    check('an uploaded picture becomes a finish of the shop own', !!mine?.photoUrl && mine.own === true, mine)
+    page.once('dialog', (dialog) => dialog.accept())
+    await page.locator(`[data-own-surface="${name}"]`).locator('xpath=..').locator('button[aria-label^="删除"]').click()
+    await sleep(1500)
+    const left = await page.evaluate(() => fetch('/api/kitchen/assets').then((response) => response.json()))
+    check('and can be removed again', !left.products.some((product) => product.name === name))
+  },
+
+  /** The model handed to BIM software. */
+  async bim({ page, check }, base) {
+    await newHome(page, base)
+    await quotePanel(page, 'docs')
+    const [download] = await Promise.all([
+      page.waitForEvent('download', { timeout: 60_000 }),
+      page.locator('[data-testid=export-ifc]').click(),
+    ])
+    const ifc = readFileSync(await download.path(), 'utf8')
+    check('the file is IFC', ifc.startsWith('ISO-10303-21'))
+    check('with the walls, doors and rooms of the flat', /IFCWALL/.test(ifc) && /IFCDOOR\(/.test(ifc) && /IFCSPACE\(/.test(ifc))
+  },
+
+  /** Slow: a traced picture by day, from the dialog to the finished state. */
+  async still({ page, check }, base) {
+    await newKitchen(page, base)
+    await quotePanel(page, 'docs')
+    await page.getByRole('button', { name: '高清效果图' }).click()
+    await page.waitForSelector('[data-testid=render-aim]', { timeout: 120_000 })
+    await page.getByRole('button', { name: '开始渲染' }).click()
+    await page.waitForSelector('[data-testid=render-progress][data-state=done]', { timeout: 420_000 })
+    // A picture that is not black and not blank: the middle differs from the corners.
+    const spread = await page.locator('[data-testid=render-canvas]').evaluate((canvas) => {
+      const probe = document.createElement('canvas')
+      probe.width = 32
+      probe.height = 18
+      const context = probe.getContext('2d')
+      context.drawImage(canvas, 0, 0, 32, 18)
+      const { data } = context.getImageData(0, 0, 32, 18)
+      let low = 255
+      let high = 0
+      for (let i = 0; i < data.length; i += 4) {
+        const light = (data[i] + data[i + 1] + data[i + 2]) / 3
+        low = Math.min(low, light)
+        high = Math.max(high, light)
+      }
+      return [low, high]
+    })
+    check('the picture has light and dark in it', spread[1] - spread[0] > 60 && spread[1] > 150, spread)
+  },
+
+  /** Slow: every room's panorama, then the walk as the customer gets it on a phone. */
+  async tour({ page, check, browser }, base) {
+    const id = await newHome(page, base)
+    await quotePanel(page, 'docs')
+    await page.getByRole('button', { name: '高清效果图' }).click()
+    await page.waitForSelector('[data-testid=render-aim]', { timeout: 120_000 })
+    await page.locator('[data-mode=pano]').click()
+    await page.locator('[data-testid=pano-size]').selectOption('2K')
+    await page.locator('[data-testid=tour-all]').click()
+    await page.waitForSelector('[data-testid=tour-strip]', { timeout: 1_500_000 })
+    await sleep(3000)
+    const stops = await page.locator('[data-tour-stop]').count()
+    check('a panorama for each of the four rooms', stops === 4, stops)
+    const kept = await page.evaluate((id) => fetch(`/api/kitchen/renders/${id}`).then((r) => r.json()), id)
+    check('each kept with its room and its spot', kept.scenes.filter(Boolean).length === 4, kept.scenes)
+    await page.locator('[role=dialog] button[aria-label=关闭]').click()
+    await quotePanel(page, 'customer')
+    await page.getByRole('button', { name: '冻结报价并生成链接' }).click()
+    await page.waitForSelector('[data-testid=proposals] article', { timeout: 30_000 })
+    const link = await page.evaluate(
+      async (id) => (await fetch(`/api/kitchen/proposals/${id}`).then((r) => r.json())).proposals[0].url,
+      id,
+    )
+    const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true })
+    const view = await phone.newPage()
+    await view.goto(new URL(new URL(link, base).pathname, base).href, { waitUntil: 'networkidle' })
+    await view.waitForSelector('[data-testid=kp-tour] canvas', { timeout: 30_000 })
+    await sleep(3000)
+    check('the customer gets the walk, with its rooms', (await view.locator('[data-tour-stop]').count()) === 4)
+    check('and the small plan of the flat', (await view.locator('[data-testid=tour-map] polygon').count()) === 4)
+    await view.locator('[data-tour-stop]').nth(2).tap()
+    await sleep(2500)
+    check('a tap on a room goes there', /3\/4/.test(await view.locator('[data-testid=tour-room]').innerText()))
+    await phone.close()
+  },
+}
+
+export const SLOW = new Set(['still', 'tour'])

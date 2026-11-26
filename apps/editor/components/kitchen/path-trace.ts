@@ -8,10 +8,17 @@ import {
   type MeshStandardMaterial,
   type PerspectiveCamera,
   type Texture,
-  type Vector3,
   type WebGLRenderer,
   type WebGLRenderTarget,
 } from 'three'
+import {
+  joinViews,
+  PANORAMA_VIEW_ANGLE,
+  PANORAMA_VIEWS,
+  type PanoramaView,
+  viewBasis,
+} from '@/lib/panorama'
+import { finishOf } from '@/lib/render-finish'
 import { denoise as denoisePicture } from './denoise'
 import { interiorView, ledStrips, roomChoices } from './interior-camera'
 
@@ -113,128 +120,6 @@ function readFloats(renderer: WebGLRenderer, target: WebGLRenderTarget): Float32
   renderer.readRenderTargetPixels(target, 0, 0, target.width, target.height, halves)
   for (let i = 0; i < pixels.length; i++) pixels[i] = DataUtils.fromHalfFloat(halves[i]!)
   return pixels
-}
-
-/** How wide each of a panorama's six views is, in degrees. */
-const VIEW_ANGLE = 100
-
-/**
- * How a part is finished for a traced picture, told from where it sits in the model and what its
- * material is called. Null leaves it as the editor drew it.
- */
-function finishOf(
-  path: string,
-  material: MeshStandardMaterial,
-): { kind: string; roughness?: number; metalness?: number } | null {
-  if (material.name === 'mirror') return { kind: 'mirror', metalness: 1, roughness: 0.08 }
-  if (material.name === 'lamp') return { kind: 'lamp' }
-  if (material.metalness >= 0.5) {
-    // Bright metal is polished right through; dark steel keeps some of its own grey, or indoors,
-    // with little bright to mirror, it would turn black.
-    const { r, g, b } = material.color
-    const bright = (r + g + b) / 3 > 0.35
-    return {
-      kind: 'metal',
-      metalness: bright ? 1 : Math.min(material.metalness, 0.6),
-      roughness: Math.min(material.roughness, bright ? 0.25 : 0.35),
-    }
-  }
-  if (material.name === 'wood' || material.name === 'wood-dark')
-    return { kind: 'wood', roughness: 0.4 }
-  if (path.includes('cabinet-run-countertop')) return { kind: 'worktop', roughness: 0.3 }
-  if (/cabinet-(door|drawer-front)/.test(path)) return { kind: 'front', roughness: 0.32 }
-  if (/cabinet-(side|bottom|top|back|shelf|deck)|cabinet-run-plinth/.test(path))
-    return { kind: 'carcass', roughness: 0.6 }
-  if (/(^|\/)slab/.test(path) && material.map) return { kind: 'floor', roughness: 0.42 }
-  if (/(^|\/)door/.test(path)) return { kind: 'door', roughness: 0.5 }
-  return null
-}
-
-type View = { data: Uint8ClampedArray; right: Vector3; up: Vector3; ahead: Vector3 }
-
-/**
- * Six square views from one spot, each a little over a quarter turn wide (`reach` is the tangent
- * of half that angle), joined into one picture of the whole turn: `width` wide, half as high, the
- * first view in its middle, right of it what is to the right.
- */
-function joinViews(views: View[], side: number, width: number, reach: number): HTMLCanvasElement {
-  const height = width / 2
-  const canvas = document.createElement('canvas')
-  canvas.width = width
-  canvas.height = height
-  const context = canvas.getContext('2d')!
-  const picture = context.createImageData(width, height)
-  const out = picture.data
-  const [front] = views
-  const basis = views.map((v) => [...v.right.toArray(), ...v.up.toArray(), ...v.ahead.toArray()])
-  const [rx, ry, rz] = front!.right.toArray()
-  const [fx, fy, fz] = front!.ahead.toArray()
-  const turns = new Float64Array(width * 2)
-  for (let x = 0; x < width; x++) {
-    const turn = ((x + 0.5) / width) * 2 * Math.PI - Math.PI
-    turns[x * 2] = Math.sin(turn)
-    turns[x * 2 + 1] = Math.cos(turn)
-  }
-  const last = side - 1
-  for (let y = 0; y < height; y++) {
-    const rise = Math.PI / 2 - ((y + 0.5) / height) * Math.PI
-    const level = Math.cos(rise)
-    const dy = Math.sin(rise)
-    for (let x = 0; x < width; x++) {
-      const s = turns[x * 2]! * level
-      const c = turns[x * 2 + 1]! * level
-      // Level directions are spread between the first view's right and ahead; up is straight up.
-      const dx = s * rx + c * fx
-      const dz = s * rz + c * fz
-      const dh = dy + s * ry + c * fy
-      let red = 0
-      let green = 0
-      let blue = 0
-      let total = 0
-      for (let i = 0; i < 6; i++) {
-        const b = basis[i]!
-        const along = dx * b[6]! + dh * b[7]! + dz * b[8]!
-        if (along <= 1e-6) continue
-        const u = (dx * b[0]! + dh * b[1]! + dz * b[2]!) / along
-        const v = (dx * b[3]! + dh * b[4]! + dz * b[5]!) / along
-        // Each view sees a little past its quarter turn. Where two overlap they are mixed, each
-        // counting for less towards its own edge, so no line shows where one ends.
-        const inside = reach - Math.max(Math.abs(u), Math.abs(v))
-        if (inside <= 0) continue
-        const weight = inside * inside
-        const px = Math.min(last, Math.max(0, ((u / reach + 1) / 2) * side - 0.5))
-        const py = Math.min(last, Math.max(0, ((1 - v / reach) / 2) * side - 0.5))
-        const x0 = Math.floor(px)
-        const y0 = Math.floor(py)
-        const x1 = Math.min(last, x0 + 1)
-        const y1 = Math.min(last, y0 + 1)
-        const ax = px - x0
-        const ay = py - y0
-        const data = views[i]!.data
-        const p00 = (y0 * side + x0) * 4
-        const p10 = (y0 * side + x1) * 4
-        const p01 = (y1 * side + x0) * 4
-        const p11 = (y1 * side + x1) * 4
-        const w00 = (1 - ax) * (1 - ay) * weight
-        const w10 = ax * (1 - ay) * weight
-        const w01 = (1 - ax) * ay * weight
-        const w11 = ax * ay * weight
-        red += data[p00]! * w00 + data[p10]! * w10 + data[p01]! * w01 + data[p11]! * w11
-        green +=
-          data[p00 + 1]! * w00 + data[p10 + 1]! * w10 + data[p01 + 1]! * w01 + data[p11 + 1]! * w11
-        blue +=
-          data[p00 + 2]! * w00 + data[p10 + 2]! * w10 + data[p01 + 2]! * w01 + data[p11 + 2]! * w11
-        total += weight
-      }
-      const o = (y * width + x) * 4
-      out[o] = red / total
-      out[o + 1] = green / total
-      out[o + 2] = blue / total
-      out[o + 3] = 255
-    }
-  }
-  context.putImageData(picture, 0, 0)
-  return canvas
 }
 
 /**
@@ -789,27 +674,19 @@ export async function openRenderStudio(options: Options): Promise<RenderStudio> 
       return true
     }
     /** Front, right, back, left, up, down: how far each view is turned and tilted from the camera. */
-    const VIEWS: [turn: number, tilt: number][] = [
-      [0, 0],
-      [-Math.PI / 2, 0],
-      [Math.PI, 0],
-      [Math.PI / 2, 0],
-      [0, Math.PI / 2],
-      [0, -Math.PI / 2],
-    ]
     const panorama = async (width: number, samples: number, onSample: (sample: number) => void) => {
       // Each view is 100 degrees wide: a quarter turn and five degrees more on every side, where
       // it is mixed with its neighbour. Enough pixels to stay sharp in the middle of a view, where
       // a flat picture is at its coarsest.
       const side = Math.min(Math.round((width * 0.36) / 16) * 16, 2048)
-      const eye = new THREE.PerspectiveCamera(VIEW_ANGLE, 1, 0.05, 60)
+      const eye = new THREE.PerspectiveCamera(PANORAMA_VIEW_ANGLE, 1, 0.05, 60)
       const flat = document.createElement('canvas')
       flat.width = flat.height = side
       const brush = flat.getContext('2d', { willReadFrequently: true })!
-      const faces: { data: Uint8ClampedArray; right: Vector3; up: Vector3; ahead: Vector3 }[] = []
+      const faces: PanoramaView[] = []
       renderer.setSize(side, side, false)
       tracer.tiles.set(2, 2)
-      for (const [index, [turn, tilt]] of VIEWS.entries()) {
+      for (const [index, [turn, tilt]] of PANORAMA_VIEWS.entries()) {
         eye.position.copy(camera.position)
         eye.rotation.set(tilt, camera.rotation.y + turn, 0, 'YXZ')
         eye.updateMatrixWorld(true)
@@ -819,19 +696,18 @@ export async function openRenderStudio(options: Options): Promise<RenderStudio> 
         await clean(eye, side, side).catch((error) => console.error('[denoise]', error))
         if (stopped || disposed) return null
         brush.drawImage(options.canvas, 0, 0, side, side)
-        const right = new THREE.Vector3()
-        const up = new THREE.Vector3()
-        const back = new THREE.Vector3()
-        eye.matrixWorld.extractBasis(right, up, back)
         faces.push({
           data: brush.getImageData(0, 0, side, side).data,
-          right,
-          up,
-          ahead: back.negate(),
+          ...viewBasis(camera.rotation.y + turn, tilt),
         })
       }
       stopped = true
-      return joinViews(faces, side, width, Math.tan((VIEW_ANGLE * Math.PI) / 360))
+      const whole = document.createElement('canvas')
+      whole.width = width
+      whole.height = width / 2
+      const pixels = joinViews(faces, side, width, Math.tan((PANORAMA_VIEW_ANGLE * Math.PI) / 360))
+      whole.getContext('2d')!.putImageData(new ImageData(pixels, width, width / 2), 0, 0)
+      return whole
     }
     const moved = () => {
       camera.position.x = inside(camera.position.x, room.minX + reach, room.maxX - reach)

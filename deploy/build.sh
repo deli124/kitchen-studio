@@ -5,6 +5,13 @@ cd "$(dirname "$0")/.."
 export PATH="$PWD/.tools/node_modules/.bin:$PWD/node_modules/.bin:$PATH" CI=1 NEXT_TELEMETRY_DISABLED=1 TURBO_TELEMETRY_DISABLED=1
 [ -x .tools/node_modules/.bin/bun ] || npm install --prefix .tools --no-audit --no-fund bun@1.4.4 node@24.22.1
 [ -d node_modules ] || bun install
+# Which code this is, to tell a deployed copy from the one on this computer: the commit, a mark if
+# files were changed since, and the minute. The app reports it at /api/health.
+BUILD="$(git rev-parse --short HEAD 2>/dev/null || echo none)$([ -z "$(git status --porcelain 2>/dev/null)" ] || echo +)-$(date -u +%Y%m%d%H%M)"
+export NEXT_PUBLIC_KS_BUILD="$BUILD"
+# A build that fails must not leave the last good package behind to be taken for this one.
+OUT="$PWD/deploy/out"
+rm -f "$OUT"/kitchen-app.tar.gz "$OUT"/kitchen-tools.tar.gz "$OUT"/BUILD
 # A folder name with Chinese letters or spaces trips a build tool, so the build happens in a copy.
 WORK="$(mktemp -d /tmp/kitchen-build.XXXXXX)"
 trap 'rm -rf "$WORK"' EXIT
@@ -44,9 +51,13 @@ symlinkSync('../../apps/editor/.next/static', join(root, 'static/_next/static'))
 for (const name of ['decoders', 'fonts', 'icons', 'items', 'material', 'oidn']) symlinkSync(`../apps/editor/public/${name}`, join(root, 'static', name))
 console.log(`${(before / 1e6).toFixed(1)} MB -> ${(after / 1e6).toFixed(1)} MB`)
 JS
-OUT="$OLDPWD/deploy/out"
 mkdir -p "$OUT"
 rm -f packages/cli/build/runtime/apps/editor/.env*
-COPYFILE_DISABLE=1 tar --no-xattrs -czf "$OUT/kitchen-app.tar.gz" -C packages/cli/build/runtime .
-COPYFILE_DISABLE=1 tar --no-xattrs -czf "$OUT/kitchen-tools.tar.gz" -C "$WORK/tools" .
+# Written beside and moved into place whole: a package is either the new one or not there.
+COPYFILE_DISABLE=1 tar --no-xattrs -czf "$WORK/app.tar.gz" -C packages/cli/build/runtime .
+COPYFILE_DISABLE=1 tar --no-xattrs -czf "$WORK/tools.tar.gz" -C "$WORK/tools" .
+mv "$WORK/app.tar.gz" "$OUT/kitchen-app.tar.gz"
+mv "$WORK/tools.tar.gz" "$OUT/kitchen-tools.tar.gz"
+echo "$BUILD" > "$OUT/BUILD"
+echo "==> Built $BUILD"
 ls -la "$OUT"

@@ -1,0 +1,111 @@
+// What every scenario needs: a browser with a real graphics card behind it, a way to say what
+// should be true, and the few steps (new flat, open the quote) that most of them begin with.
+import { mkdirSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const here = dirname(fileURLToPath(import.meta.url))
+const require = createRequire(join(here, '..', 'package.json'))
+const { chromium } = require('playwright-core')
+
+export const OUT = process.env.E2E_OUT ?? join(here, 'out')
+mkdirSync(OUT, { recursive: true })
+export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+/** Headed Chrome: the editor draws with WebGPU, which a headless browser leaves black. */
+export async function launch() {
+  return chromium.launch({
+    channel: 'chrome',
+    headless: false,
+    args: [
+      '--enable-unsafe-webgpu',
+      '--window-size=1440,900',
+      // The window is often behind others while the tests run; it must keep drawing.
+      '--disable-backgrounding-occluded-windows',
+      '--disable-renderer-backgrounding',
+      '--disable-background-timer-throttling',
+    ],
+  })
+}
+
+/** One scenario's page and what it found. Errors the page itself reports count as failures. */
+export async function session(browser, name, options = {}) {
+  const context = await browser.newContext({
+    viewport: { width: 1440, height: 860 },
+    locale: 'zh-CN',
+    acceptDownloads: true,
+    ...options,
+  })
+  const page = await context.newPage()
+  const failures = []
+  const errors = []
+  page.on('pageerror', (error) => errors.push(String(error).slice(0, 300)))
+  page.on(
+    'console',
+    (message) =>
+      message.type() === 'error' &&
+      // A picture or model asked for and not there is reported by the check that needs it.
+      !/Failed to load resource|favicon/.test(message.text()) &&
+      errors.push(message.text().slice(0, 300)),
+  )
+  let checks = 0
+  return {
+    context,
+    page,
+    check(what, ok, detail = '') {
+      checks++
+      if (!ok) failures.push(`${what}${detail === '' ? '' : `: ${JSON.stringify(detail).slice(0, 300)}`}`)
+    },
+    async finish() {
+      for (const error of new Set(errors)) failures.push(`the page reported: ${error}`)
+      if (failures.length > 0)
+        await page.screenshot({ path: join(OUT, `${name}-failed.png`) }).catch(() => {})
+      await context.close()
+      return { name, checks, failures }
+    },
+  }
+}
+
+/** A flat from one of the plans on the first page, opened in the editor. Returns the project id. */
+export async function newHome(page, base, plan = 'euro2') {
+  await page.goto(base, { waitUntil: 'networkidle' })
+  await page.locator(`[data-start=${plan}]`).click()
+  await page.waitForSelector('[data-testid=plan-preview] svg')
+  await page.locator('dialog[open] button', { hasText: '创建' }).click()
+  return opened(page)
+}
+
+/** A kitchen from the wizard as it stands, opened in the editor. Returns the project id. */
+export async function newKitchen(page, base) {
+  await page.goto(base, { waitUntil: 'networkidle' })
+  await page.locator('[data-start=kitchen]').click()
+  await page.waitForSelector('[data-testid=kitchen-preview]')
+  await page.getByRole('button', { name: '创建' }).click()
+  return opened(page)
+}
+
+async function opened(page) {
+  await page.waitForURL(/\/project\//, { timeout: 90_000 })
+  await page.waitForSelector('[data-testid=quote-chip]', { timeout: 90_000 })
+  // The models of a new project are still arriving when its price is already shown.
+  await sleep(7000)
+  return new URL(page.url()).pathname.split('/').pop()
+}
+
+/** The quote panel, open, with the named section unfolded. */
+export async function quotePanel(page, fold) {
+  if ((await page.locator('[data-testid=quote-total]').count()) === 0)
+    await page.locator('[data-testid=quote-chip]').click()
+  await page.waitForSelector('[data-testid=quote-total]', { timeout: 20_000 })
+  if (!fold) return
+  const button = page.locator(`[data-fold=${fold}] > button`)
+  if ((await button.getAttribute('aria-expanded')) !== 'true') await button.click()
+}
+
+/** The saved scene, as the server has it. */
+export const savedScene = (page, id) =>
+  page.evaluate(
+    (id) => fetch(`/api/scenes/${id}`, { cache: 'no-store' }).then((response) => response.json()),
+    id,
+  )
