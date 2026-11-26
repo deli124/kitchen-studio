@@ -1,0 +1,282 @@
+import {
+  type AnyNode,
+  type AnyNodeId,
+  BuildingNode,
+  DoorNode,
+  LevelNode,
+  SiteNode,
+  WallNode,
+  WindowNode,
+  ZoneNode,
+} from '@pascal-app/core'
+import { createMemoryScene } from './memory-scene'
+import type { TracedWall } from './plan-trace'
+import type { SceneGraphLike } from './types'
+
+// From walls to rooms, and from there to a scene, without the editor: what a plan read from a
+// picture or a CAD file needs before it can be furnished on a server or measured in a benchmark.
+// Walls run along the plan's two directions, as both readers give them.
+
+type Point = [number, number]
+export type FoundRoom = {
+  /** The space between the walls, in the walls' own metres. */
+  min: Point
+  max: Point
+  /** Square metres of floor. */
+  area: number
+  /** How much of the box round it the room fills: 1 for a rectangle, less for an L. */
+  fill: number
+}
+
+/**
+ * The rooms the walls close off. The plan is laid on a grid; whatever a flood from outside the
+ * walls cannot reach is inside a room, and every patch of it that hangs together is one room.
+ * Doors and windows are part of their walls here, so a door does not join two rooms into one.
+ */
+export function findRooms(walls: TracedWall[], cell = 0.05): FoundRoom[] {
+  if (walls.length === 0) return []
+  const xs = walls.flatMap((w) => [w.start[0], w.end[0]])
+  const ys = walls.flatMap((w) => [w.start[1], w.end[1]])
+  const pad = 0.6
+  const [x0, y0] = [Math.min(...xs) - pad, Math.min(...ys) - pad]
+  const cols = Math.ceil((Math.max(...xs) + pad - x0) / cell)
+  const rows = Math.ceil((Math.max(...ys) + pad - y0) / cell)
+  if (cols * rows > 4_000_000) return []
+  // 1: wall. 2: outside. 3 and up: a room.
+  const grid = new Uint16Array(cols * rows)
+  for (const wall of walls) {
+    const half = wall.thickness / 2
+    // A little past each end, so walls that meet at a corner leave no crack between them.
+    const ax = Math.min(wall.start[0], wall.end[0]) - half
+    const bx = Math.max(wall.start[0], wall.end[0]) + half
+    const ay = Math.min(wall.start[1], wall.end[1]) - half
+    const by = Math.max(wall.start[1], wall.end[1]) + half
+    const c0 = Math.max(0, Math.floor((ax - x0) / cell))
+    const c1 = Math.min(cols - 1, Math.ceil((bx - x0) / cell) - 1)
+    const r0 = Math.max(0, Math.floor((ay - y0) / cell))
+    const r1 = Math.min(rows - 1, Math.ceil((by - y0) / cell) - 1)
+    for (let r = r0; r <= r1; r++) grid.fill(1, r * cols + c0, r * cols + c1 + 1)
+  }
+  const flood = (from: number, mark: number) => {
+    const stack = [from]
+    grid[from] = mark
+    let count = 0
+    let [cMin, cMax, rMin, rMax] = [cols, 0, rows, 0]
+    while (stack.length > 0) {
+      const at = stack.pop()!
+      count++
+      const c = at % cols
+      const r = (at - c) / cols
+      if (c < cMin) cMin = c
+      if (c > cMax) cMax = c
+      if (r < rMin) rMin = r
+      if (r > rMax) rMax = r
+      if (c > 0 && grid[at - 1] === 0) {
+        grid[at - 1] = mark
+        stack.push(at - 1)
+      }
+      if (c < cols - 1 && grid[at + 1] === 0) {
+        grid[at + 1] = mark
+        stack.push(at + 1)
+      }
+      if (r > 0 && grid[at - cols] === 0) {
+        grid[at - cols] = mark
+        stack.push(at - cols)
+      }
+      if (r < rows - 1 && grid[at + cols] === 0) {
+        grid[at + cols] = mark
+        stack.push(at + cols)
+      }
+    }
+    return { count, cMin, cMax, rMin, rMax }
+  }
+  flood(0, 2)
+  const rooms: FoundRoom[] = []
+  let mark = 3
+  for (let at = 0; at < grid.length && mark < 65_000; at++) {
+    if (grid[at] !== 0) continue
+    const found = flood(at, mark++)
+    const area = found.count * cell * cell
+    // Smaller than a cupboard: a crack between two lines, not a room.
+    if (area < 0.6) continue
+    const round = (n: number) => Math.round(n * 1000) / 1000
+    const min: Point = [round(x0 + found.cMin * cell), round(y0 + found.rMin * cell)]
+    const max: Point = [round(x0 + (found.cMax + 1) * cell), round(y0 + (found.rMax + 1) * cell)]
+    rooms.push({
+      min,
+      max,
+      area: Math.round(area * 100) / 100,
+      fill: Math.round((area / ((max[0] - min[0]) * (max[1] - min[1]))) * 100) / 100,
+    })
+  }
+  return rooms
+}
+
+/**
+ * Walls on one line with a stretch missing between them are one wall with an opening in it. A
+ * picture of a plan shows a window as thin lines and a door as an arc, and a reader that looks for
+ * thick dark bars finds the wall on either side and nothing between: the room is then open to the
+ * outside and cannot be found. The gap is taken for a door when it is as narrow as one, for a
+ * window otherwise; a gap wider than `most` is left a gap.
+ */
+export function bridgeGaps(walls: TracedWall[], most = 2.6): TracedWall[] {
+  const out: TracedWall[] = []
+  for (const axis of [0, 1] as const) {
+    // `axis` is the way the wall runs; `other` is where it lies across.
+    const other = axis === 0 ? 1 : 0
+    const along = walls
+      .filter(
+        (w) => Math.abs(w.end[axis] - w.start[axis]) >= Math.abs(w.end[other] - w.start[other]),
+      )
+      .map((w) => (w.start[axis] <= w.end[axis] ? w : flipped(w, axis)))
+      .sort((a, b) => a.start[other] - b.start[other] || a.start[axis] - b.start[axis])
+    const lines: TracedWall[][] = []
+    for (const wall of along) {
+      const line = lines.find(
+        (group) => Math.abs(group[0]!.start[other] - wall.start[other]) < 0.15,
+      )
+      if (line) line.push(wall)
+      else lines.push([wall])
+    }
+    for (const line of lines) {
+      line.sort((a, b) => a.start[axis] - b.start[axis])
+      let run = { ...line[0]!, openings: [...line[0]!.openings] }
+      for (const next of line.slice(1)) {
+        const gap = next.start[axis] - run.end[axis]
+        if (gap > most) {
+          out.push(run)
+          run = { ...next, openings: [...next.openings] }
+          continue
+        }
+        const from = run.start[axis]
+        const openings = [...run.openings]
+        if (gap > 0.3)
+          openings.push({
+            kind: gap <= 1.05 ? 'door' : 'window',
+            at: Math.round((run.end[axis] + gap / 2 - from) * 1000) / 1000,
+            width: Math.round(gap * 1000) / 1000,
+          })
+        for (const opening of next.openings)
+          openings.push({ ...opening, at: opening.at + next.start[axis] - from })
+        const end: Point = [...run.end]
+        end[axis] = Math.max(run.end[axis], next.end[axis])
+        run = { ...run, end, thickness: Math.max(run.thickness, next.thickness), openings }
+      }
+      out.push(run)
+    }
+  }
+  return out
+}
+
+function flipped(wall: TracedWall, axis: 0 | 1): TracedWall {
+  const length = Math.abs(wall.end[axis] - wall.start[axis])
+  return {
+    ...wall,
+    start: wall.end,
+    end: wall.start,
+    openings: wall.openings.map((opening) => ({ ...opening, at: length - opening.at })),
+  }
+}
+
+/**
+ * A scene from walls: the walls with their doors and windows, and a room for every space they
+ * close off, its outline on the middle lines of the walls round it. Rooms that are not near
+ * enough to rectangles are left without an outline of their own and so are not furnished.
+ */
+export function planScene(walls: TracedWall[], ceiling = 2.7): SceneGraphLike {
+  const scene = createMemoryScene()
+  const add = <T extends { id: string }>(node: T, parent?: string): T => {
+    scene.createNode(node as unknown as AnyNode, parent as AnyNodeId | undefined)
+    return node
+  }
+  const xs = walls.flatMap((w) => [w.start[0], w.end[0]])
+  const ys = walls.flatMap((w) => [w.start[1], w.end[1]])
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
+  const site = add(
+    SiteNode.parse({
+      name: 'Site',
+      polygon: {
+        type: 'polygon',
+        points: [
+          [x0 - 1.5, y0 - 1.5],
+          [x1 + 1.5, y0 - 1.5],
+          [x1 + 1.5, y1 + 1.5],
+          [x0 - 1.5, y1 + 1.5],
+        ],
+      },
+    }),
+  )
+  const building = add(BuildingNode.parse({ name: 'Home' }), site.id)
+  const level = add(LevelNode.parse({ level: 0, height: ceiling }), building.id)
+  for (const wall of walls) {
+    const made = add(
+      WallNode.parse({
+        start: wall.start,
+        end: wall.end,
+        thickness: Math.max(0.05, wall.thickness),
+        height: ceiling,
+      }),
+      level.id,
+    )
+    for (const opening of wall.openings)
+      add(
+        opening.kind === 'door'
+          ? DoorNode.parse({
+              position: [opening.at, 1.025, 0],
+              wallId: made.id,
+              width: opening.width,
+              height: 2.05,
+            })
+          : WindowNode.parse({
+              position: [opening.at, 1.55, 0],
+              wallId: made.id,
+              width: opening.width,
+              height: 1.4,
+            }),
+        made.id,
+      )
+  }
+  // A side of a room lies on the middle of the wall that stands just beyond it.
+  const lineBeyond = (axis: 0 | 1, at: number, outward: 1 | -1, from: number, to: number) => {
+    const other = axis === 0 ? 1 : 0
+    const near = walls
+      .filter((w) => {
+        const level =
+          Math.abs(w.start[other] - w.end[other]) > Math.abs(w.start[axis] - w.end[axis])
+        const gap = (w.start[axis] - at) * outward
+        return (
+          level &&
+          gap > -0.03 &&
+          gap < w.thickness / 2 + 0.12 &&
+          Math.min(w.start[other], w.end[other]) < to - 0.05 &&
+          Math.max(w.start[other], w.end[other]) > from + 0.05
+        )
+      })
+      .sort((a, b) => Math.abs(a.start[axis] - at) - Math.abs(b.start[axis] - at))[0]
+    return near ? near.start[axis] : at
+  }
+  let number = 0
+  for (const room of findRooms(walls)) {
+    if (room.fill < 0.9) continue
+    const left = lineBeyond(0, room.min[0], -1, room.min[1], room.max[1])
+    const right = lineBeyond(0, room.max[0], 1, room.min[1], room.max[1])
+    const top = lineBeyond(1, room.min[1], -1, room.min[0], room.max[0])
+    const bottom = lineBeyond(1, room.max[1], 1, room.min[0], room.max[0])
+    add(
+      ZoneNode.parse({
+        name: `Room ${++number}`,
+        polygon: [
+          [left, top],
+          [right, top],
+          [right, bottom],
+          [left, bottom],
+        ],
+      }),
+      level.id,
+    )
+  }
+  return {
+    nodes: scene.nodes as unknown as SceneGraphLike['nodes'],
+    rootNodeIds: scene.rootNodeIds,
+  }
+}

@@ -73,3 +73,6 @@ og-test
 # AOCI agent host integration (machine-bound; do not commit)
 .mcp.json
 .mcp.json.backup.*
+/demo/out
+/benchmark/plans/
+/benchmark/out/

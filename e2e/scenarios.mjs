@@ -181,6 +181,40 @@ export const scenarios = {
     check('what was drawn is left as it was', !before.some((node) => node.type === 'item' || node.type === 'cabinet'))
   },
 
+  /** A look for the whole home: one click, every cabinet, floor and wall, and one step back. */
+  async style({ page, check }, base) {
+    const id = await newHome(page, base)
+    await page.locator('[data-surface=icon-rail] button', { hasText: '户型' }).click()
+    await page.waitForSelector('[data-testid=style-picker]', { timeout: 15_000 })
+    const view = await page.locator('canvas').first().boundingBox()
+    const clip = { x: view.x + view.width * 0.25, y: view.y + view.height * 0.2, width: view.width * 0.5, height: view.height * 0.5 }
+    await sleep(1500)
+    const before = (await page.screenshot({ clip })).toString('base64')
+    const still = (await page.screenshot({ clip })).toString('base64')
+    await page.locator('[data-testid=style-picker] [data-style=dark]').click()
+    await sleep(5000)
+    await page.screenshot({ path: join(OUT, 'style-dark.png') })
+    const after = (await page.screenshot({ clip })).toString('base64')
+    if (before === still) check('the home looks different in the dark look', after !== before)
+    const nodes = Object.values((await savedScene(page, id)).graph.nodes)
+    const zones = nodes.filter((node) => node.type === 'zone')
+    check('every room that is not tiled gets the wall colour', zones.filter((zone) => zone.wallMaterial === 'library:preset-greige').length === zones.length - 1, zones.map((zone) => zone.wallMaterial))
+    check('the bathroom stays tiled, in the dark tile', zones.filter((zone) => zone.floor?.finish === 'library:flooring-darkceramic22').length === 1, zones.map((zone) => zone.floor?.finish))
+    const fronts = nodes.filter((node) => node.type === 'cabinet-module').map((node) => node.slots?.front)
+    check('every cabinet front is charcoal or grey', fronts.length > 5 && fronts.every((front) => front === 'library:preset-charcoal' || front === 'library:preset-midgrey'), [...new Set(fronts)])
+    await page.locator('[data-testid=style-picker] [data-style=warm]').click()
+    await sleep(4000)
+    await page.screenshot({ path: join(OUT, 'style-warm.png') })
+    // Saved a moment after the click: asked for until it is there, not at a guessed time.
+    let warm = []
+    for (let i = 0; i < 12; i++) {
+      warm = Object.values((await savedScene(page, id)).graph.nodes).filter((node) => node.type === 'cabinet-module').map((node) => node.slots?.front)
+      if (warm.includes('library:wood-woodfine1')) break
+      await sleep(1500)
+    }
+    check('another click, another look', warm.includes('library:wood-woodfine1') && !warm.includes('library:preset-charcoal'), [...new Set(warm)])
+  },
+
   /** A customer's budget: held against the price, and what it buys found from the price list. */
   async budget({ page, check }, base) {
     const id = await newKitchen(page, base)

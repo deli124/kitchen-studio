@@ -1,0 +1,32 @@
+{
+  "note": "Floor plans developers in Kazakhstan publish for the flats they sell, by the catalogue page they are on. The pictures are theirs: they are fetched to this computer to test against and are not kept in the repository.",
+  "site": "https://krisha.kz/complex/show/",
+  "pages": {
+    "astana/mjk-astana": [669518585, 48622727],
+    "almaty/butameken": [1017117066, 1017118222],
+    "astana/isma": [760981872, 699607422],
+    "almaty/kaspii": [675066316, 1012795176],
+    "nur-sultan/goldland": [677730587, 686087381],
+    "almaty/altaicity": [760322683, 1000542538],
+    "astana/akancity": [1011430369, 1000176884],
+    "almaty/vertexgarden": [1000622329, 1000622333],
+    "astana/turanplaza": [761794811, 761794813],
+    "almaty/noblehouse": [1015357352, 1015357351],
+    "astana/elios": [1015369799, 1015369800],
+    "almaty/vesper": [1016350398, 1016350396],
+    "astana/astonpark": [1016383360, 1016383016],
+    "almaty/applepark": [1015972370, 1015971965],
+    "astana/aspanresidence": [1016578569, 1016578571],
+    "almaty/silverhills": [667684879, 667684878],
+    "astana/aspen": [1017216625],
+    "almaty/taulan": [1015713667],
+    "astana/grandmonaco": [1002511435, 1002511434],
+    "almaty/kamenkapark": [682828221, 682828220],
+    "astana/tribeca": [1016347396, 1016347587],
+    "almaty/parkville": [1016349005, 1016349006],
+    "astana/wallstreet": [1003362632, 1012385410],
+    "almaty/diamond": [1008497891],
+    "almaty/autograph": [688647071, 688647075],
+    "nur-sultan/tselinograd4": [679866419]
+  }
+}

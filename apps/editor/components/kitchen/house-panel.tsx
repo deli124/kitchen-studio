@@ -32,6 +32,7 @@ import { SurfacePicker } from '../market/supplier-surfaces'
 import { AutoDesign } from './auto-design'
 import { useT } from './lang'
 import { type PlanAnswer, PlanDialog } from './plan-dialog'
+import { StylePicker } from './style-picker'
 
 const BUTTON =
   'flex min-h-9 items-center justify-center gap-2 rounded-lg border border-border px-3 text-sm transition-colors hover:bg-accent disabled:opacity-40'
@@ -141,6 +142,7 @@ export function HousePanel() {
   return (
     <div className="flex h-full flex-col gap-5 overflow-y-auto p-3 text-sm">
       <SurfacePicker products={supplied} />
+      <StylePicker />
       <AutoDesign />
       <section className="flex flex-col gap-3 rounded-xl border border-border p-3">
         <h3 className="font-medium">{t('h_fromPlan')}</h3>

@@ -157,8 +157,10 @@ function join(found: Piece[], runs: Run[]): Wall[] {
       (wall) =>
         Math.abs(wall.at - piece.at) < wall.thickness / 2 + 0.02 &&
         piece.thickness < wall.thickness * 0.8 &&
-        piece.from > wall.from - 0.05 &&
-        piece.to < wall.to + 0.05,
+        // Inside the wall, or in a gap of it: a window is drawn both ways, with the wall's faces
+        // running through it or stopping at its sides.
+        piece.from > wall.from - MAX_OPENING &&
+        piece.to < wall.to + MAX_OPENING,
     )
     if (host) glass.push(piece)
     else walls.push({ ...piece, openings: [] })

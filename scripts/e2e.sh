@@ -34,4 +34,5 @@ if [ "$LIVE" != "$BUILD" ]; then
   exit 1
 fi
 echo "==> Testing build $BUILD on port $PORT"
-E2E_OUT="$REPO/e2e/out" node e2e/run.mjs "http://localhost:$PORT" "$@"
+# E2E_RUN: another script to drive the same server with, as scripts/demo.sh does.
+E2E_OUT="${E2E_OUT:-$REPO/e2e/out}" node "${E2E_RUN:-e2e/run.mjs}" "http://localhost:$PORT" "$@"

@@ -113,9 +113,22 @@ function read(graph: SceneGraphLike) {
         x1: Math.max(...xs),
         z1: Math.max(...zs),
       }
+      // A rectangle may have more than four corners written down: where another wall ends on one
+      // of its sides the outline has a point in the middle of that side. So: every point on the
+      // edge of the box round it, and the outline as large as the box.
       const onSide = (p: Point) =>
-        (Math.abs(p[0] - box.x0) < 0.02 || Math.abs(p[0] - box.x1) < 0.02) &&
-        (Math.abs(p[1] - box.z0) < 0.02 || Math.abs(p[1] - box.z1) < 0.02)
+        Math.abs(p[0] - box.x0) < 0.02 ||
+        Math.abs(p[0] - box.x1) < 0.02 ||
+        Math.abs(p[1] - box.z0) < 0.02 ||
+        Math.abs(p[1] - box.z1) < 0.02
+      const outline =
+        Math.abs(
+          polygon.reduce((sum, [x, z], i) => {
+            const [nx, nz] = polygon[(i + 1) % polygon.length]!
+            return sum + x * nz - nx * z
+          }, 0),
+        ) / 2
+      const whole = (box.x1 - box.x0) * (box.z1 - box.z0)
       const clear = {
         x0: box.x0 + wallOn(0, box.x0, box.z0, box.z1),
         x1: box.x1 - wallOn(0, box.x1, box.z0, box.z1),
@@ -133,7 +146,7 @@ function read(graph: SceneGraphLike) {
         zone,
         box,
         clear,
-        rect: polygon.length === 4 && polygon.every(onSide),
+        rect: polygon.length >= 4 && polygon.every(onSide) && outline > whole * 0.985,
         furnished: standing.some((node) => {
           const [x, , z] = node.position as number[]
           return x! > box.x0 && x! < box.x1 && z! > box.z0 && z! < box.z1
@@ -223,6 +236,8 @@ export function drawnRooms(graph: SceneGraphLike): DrawnRoom[] {
 }
 
 const WET: RoomKind[] = ['bath', 'wc']
+/** The names rooms are given when they are found between walls, in the app's languages. */
+const NUMBERED = /^\s*(room|комната|бөлме|房间)\s*\d+\s*$/i
 
 /**
  * Furnishes the empty rooms of a drawn plan, each as the kind it is given (`null` leaves a room
@@ -276,7 +291,9 @@ export function autoDesign(
     const zone = scene.nodes[room.id as keyof typeof scene.nodes] as unknown as SceneNode
     const floor = (zone.floor as { finish?: unknown } | undefined) ?? {}
     const patch: Record<string, unknown> = {}
-    if (!String(zone.name ?? '').trim()) patch.name = names[room.plan.kind]
+    // A room with no name, or only a number for one, is named after what it has become.
+    if (!String(zone.name ?? '').trim() || NUMBERED.test(String(zone.name)))
+      patch.name = names[room.plan.kind]
     if (!floor.finish)
       patch.floor = {
         ...floor,

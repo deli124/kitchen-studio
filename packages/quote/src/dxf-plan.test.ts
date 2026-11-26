@@ -70,6 +70,26 @@ describe('a floor plan drawn in CAD', () => {
     expect(upright.every((wall) => wall.openings.length === 0)).toBe(true)
   })
 
+  test('a window drawn in a gap of the wall, its faces stopping at its sides, is a window too', () => {
+    // The same room with the top wall broken for the window and two lines across the gap.
+    const broken = ROOM.filter(
+      (line) => !(line[1] === 3000 && line[3] === 3000) && !(line[1] === 2800 && line[3] === 2800),
+    )
+    broken.push(
+      [0, 3000, 1000, 3000],
+      [2200, 3000, 4000, 3000],
+      [200, 2800, 1000, 2800],
+      [2200, 2800, 3800, 2800],
+    )
+    broken.push([1000, 2800, 1000, 3000], [2200, 2800, 2200, 3000])
+    const plan = read(dxf(broken))
+    expect(plan.walls).toHaveLength(4)
+    const top = plan.walls.find((wall) => wall.start[1] === wall.end[1] && wall.start[1] < 1)!
+    expect(top.openings).toEqual([{ kind: 'window', at: 1.5, width: 1.2 }])
+    expect(top.thickness).toBeCloseTo(0.2)
+    expect([top.start[0], top.end[0]]).toEqual([0.1, 3.9])
+  })
+
   test('the unit is taken from the drawing, or told from its size', () => {
     const metres = ROOM.map((line) => line.map((n) => n / 1000) as Line)
     const centimetres = ROOM.map((line) => line.map((n) => n / 10) as Line)

@@ -33,7 +33,7 @@ step() {
   fi
 }
 
-own=(apps/editor/app apps/editor/components apps/editor/lib apps/editor/proxy.ts packages/quote/src scripts/accounts-e2e.ts)
+own=(apps/editor/app apps/editor/components apps/editor/lib apps/editor/proxy.ts packages/quote/src scripts/accounts-e2e.ts scripts/benchmark.ts)
 step "Rules (biome)" biome check "${own[@]}"
 # The browser scenarios are plain scripts outside the rule checker's reach: at least they must parse.
 step "Scenario scripts parse" bash -c 'for f in e2e/*.mjs; do node --check "$f" || exit 1; done'

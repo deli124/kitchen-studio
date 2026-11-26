@@ -147,6 +147,35 @@ describe('a design for a plan that was drawn', () => {
     expect(drawnRooms(result.graph).find((room) => room.id === largest.id)!.state).toBe('ready')
   })
 
+  test('a rectangle with a point in the middle of a side, where another wall meets it, is one still', () => {
+    const before = drawn('euro2', false)
+    for (const zone of Object.values(before.nodes).filter((node) => node.type === 'zone')) {
+      const [a, b, c, d] = zone.polygon as [number, number][]
+      // As the editor writes a room whose wall is cut by a wall of the room next door.
+      zone.polygon = [
+        a!,
+        [(a![0] + b![0]) / 2, (a![1] + b![1]) / 2],
+        b!,
+        c!,
+        [(c![0] + d![0]) / 2, (c![1] + d![1]) / 2],
+        d!,
+      ]
+    }
+    // Rooms found between imported walls are only numbered: they take the name of their use.
+    const zones = Object.values(before.nodes).filter((node) => node.type === 'zone')
+    zones.forEach((zone, i) => {
+      zone.name = i === 0 ? '我的书房' : `房间 ${i + 1}`
+    })
+    expect(drawnRooms(before).every((room) => room.state === 'ready')).toBe(true)
+    const result = autoDesign(before, guessed(before), assets, names)
+    expect(result.done).toHaveLength(HOME_PLANS.euro2.rooms.length)
+    const named = Object.values(result.graph.nodes)
+      .filter((node) => node.type === 'zone')
+      .map((zone) => String(zone.name))
+    expect(named.filter((name) => /^房间 \d+$/.test(name))).toEqual([])
+    expect(named).toContain('我的书房')
+  })
+
   test('a room that is not a rectangle is not furnished', () => {
     const before = drawn('one', false)
     const zone = Object.values(before.nodes).find((node) => node.type === 'zone')!

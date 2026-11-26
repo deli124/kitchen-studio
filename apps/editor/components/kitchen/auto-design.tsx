@@ -1,17 +1,21 @@
 'use client'
 
 import {
+  applyStyle,
   autoDesign,
   type DrawnRoom,
   drawnRooms,
+  HOME_STYLES,
   type RoomKind,
   type SceneGraphLike,
+  type StyleId,
 } from '@kitchen/quote'
 import { Sparkles } from 'lucide-react'
 import { useParams } from 'next/navigation'
 import { useMemo, useState } from 'react'
 import { ASSETS, KINDS, useCreateProject } from '../work/new-project'
 import { useT } from './lang'
+import { StyleChoice } from './style-picker'
 
 const BUTTON =
   'flex min-h-9 items-center justify-center gap-2 rounded-lg border border-border px-3 text-sm transition-colors hover:bg-accent disabled:opacity-40'
@@ -32,6 +36,8 @@ export function AutoDesign() {
   const [kinds, setKinds] = useState<Record<string, RoomKind | null>>({})
   const [problem, setProblem] = useState<'ad_none' | 'ad_failed' | 'createFailed' | null>(null)
   const [reading, setReading] = useState(false)
+  /** The look the design is made in; null leaves the furnisher's own. */
+  const [style, setStyle] = useState<StyleId | null>(null)
   const names = useMemo(
     () =>
       Object.fromEntries(KINDS.map((kind) => [kind, t(`room_${kind}`)])) as Record<
@@ -75,7 +81,10 @@ export function AutoDesign() {
     try {
       const result = autoDesign(plan.graph, kinds, assets, names)
       if (result.done.length === 0) return setProblem('ad_failed')
-      void create(t('ad_name', { name: plan.name }), result.graph)
+      void create(
+        t('ad_name', { name: plan.name }),
+        style ? applyStyle(result.graph, HOME_STYLES[style]) : result.graph,
+      )
     } catch (cause) {
       console.error('[auto design]', cause)
       setProblem('ad_failed')
@@ -128,6 +137,7 @@ export function AutoDesign() {
               </li>
             ))}
           </ul>
+          <StyleChoice none onPick={setStyle} value={style} />
           <button
             className={`${BUTTON} border-transparent bg-primary text-primary-foreground hover:bg-primary/90`}
             data-testid="auto-design-make"
