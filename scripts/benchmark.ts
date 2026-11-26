@@ -13,6 +13,7 @@ import { join, resolve } from 'node:path'
 import type { AssetInput } from '@pascal-app/core'
 import { autoDesign, drawnRooms } from '../packages/quote/src/auto-design'
 import type { RoomKind } from '../packages/quote/src/home-plans'
+import { readPlan } from '../packages/quote/src/plan-read'
 import { darkThreshold, tracePlan } from '../packages/quote/src/plan-trace'
 import { DEFAULT_PROJECT_OPTIONS, SAMPLE_PRICE_BOOK } from '../packages/quote/src/price-book'
 import { buildQuote } from '../packages/quote/src/quote'
@@ -49,6 +50,12 @@ const names = Object.fromEntries(kinds.map((kind) => [kind, kind])) as Record<Ro
 
 /** How wide a crack between walls is closed when rooms are looked for: twice this, in metres. */
 const SEAL = Number(process.env.BENCH_SEAL ?? 0.15)
+
+/** BENCH_READER=bars reads only the thick bars, as the app did before thin lines were read. */
+const read = (gray: Uint8Array, width: number, height: number, scale: number) =>
+  process.env.BENCH_READER === 'bars'
+    ? tracePlan(gray, width, height, scale, darkThreshold(gray))
+    : readPlan(gray, width, height, scale)
 
 type Row = Plan & {
   /** Half the plans are looked at while the readers are worked on; the other half only to check. */
@@ -96,7 +103,7 @@ for (const plan of plans) {
     // A first reading at the rough scale; then the scale again from how far the walls themselves
     // reach, which leaves out the titles, logos and watermarks round a drawing; then walls on one
     // line joined across the windows and doors a picture shows as thin lines.
-    const rough = tracePlan(gray, width, height, metersPerPixel, darkThreshold(gray))
+    const rough = read(gray, width, height, metersPerPixel)
     let scale = metersPerPixel
     if (rough.length >= 4) {
       const xs = rough.flatMap((wall) => [wall.start[0], wall.end[0]])
@@ -104,13 +111,13 @@ for (const plan of plans) {
       const box = (Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys))
       if (box > 1) scale = metersPerPixel * Math.sqrt(plan.area / (box * 0.85))
     }
-    let walls = bridgeGaps(tracePlan(gray, width, height, scale, darkThreshold(gray)))
+    let walls = bridgeGaps(read(gray, width, height, scale))
     // And once more from the floor the outer walls enclose, which is right for a flat of any shape:
     // a box round an L-shaped flat is a third larger than the flat.
     const inside = enclosedArea(walls, 0.05, SEAL)
     if (inside > 5) {
       scale *= Math.sqrt((plan.area * 1.1) / inside)
-      walls = bridgeGaps(tracePlan(gray, width, height, scale, darkThreshold(gray)))
+      walls = bridgeGaps(read(gray, width, height, scale))
     }
     row.walls = walls.length
     // For looking at what went wrong: the walls as they were read, to lay over the picture.

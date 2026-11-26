@@ -88,7 +88,8 @@ function read(text: string): { segments: Segment[]; unit: number } {
 }
 
 /** A straight run along one axis: where it lies across, and from where to where along. */
-type Run = { at: number; from: number; to: number }
+export type LineRun = { at: number; from: number; to: number }
+type Run = LineRun
 type Piece = Run & { thickness: number }
 
 const overlap = (a: Run, b: Run): [number, number] => [
@@ -264,9 +265,27 @@ export function cadPlan(text: string): CadPlan | { problem: CadProblem } {
       across.push({ at: (a[0] + b[0]) / 2, from: Math.min(a[1], b[1]), to: Math.max(a[1], b[1]) })
     else if (length > 0.8) slanted++
   }
+  const walls = wallsFromRuns(along, across)
+  if (walls.length === 0) return { problem: 'noWalls' }
+  const round = (n: number) => Math.round(n * 1000) / 1000
+  return {
+    walls,
+    width: round((x1 - x0) * scale),
+    height: round((y1 - y0) * scale),
+    slanted,
+  }
+}
+
+/**
+ * Walls from the straight lines of a drawing, level ones and upright ones, in metres: lines two by
+ * two into walls, walls on one line into one with its doors and windows, each taken on to the
+ * middle of the wall it meets and cut where another ends on it. The same for a CAD file's lines
+ * and for the thin lines found in a picture.
+ */
+export function wallsFromRuns(along: LineRun[], across: LineRun[]): TracedWall[] {
   const horizontal = join(pieces(along), along)
   const vertical = join(pieces(across), across)
-  if (horizontal.length + vertical.length === 0) return { problem: 'noWalls' }
+  if (horizontal.length + vertical.length === 0) return []
   // A wall drawn up to the face of the wall it meets is taken on to that wall's middle, so the
   // corners close and the rooms between them can be found.
   const reach = (wall: Wall, others: Wall[]) => {
@@ -328,10 +347,5 @@ export function cadPlan(text: string): CadPlan | { problem: CadProblem } {
       .map((o) => ({ kind: o.kind, at: round(o.at), width: round(o.width) }))
       .sort((a, b) => a.at - b.at),
   })
-  return {
-    walls: [...level.map((w) => traced(w, true)), ...upright.map((w) => traced(w, false))],
-    width: round((x1 - x0) * scale),
-    height: round((y1 - y0) * scale),
-    slanted,
-  }
+  return [...level.map((w) => traced(w, true)), ...upright.map((w) => traced(w, false))]
 }
