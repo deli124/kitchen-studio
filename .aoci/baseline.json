@@ -1,7 +1,7 @@
 {
   "version": 1,
   "created_at": "2026-11-26T01:53:58Z",
-  "updated_at": "2026-11-27T02:15:31Z",
+  "updated_at": "2026-11-27T02:16:38Z",
   "files": {
     ".claude/settings.json": {
       "role": "index",
@@ -95,9 +95,9 @@
     },
     "COOHOM-PARITY.md": {
       "role": "index",
-      "sha256": "6027dbfeb4e01ec8473ab059d20aa3a84b852336b8e82afcd31ee4f6c041422d",
-      "size": 12538,
-      "normalized_sha256": "6027dbfeb4e01ec8473ab059d20aa3a84b852336b8e82afcd31ee4f6c041422d"
+      "sha256": "a65d9da0517b7be9b00fd63387f18538154b186aa5457b434fb8484e448cda57",
+      "size": 12526,
+      "normalized_sha256": "a65d9da0517b7be9b00fd63387f18538154b186aa5457b434fb8484e448cda57"
     },
     "COOHOM-STUDY.md": {
       "role": "index",
