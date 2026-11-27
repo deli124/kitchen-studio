@@ -19,6 +19,7 @@ export function ItemCatalog({
   overrideItems,
   leadingTile,
   emptyState,
+  tileAccessory,
 }: {
   category: CatalogCategory
   items?: AssetInput[]
@@ -31,6 +32,8 @@ export function ItemCatalog({
   leadingTile?: React.ReactNode
   /** Rendered when there are no items to show. Replaces the empty grid. */
   emptyState?: React.ReactNode
+  /** The embedder's own control over a tile's corner (Kitchen Studio: the favourite star), beside its button. */
+  tileAccessory?: (item: AssetInput) => React.ReactNode
 }) {
   const locale = usePascalI18n().getLocale()
   const selectedItem = useEditor((state) => state.selectedItem)
@@ -49,7 +52,7 @@ export function ItemCatalog({
       {filteredItems.map((item, index) => {
         const isSelected = isCatalogItemSelected(item, selectedItem)
         const snapTarget = resolveAssetSnapTarget(item?.attachTo)
-        return (
+        const tile = (
           <button
             className={cn(
               'group relative flex flex-col gap-1.5 rounded-xl p-1.5 transition-colors hover:cursor-pointer hover:bg-sidebar-accent',
@@ -78,6 +81,14 @@ export function ItemCatalog({
               {catalogLabel(item, locale)}
             </span>
           </button>
+        )
+        return tileAccessory ? (
+          <div className="relative" key={index}>
+            {tile}
+            {tileAccessory(item)}
+          </div>
+        ) : (
+          tile
         )
       })}
     </div>

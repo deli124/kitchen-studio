@@ -20,6 +20,7 @@ Kitchen Studio is built on these projects. Keep this file and every LICENSE file
 | [write-excel-file](https://gitlab.com/catamphetamine/write-excel-file) | MIT | Excel files. |
 | [dnd kit](https://github.com/clauderic/dnd-kit) | MIT | Dragging cards on the order board. |
 | Draco and Basis decoders (from three.js) | Apache-2.0 | `apps/editor/public/decoders`. |
+| [pdf.js](https://github.com/mozilla/pdf.js) (npm `pdfjs-dist` 6.5.438, legacy build) (c) Mozilla | Apache-2.0 (`apps/editor/public/decoders/pdfjs/LICENSE`) | Draws the chosen page of a floor plan PDF into a picture in the browser (`apps/editor/lib/plan-pdf.ts`); the PDF is not uploaded. Its worker and the files it loads are served from `apps/editor/public/decoders/pdfjs/`, with their licences beside them: OpenJPEG (BSD 2-Clause), PDFium's JBIG2 decoder (BSD 3-Clause), qcms (MIT), Foxit fonts (BSD-style), Liberation fonts (OFL 1.1), Adobe CMaps (BSD 3-Clause). |
 | Icons: Lucide (ISC), Material Design Icons, Carbon, IconPark (Apache-2.0), Phosphor, Charm, Qlementine (MIT) | see left | `apps/editor/lib/icons.json`, only the icons in use. |
 | [Poly Haven](https://polyhaven.com/license) models and textures | CC0 | `CC0_ASSETS.md`. Veneers are recoloured. |
 | Marble, quartz, granite and terrazzo pictures | own work | Drawn by `scripts/fetch-cc0-assets.py`. |

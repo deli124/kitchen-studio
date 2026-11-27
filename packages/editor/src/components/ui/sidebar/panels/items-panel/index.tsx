@@ -24,6 +24,7 @@ export function ItemsPanel({
   functionTree,
   showSourceFilter = true,
   showTagFilters = true,
+  tileAccessory,
 }: {
   items?: AssetInput[]
   /** Called when the search query changes (community edition uses this for server-side search) */
@@ -55,6 +56,8 @@ export function ItemsPanel({
    * open-source editor hides these to keep the panel to plain categories.
    */
   showTagFilters?: boolean
+  /** Drawn over each tile's corner beside its button (see `ItemCatalog`). */
+  tileAccessory?: (item: AssetInput) => React.ReactNode
 }) {
   // When the embedder supplies a function taxonomy, the hierarchical browse
   // replaces the legacy `furnishTools` category tabs entirely.
@@ -79,6 +82,7 @@ export function ItemsPanel({
     searchResults={searchResults}
     showSourceFilter={showSourceFilter}
     showTagFilters={showTagFilters}
+    tileAccessory={tileAccessory}
   />
 }
 
@@ -90,6 +94,7 @@ function LegacyItemsPanel({
   emptyState,
   showSourceFilter = true,
   showTagFilters = true,
+  tileAccessory,
 }: {
   items?: AssetInput[]
   onSearchChange?: (query: string) => void
@@ -98,6 +103,7 @@ function LegacyItemsPanel({
   emptyState?: React.ReactNode
   showSourceFilter?: boolean
   showTagFilters?: boolean
+  tileAccessory?: (item: AssetInput) => React.ReactNode
 }) {
   const i18n = usePascalI18n()
   const mode = useEditor((s) => s.mode)
@@ -397,6 +403,7 @@ function LegacyItemsPanel({
                 : undefined
             }
             search={isServerSearch ? '' : search}
+            tileAccessory={tileAccessory}
           />
         )}
       </div>

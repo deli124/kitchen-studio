@@ -35,10 +35,12 @@ import {
   roomUses,
   tracedNodes,
 } from '@/lib/plan-image'
+import { isPdf, type PdfProblem } from '@/lib/plan-pdf'
 import { useSupplierCatalog } from '../market/supplier-catalog'
 import { SurfacePicker } from '../market/supplier-surfaces'
 import { AutoDesign } from './auto-design'
 import { useT } from './lang'
+import { PdfPages } from './pdf-pages'
 import { type PlanAnswer, PlanDialog } from './plan-dialog'
 import { StylePicker } from './style-picker'
 
@@ -58,6 +60,9 @@ export function HousePanel() {
   const variant = useWallDrawVariant()
   const [source, setSource] = useState<{ blob: Blob; name: string } | null>(null)
   const [problem, setProblem] = useState(false)
+  /** A plan that came as a PDF, until the page with the plan is a picture; or why it gives none. */
+  const [pdf, setPdf] = useState<File | null>(null)
+  const [pdfProblem, setPdfProblem] = useState<PdfProblem | null>(null)
   const [cad, setCad] = useState<{ problem?: CadProblem | 'large'; slanted?: number } | null>(null)
   const file = useRef<HTMLInputElement>(null)
   const drawing = useRef<HTMLInputElement>(null)
@@ -194,14 +199,19 @@ export function HousePanel() {
     <section className="flex flex-col gap-3 rounded-xl border border-border p-3">
       <h3 className="font-medium">{t('h_fromPlan')}</h3>
       <input
-        accept="image/*"
+        accept="image/*,.webp,.pdf,application/pdf"
         className="hidden"
         data-testid="plan-file"
         onChange={(event) => {
           const picked = event.currentTarget.files?.[0]
           event.currentTarget.value = ''
           setProblem(false)
-          if (picked) setSource({ blob: picked, name: picked.name })
+          setPdfProblem(null)
+          if (!picked) return
+          // By its bytes: a PDF saved without its ending, or named .jpg, is still one.
+          void isPdf(picked).then((pdf) =>
+            pdf ? setPdf(picked) : setSource({ blob: picked, name: picked.name }),
+          )
         }}
         ref={file}
         type="file"
@@ -215,7 +225,7 @@ export function HousePanel() {
         </>
       ) : (
         <>
-          <p className="text-muted-foreground text-xs">{t('h_fromPlanHint')}</p>
+          <p className="text-muted-foreground text-xs">{t('pf_fromPlanHint')}</p>
           <button
             className={BUTTON}
             disabled={!levelId}
@@ -230,6 +240,25 @@ export function HousePanel() {
         <p className="text-destructive text-xs" role="alert">
           {t('h_badPicture')}
         </p>
+      )}
+      {pdfProblem && (
+        <p className="text-destructive text-xs" data-testid="plan-pdf-problem" role="alert">
+          {t(`pf_${pdfProblem}`)}
+        </p>
+      )}
+      {pdf && (
+        <PdfPages
+          file={pdf}
+          onClose={() => setPdf(null)}
+          onPicture={(picture, name) => {
+            setPdf(null)
+            setSource({ blob: picture, name })
+          }}
+          onProblem={(why) => {
+            setPdf(null)
+            setPdfProblem(why)
+          }}
+        />
       )}
       {source && <PlanDialog onClose={() => setSource(null)} onDone={build} source={source.blob} />}
       <input
