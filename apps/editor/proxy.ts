@@ -28,6 +28,9 @@ const OPEN_PREFIXES = [
   '/api/kitchen/ar/model/',
   '/p/',
   '/api/p/',
+  // A supplier with a purchase order, the same way: the link is the key.
+  '/po/',
+  '/api/po/',
   '/api/market/files/',
 ]
 const SELF_GUARDED_API_PREFIXES = ['/api/scenes', '/api/artifacts']
@@ -66,6 +69,8 @@ function gateAccounts(request: Request, url: URL): NextResponse | null {
       '/api/kitchen/ar/model/',
       '/p/',
       '/api/p/',
+      '/po/',
+      '/api/po/',
       '/api/market/files/',
     ].some((prefix) => pathname.startsWith(prefix))
   )

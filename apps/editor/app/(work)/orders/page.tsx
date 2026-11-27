@@ -1,6 +1,7 @@
 import { OrderBoard, type OrderCard } from '@/components/kitchen/order-board'
 import { serverT } from '@/lib/kitchen-server-lang'
 import { readOptions } from '@/lib/kitchen-store'
+import { currentPurchaser, purchaseProgressOf } from '@/lib/purchase-store'
 import { getSceneOperations } from '@/lib/scene-store-server'
 
 export const dynamic = 'force-dynamic'
@@ -8,9 +9,13 @@ export const dynamic = 'force-dynamic'
 export default async function OrdersPage() {
   const [{ t }, operations] = await Promise.all([serverT(), getSceneOperations()])
   const scenes = await operations.listScenes({ limit: 500 })
+  const { place } = await currentPurchaser()
   const cards: OrderCard[] = await Promise.all(
     scenes.map(async (scene) => {
-      const options = await readOptions(scene.id)
+      const [options, purchase] = await Promise.all([
+        readOptions(scene.id),
+        purchaseProgressOf(place, scene.id),
+      ])
       return {
         id: scene.id,
         name: scene.name,
@@ -18,6 +23,7 @@ export default async function OrdersPage() {
         phone: options.customer.phone,
         updatedAt: scene.updatedAt,
         ...options.order,
+        purchase,
       }
     }),
   )

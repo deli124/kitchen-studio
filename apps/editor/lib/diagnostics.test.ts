@@ -39,6 +39,8 @@ test('a page is kept without its query and without the key of a link', () => {
     token: 'AbCdEfGhIjKlMnOpQrStU1',
   })
   expect(cleanPath('/join/abc').page).toBe('/join/…')
+  // A supplier's link, even one that happens to look like a word.
+  expect(cleanPath('/po/abcdefghijklmnopqrstuv').page).toBe('/po/…')
   expect(cleanPath('/ar/xyz').page).toBe('/ar/…')
   expect(cleanPath('/x/aB3dEfGhIjKlMnOpQrStUvWxYz').page).toBe('/x/…')
   expect(cleanPath('https://other.site/quote/abc').page).toBe('/quote/abc')

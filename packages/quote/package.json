@@ -25,6 +25,7 @@
     "./print-words": "./src/print-words.ts",
     "./room-finder": "./src/room-finder.ts",
     "./proposal": "./src/proposal.ts",
+    "./purchase": "./src/purchase.ts",
     "./types": "./src/types.ts"
   },
   "scripts": {

@@ -34,6 +34,7 @@ import { useLiveQuote } from './live-quote'
 import { useMe } from './me'
 import { Payments } from './payments'
 import { Proposals } from './proposals'
+import { Purchases } from './purchases'
 import { RenderDialog } from './render-dialog'
 
 const FIELD =
@@ -521,6 +522,10 @@ export function QuotePanel() {
             order={{ ...options.order, total: quote.total, currency: book.currency }}
             today={today}
           />
+        </Section>
+
+        <Section title={t('po_title')}>
+          <Purchases flush={flush} projectId={id} quote={quote} />
         </Section>
       </Fold>
 

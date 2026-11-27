@@ -2,6 +2,7 @@ import { formatDate } from '@kitchen/quote/messages'
 import { notFound } from 'next/navigation'
 import { AdminPanel } from '@/components/kitchen/account-forms'
 import { DiagnosticsAdmin } from '@/components/kitchen/diagnostics-admin'
+import { PurchaseAdmin } from '@/components/kitchen/purchase-admin'
 import { PartnersAdmin } from '@/components/market/partners-admin'
 import { accountsEnabled, kindOf, readAccounts, trialEnded } from '@/lib/accounts'
 import { serverT } from '@/lib/kitchen-server-lang'
@@ -18,6 +19,7 @@ export default async function AdminPage() {
       <div className="mx-auto max-w-4xl">
         <h1 className="mb-6 font-semibold text-lg">{t('b_health')}</h1>
         <DiagnosticsAdmin accounts={false} lang={lang} />
+        <PurchaseAdmin lang={lang} />
       </div>
     )
   if (session?.user.role !== 'admin') notFound()
@@ -62,6 +64,7 @@ export default async function AdminPage() {
           }))}
       />
       <DiagnosticsAdmin accounts lang={lang} />
+      <PurchaseAdmin lang={lang} />
     </div>
   )
 }

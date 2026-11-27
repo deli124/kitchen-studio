@@ -1,0 +1,19 @@
+/* A purchase order: the printed document's own look, plus the supplier's answer above it. */
+.ks-po-label { color: #6b6459; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+.ks-po-answer { max-width: 210mm; margin: 0 auto 16px; padding: 16px; border-radius: 14px; background: #fff; box-shadow: 0 2px 24px rgb(0 0 0 / .08); font-size: 15px; }
+.ks-po-answer form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin-top: 10px; }
+.ks-po-answer label { display: flex; flex: 1 1 260px; flex-direction: column; gap: 4px; font-size: 13px; color: #4a453d; }
+.ks-po-answer input { height: 44px; padding: 0 12px; border: 1px solid #bbb0a0; border-radius: 10px; background: #fff; color: #1c1a17; font-size: 16px; }
+.ks-po-answer button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 10px; background: #1c1a17; color: #fff; font-weight: 600; }
+.ks-po-answer button:disabled { opacity: .5; }
+.ks-po-gone { min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding: 24px; text-align: center; background: #fbf9f5; color: #1c1a17; }
+/* On a phone the specification goes under the name, so the prices stay in view. */
+.ks-po-inline { display: none; }
+@media (max-width: 700px) {
+  .ks-po-table .ks-po-spec { display: none; }
+  .ks-po-inline { display: block; color: #6b6459; font-size: 12px; }
+  .ks-po-table th, .ks-po-table td { padding: 4px 3px; }
+}
+@media print { .ks-po-answer { display: none; } }
+/* The shop called the order off: said at the top, in words nobody can miss, and printed too. */
+.ks-po-cancelled { max-width: 210mm; margin: 0 auto 16px; padding: 14px 16px; border-radius: 14px; background: #b3261e; color: #fff; font-weight: 600; font-size: 16px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }

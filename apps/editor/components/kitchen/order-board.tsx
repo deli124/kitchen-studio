@@ -30,6 +30,8 @@ export type OrderCard = {
   currency: string
   due: string
   payments: Payment[]
+  /** How far the buying of its materials has got; nothing while there are no purchase orders. */
+  purchase?: { orders: number; arrived: number }
 }
 
 export function OrderBoard({ cards: initial, today }: { cards: OrderCard[]; today: string }) {
@@ -239,6 +241,14 @@ function Card({
               {t('left')}: {formatMoney(lang, left, card.currency)}
             </span>
           )}
+        </p>
+      )}
+      {card.purchase && card.purchase.orders > 0 && (
+        <p
+          className={`mt-1 text-xs ${card.purchase.arrived === card.purchase.orders ? 'text-emerald-700 dark:text-emerald-300' : 'text-muted-foreground'}`}
+          data-testid="purchase-progress"
+        >
+          {t('po_progress', { a: card.purchase.arrived, n: card.purchase.orders })}
         </p>
       )}
       {card.due && (

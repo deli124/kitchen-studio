@@ -8,6 +8,7 @@ import { PRIMARY_PILL, SECONDARY_PILL } from '@/components/app-shell'
 import { useT } from '../kitchen/lang'
 import { FIELD, ProfileFields, type ProfileValue } from './join-form'
 import { boxModel, shrinkPhoto } from './photo'
+import { SupplierOrders } from './supplier-orders'
 
 const CURRENCY = 'KZT'
 const CATEGORIES = [
@@ -110,7 +111,10 @@ export function PartnerDesk({ first }: { first: Desk }) {
             ))}
         </Card>
       ) : (
-        <Products act={act} products={desk.products} reload={reload} />
+        <>
+          <SupplierOrders />
+          <Products act={act} products={desk.products} reload={reload} />
+        </>
       )}
       {partner.kind === 'crew' && desk.reviews.length > 0 && (
         <Card title={t('m_myReviews')}>

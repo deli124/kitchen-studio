@@ -16,6 +16,17 @@ export type AuditAction =
   | 'proposal_sent'
   | 'proposal_accepted'
   | 'proposal_revoked'
+  // Purchase orders: made, given a supplier, thrown away, sent, taken back, confirmed, arrived.
+  | 'po_made'
+  | 'po_assigned'
+  | 'po_discarded'
+  | 'po_sent'
+  | 'po_withdrawn'
+  | 'po_confirmed'
+  | 'po_arrived'
+  | 'po_unarrived'
+  | 'po_relinked'
+  | 'po_cancelled'
 export type AuditEntry = { at: string; who: string; action: AuditAction; what: string }
 
 const file = (shopId: string) => join(/*turbopackIgnore: true*/ shopDataDir(shopId), 'audit.jsonl')

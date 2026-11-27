@@ -70,6 +70,14 @@ test('the terms, the privacy note and error reports need nobody signed in', () =
     expect([path, gateRequest(request(path))?.status]).not.toEqual([path, undefined])
 })
 
+test('a supplier opens a purchase order by its link; the shop’s own copy needs a session', () => {
+  process.env.PASCAL_ADMIN_PASSWORD = 'secret'
+  for (const path of ['/po/AbCdEfGhIjKlMnOpQrStU1', '/api/po/AbCdEfGhIjKlMnOpQrStU1'])
+    expect([path, gateRequest(request(path))]).toEqual([path, null])
+  for (const path of ['/purchase/abc/AbCdEfGhIjKl', '/api/kitchen/purchases/abc', '/pox/abc'])
+    expect([path, gateRequest(request(path))?.status]).not.toEqual([path, undefined])
+})
+
 test('login, setup, health and the scene API are never gated here', () => {
   delete process.env.PASCAL_ADMIN_PASSWORD
   for (const path of ['/login', '/setup', '/api/health', '/api/scenes', '/api/artifacts/abc']) {

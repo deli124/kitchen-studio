@@ -63,6 +63,14 @@ export function allowProposalAnswer(request: Request, token: string, now = Date.
   return byAddress && byLink
 }
 
+/** A supplier answering a purchase order: as for a customer's answer, kept apart from it. */
+export function allowPurchaseAnswer(request: Request, token: string, now = Date.now()): boolean {
+  forgetOld(now)
+  const byAddress = take(`oa:${addressOf(request)}`, 40, now)
+  const byLink = take(`ol:${token}`, 10, now)
+  return byAddress && byLink
+}
+
 /** Asking to join: a handful of tries from one place, so the list an administrator reads stays short. */
 export function allowJoinRequest(request: Request, now = Date.now()): boolean {
   forgetOld(now)

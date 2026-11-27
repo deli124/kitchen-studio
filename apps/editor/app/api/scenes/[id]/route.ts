@@ -6,6 +6,7 @@ import { countGraphNodes, isEmptyGraphOverwrite } from '@/lib/empty-graph-guard'
 import { apiGraphSchema } from '@/lib/graph-schema'
 import { deleteOptions } from '@/lib/kitchen-store'
 import { deleteProposals } from '@/lib/proposal-store'
+import { currentPurchaser, deletePurchases } from '@/lib/purchase-store'
 import { deleteRenders } from '@/lib/render-store'
 import {
   guardSceneApiRequest,
@@ -160,6 +161,9 @@ export async function DELETE(request: NextRequest, { params }: RouteParams) {
     await deleteOptions(id).catch(() => {})
     await deleteArModel(id).catch(() => {})
     await deleteProposals(id).catch(() => {})
+    await currentPurchaser()
+      .then(({ place, asker }) => deletePurchases(place, asker, id))
+      .catch(() => {})
     await deleteRenders(id).catch(() => {})
     await audit('project_deleted', id)
     return withSceneApiHeaders(request, new NextResponse(null, { status: 204 }))

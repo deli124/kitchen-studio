@@ -80,7 +80,7 @@ export function cleanPath(raw: string): { page: string; token: string | null } {
   const token = parts[0] === 'p' && parts[1] ? parts[1] : null
   const page = `/${parts
     .map((part, index) =>
-      (index === 1 && ['p', 'ar', 'join'].includes(parts[0]!)) || looksLikeKey(part)
+      (index === 1 && ['p', 'po', 'ar', 'join'].includes(parts[0]!)) || looksLikeKey(part)
         ? '…'
         : part.slice(0, 40),
     )
@@ -93,7 +93,7 @@ export function scrub(text: string): string {
   return text
     .replace(/[^\s@"'<>()]+@[^\s@"'<>()]+\.[a-z]{2,}/gi, '[email]')
     .replace(/\+?\d[\d ()-]{7,}\d/g, '[number]')
-    .replace(/\/(p|ar|join)\/[A-Za-z0-9_-]+/g, '/$1/…')
+    .replace(/\/(p|po|ar|join)\/[A-Za-z0-9_-]+/g, '/$1/…')
     .replace(/[A-Za-z0-9_-]{20,}/g, (word) => (looksLikeKey(word) ? '…' : word))
 }
 
