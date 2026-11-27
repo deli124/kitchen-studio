@@ -1,7 +1,7 @@
 {
   "version": 1,
   "created_at": "2026-11-26T01:53:58Z",
-  "updated_at": "2026-11-27T08:05:08Z",
+  "updated_at": "2026-11-27T08:06:34Z",
   "files": {
     ".claude/settings.json": {
       "role": "index",
@@ -95,9 +95,9 @@
     },
     "COOHOM-PARITY.md": {
       "role": "index",
-      "sha256": "7c09a50d8df24c6d5cdefccffe6d882d505a3fcb84c696be51676dba143aa5a3",
-      "size": 12851,
-      "normalized_sha256": "7c09a50d8df24c6d5cdefccffe6d882d505a3fcb84c696be51676dba143aa5a3"
+      "sha256": "2d907801d2bcf506bb7d7ce70c941239ce2428d968a369bbb7f1708278ed5146",
+      "size": 12835,
+      "normalized_sha256": "2d907801d2bcf506bb7d7ce70c941239ce2428d968a369bbb7f1708278ed5146"
     },
     "COOHOM-STUDY.md": {
       "role": "index",
@@ -119,9 +119,9 @@
     },
     "HANDOFF.md": {
       "role": "index",
-      "sha256": "6e99545e81a37b84bae3187c9505e013533f8fc383ecae9b76853cf469b7fcae",
-      "size": 61577,
-      "normalized_sha256": "6e99545e81a37b84bae3187c9505e013533f8fc383ecae9b76853cf469b7fcae"
+      "sha256": "c33c96ac2f0abd275e3d325429f7b3522c74bca514fb719d22e0eacc0a77806b",
+      "size": 61571,
+      "normalized_sha256": "c33c96ac2f0abd275e3d325429f7b3522c74bca514fb719d22e0eacc0a77806b"
     },
     "LICENSE": {
       "role": "index",
@@ -173,9 +173,9 @@
     },
     "aoci.code.txt": {
       "role": "index",
-      "sha256": "3f26d40aa4caf3da77ad3536fa0dd1c3bb5c3f7de428b3336abc17790786d5cc",
-      "size": 159193,
-      "normalized_sha256": "3f26d40aa4caf3da77ad3536fa0dd1c3bb5c3f7de428b3336abc17790786d5cc"
+      "sha256": "0062cae83713aee3b2d42654980519e3450a6f6b8ff48219e78ad6cc05be5041",
+      "size": 159137,
+      "normalized_sha256": "0062cae83713aee3b2d42654980519e3450a6f6b8ff48219e78ad6cc05be5041"
     },
     "aoci.meta.txt": {
       "role": "index",

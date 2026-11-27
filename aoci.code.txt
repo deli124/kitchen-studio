@@ -10,7 +10,7 @@ CC0_ASSETS.md[SG3S]: F:列出取自 Poly Haven 的 CC0 模型与贴图及作者�
 CHANGELOG.md[SV2M]: F:上游 Pascal 各版本的功能、修复、破坏性变更与贡献者记录 | R:- | A:- | S:-
 CODE_OF_CONDUCT.md[SG1T]: F:上游社区行为准则（Contributor Covenant） | R:- | A:- | S:-
 CONTRIBUTING.md[SG2S]: F:上游贡献指南：环境准备、代码风格、测试、界面文案、提交 PR 与发布 | R:code:SETUP.md | A:- | S:-
-COOHOM-PARITY.md[SW7S]: F:Coohom 功能的完整对标表和补齐计划：按它官网套餐对比页和走查整理，逐项列我们的状态（做成的带提交号）、缺的怎么补、靠写代码补不了的六样和替代路线、分批计划（七批，另插第三批 2.5） | R:code:COOHOM-STUDY.md,code:HANDOFF.md,code:ROADMAP.md | A:- | S:标“待核对”的是凭记忆写的，做到先核对代码；每补一项改状态写提交号，<提交A/B/C> 是第三批的占位，提交后要换；只补能力，不抄界面、代码、模型、品牌
+COOHOM-PARITY.md[SW7S]: F:Coohom 功能的完整对标表和补齐计划：按它官网套餐对比页和走查整理，逐项列我们的状态（做成的带提交号）、缺的怎么补、靠写代码补不了的六样和替代路线、分批计划（七批，另插第三批 2.5） | R:code:COOHOM-STUDY.md,code:HANDOFF.md,code:ROADMAP.md | A:- | S:标“待核对”的是凭记忆写的，做到先核对代码；每补一项改状态写提交号；只补能力，不抄界面、代码、模型、品牌
 COOHOM-STUDY.md[SU6M]: F:Coohom 登录后界面的交互走查笔记：整体结构、放家具和选中替换等关键交互、提示方式、渲染和 AI 布局入口、归纳出的原则、对照我们的差距和优先级（带完成状态）、没看过的部分 | R:code:HANDOFF.md,code:AGENTS.md,code:COOHOM-PARITY.md | A:- | S:只学做法，不抄它的界面、图标、文案、素材，不放它的截图；做交互或界面任务前先读第 9、10 节；第 11 节列的部分没看过，不能当看过的引用
 DECISIONS.md[SG5T]: F:上游 Pascal 的既定决策：愿景与原则、交给模型自行决定的事、带编号的工程规则 | R:code:AGENTS.md | A:- | S:-
 Dockerfile[OV4T]: F:两段式构建上游 Pascal 编辑器镜像：bun 构建并裁出便携运行时，在 node 镜像里以非 root 运行，数据在 /data | R:code:.dockerignore | A:PORT,PASCAL_DATA_DIR,/api/health | S:本项目上线不用它，用 deploy/build.sh 打包
