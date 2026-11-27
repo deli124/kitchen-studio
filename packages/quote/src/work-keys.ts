@@ -17,6 +17,11 @@ export const WORK_KEYS = [
   'breaker',
   'rcd',
   'panel',
+  'pipeCold',
+  'pipeHot',
+  'pipeDrain',
+  'waterPoint',
+  'drainPoint',
   'doorInstall',
 ] as const
 export type WorkKey = (typeof WORK_KEYS)[number]
@@ -37,6 +42,11 @@ export const WORK_UNITS: Record<WorkKey, 'm2' | 'm' | 'pcs'> = {
   breaker: 'pcs',
   rcd: 'pcs',
   panel: 'pcs',
+  pipeCold: 'm',
+  pipeHot: 'm',
+  pipeDrain: 'm',
+  waterPoint: 'pcs',
+  drainPoint: 'pcs',
   doorInstall: 'pcs',
 }
 

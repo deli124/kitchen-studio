@@ -18,11 +18,33 @@ const scene = () => ({
   upper: node('upper', 'cabinet-module', 'base'),
 })
 
-test('a quote reads cabinets, rooms and what is above them, not walls or furniture', () => {
+test('a quote reads cabinets, rooms, levels and what is above them, not walls or furniture', () => {
   const ids = quoteReads(scene())
     .map((n) => n.id)
     .sort()
   expect(ids).toEqual(['base', 'level', 'run', 'upper', 'zone'])
+})
+
+test("with the builders' work priced, walls and furniture are read too", () => {
+  const nodes = scene()
+  const ids = quoteReads(nodes, true)
+    .map((n) => n.id)
+    .sort()
+  expect(ids).toEqual(['base', 'level', 'run', 'sofa', 'upper', 'wall', 'zone'])
+  expect(
+    quoteChanged(quoteReads(nodes, true), quoteReads({ ...nodes, wall: { ...nodes.wall } }, true)),
+  ).toBe(true)
+})
+
+test("the shop's own sockets and pipes, kept on the level, ask for a new price", () => {
+  const nodes = scene()
+  const before = quoteReads(nodes)
+  expect(
+    quoteChanged(
+      before,
+      quoteReads({ ...nodes, level: { ...nodes.level, metadata: { ksMep: {} } } }),
+    ),
+  ).toBe(true)
 })
 
 test('moving furniture or a wall asks for no new price; touching a cabinet does', () => {

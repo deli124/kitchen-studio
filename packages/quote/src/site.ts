@@ -1,4 +1,5 @@
 import { type Plan, plan } from './drawings'
+import { itemKind } from './item-kinds'
 import { inPolygon } from './rooms'
 import type { TilingOptions } from './tiling'
 import type { ApplianceKind, SceneGraphLike, Takeoff } from './types'
@@ -50,6 +51,9 @@ export type SiteRoom = {
    */
   border: boolean
   lights: Point[]
+  /** The zone's id, and one stable key per light (`lights[i]` is `lightKeys[i]`) for the editor. */
+  id?: string
+  lightKeys?: string[]
 }
 
 export type ElectricKind = 'socket' | 'socketDouble' | 'power' | 'switch'
@@ -70,6 +74,60 @@ export type ElectricPoint = {
   /** Centre of the box above the finished floor. */
   height: number
   room: string
+  /** Stable while the design keeps what the point serves; edits are recorded against it. */
+  key?: string
+}
+
+/** What a water point serves; which of cold, hot and a drain it takes follows from that. */
+export type WaterFixture =
+  | 'sink'
+  | 'basin'
+  | 'dishwasher'
+  | 'washer'
+  | 'toilet'
+  | 'bathtub'
+  | 'shower'
+export const WATER_NEEDS: Record<WaterFixture, { cold: boolean; hot: boolean; drain: boolean }> = {
+  sink: { cold: true, hot: true, drain: true },
+  basin: { cold: true, hot: true, drain: true },
+  dishwasher: { cold: true, hot: false, drain: true },
+  washer: { cold: true, hot: false, drain: true },
+  toilet: { cold: true, hot: false, drain: true },
+  bathtub: { cold: true, hot: true, drain: true },
+  shower: { cold: true, hot: true, drain: true },
+}
+export type WaterPoint = {
+  key: string
+  fixture: WaterFixture
+  at: Point
+  /** Where the taps come out of the wall, above the finished floor. */
+  height: number
+  room: string
+}
+
+/**
+ * The shop's own changes to the worked-out points, kept on the level node (`metadata.ksMep`) so
+ * they are saved with the design and undone like any edit. Only the differences: a point nobody
+ * touched still follows the design. Metres in the level's own plan, as the walls are.
+ */
+export type MepEdits = {
+  panel?: [number, number]
+  riser?: [number, number]
+  moved?: Record<string, [number, number]>
+  removed?: string[]
+  added?: {
+    key: string
+    kind: ElectricKind | 'light'
+    at: [number, number]
+  }[]
+}
+export const MEP_KEY = 'ksMep'
+
+/** The edits stored on the plan's level, or none. */
+export function mepEdits(graph: SceneGraphLike): MepEdits {
+  const level = Object.values(graph.nodes).find((n) => n.type === 'level')
+  const stored = (level?.metadata as Record<string, unknown> | undefined)?.[MEP_KEY]
+  return stored && typeof stored === 'object' ? (stored as MepEdits) : {}
 }
 
 export type SitePlan = {
@@ -78,6 +136,11 @@ export type SitePlan = {
   points: ElectricPoint[]
   counts: Record<ElectricKind, number>
   lights: number
+  /** Where the shop put the panel, when it moved it. */
+  panelAt?: Point
+  /** Taps and drains, and the riser the pipes start from (null with no water points). */
+  water: WaterPoint[]
+  riser: { at: Point; room: string; moved: boolean } | null
 }
 
 const mm = (m: number) => Math.round(m * 10_000) / 10
@@ -96,6 +159,7 @@ const HEIGHT = {
 
 type Wall = { id: string; a: Point; b: Point; half: number; slots: Record<string, unknown> }
 type Zone = {
+  id: string
   name: string
   polygon: Point[]
   min: Point
@@ -160,6 +224,7 @@ export function sitePlan(graph: SceneGraphLike, takeoff: Takeoff, options: SiteO
         (n.floor as { finish?: unknown } | undefined)?.finish ||
         (under?.slots as { surface?: string } | undefined)?.surface
       return {
+        id: n.id,
         name: String(n.name ?? ''),
         polygon,
         min: [x0, y0],
@@ -233,6 +298,7 @@ export function sitePlan(graph: SceneGraphLike, takeoff: Takeoff, options: SiteO
       }
     }
     return {
+      id: zone.id,
       name: zone.name,
       floorFinish: zone.floor,
       walls: [
@@ -264,9 +330,10 @@ export function sitePlan(graph: SceneGraphLike, takeoff: Takeoff, options: SiteO
     )
 
   const points: ElectricPoint[] = []
-  const add = (kind: ElectricKind, use: ElectricUse, at: Point, height: number) => {
+  const add = (key: string, kind: ElectricKind, use: ElectricUse, at: Point, height: number) => {
     const room = roomAt(at)
     points.push({
+      key,
       kind,
       use,
       at: [Math.round(at[0]), Math.round(at[1])],
@@ -274,6 +341,15 @@ export function sitePlan(graph: SceneGraphLike, takeoff: Takeoff, options: SiteO
       room: room?.name ?? '',
     })
   }
+  const water: WaterPoint[] = []
+  const tap = (key: string, fixture: WaterFixture, at: Point, height: number) =>
+    water.push({
+      key,
+      fixture,
+      at: [Math.round(at[0]), Math.round(at[1])],
+      height,
+      room: roomAt(at)?.name ?? '',
+    })
 
   // ── Kitchen: every appliance has its own point, and the worktop a few to plug things into. ──
   const shapes = new Map(floor.modules.map((shape) => [shape.label, shape]))
@@ -287,12 +363,29 @@ export function sitePlan(graph: SceneGraphLike, takeoff: Takeoff, options: SiteO
   for (const module of takeoff.modules) {
     const at = behind(module.label)
     if (!at) continue
+    const key = `e:${module.id}:`
     for (const appliance of module.appliances) {
-      if (appliance === 'sink' || appliance === 'pullOutPantry') continue
-      if (appliance === 'hood') add('socket', 'hood', at, HEIGHT.hood)
-      else if (appliance === 'cooktopInduction') add('power', appliance, at, HEIGHT.plinth)
-      else if (appliance === 'fridge') add('socket', appliance, at, HEIGHT.low)
-      else add('socket', appliance, at, appliance === 'microwave' ? HEIGHT.worktop : HEIGHT.plinth)
+      if (appliance === 'sink') {
+        // A vanity's basin is a sink in a cabinet too; its run is named for it.
+        const run = graph.nodes[graph.nodes[module.id]?.parentId ?? '']
+        tap(`w:${module.id}`, run?.name === 'Vanity' ? 'basin' : 'sink', at, WATER_HEIGHT.sink)
+        continue
+      }
+      if (appliance === 'dishwasher')
+        tap(`w:${module.id}:dw`, 'dishwasher', at, WATER_HEIGHT.dishwasher)
+      if (appliance === 'pullOutPantry') continue
+      if (appliance === 'hood') add(key + appliance, 'socket', 'hood', at, HEIGHT.hood)
+      else if (appliance === 'cooktopInduction')
+        add(key + appliance, 'power', appliance, at, HEIGHT.plinth)
+      else if (appliance === 'fridge') add(key + appliance, 'socket', appliance, at, HEIGHT.low)
+      else
+        add(
+          key + appliance,
+          'socket',
+          appliance,
+          at,
+          appliance === 'microwave' ? HEIGHT.worktop : HEIGHT.plinth,
+        )
     }
     // Over plain cabinets, where a kettle and a mixer stand; three pairs serve most kitchens.
     if (
@@ -303,7 +396,7 @@ export function sitePlan(graph: SceneGraphLike, takeoff: Takeoff, options: SiteO
     ) {
       const run = graph.nodes[graph.nodes[module.id]?.parentId ?? '']
       if (run?.type === 'cabinet' && Number(run.countertopThickness ?? 0) > 0.03) {
-        add('socketDouble', 'worktop', at, HEIGHT.worktop)
+        add(`${key}worktop`, 'socketDouble', 'worktop', at, HEIGHT.worktop)
         onWorktop++
       }
     }
@@ -326,15 +419,21 @@ export function sitePlan(graph: SceneGraphLike, takeoff: Takeoff, options: SiteO
       const id = String((node.asset as { id?: string } | undefined)?.id ?? '')
       const [x = 0, , z = 0] = (node.position as number[] | undefined) ?? []
       const at = nearestWall([mm(x), mm(z)])
-      if (id === 'ks-washer') add('socket', 'washer', at, HEIGHT.washer)
-      else if (/^ks-bed-/.test(id)) add('socketDouble', 'bed', at, HEIGHT.bedside)
+      const key = `e:${node.id}`
+      if (id === 'ks-washer') add(key, 'socket', 'washer', at, HEIGHT.washer)
+      else if (/^ks-bed-/.test(id)) add(key, 'socketDouble', 'bed', at, HEIGHT.bedside)
+      // Taps and drains: ours by id, a supplier's by what its name says it is.
+      const asset = node.asset as { id?: string; name?: string; category?: string } | undefined
+      const kind = itemKind({ id, name: String(asset?.name ?? ''), category: asset?.category })
+      const fixture = ITEM_FIXTURES[kind]
+      if (fixture) tap(`w:${node.id}`, fixture, at, WATER_HEIGHT[fixture])
     } else if (node.type === 'cabinet' && (node.name === 'TV unit' || node.name === 'Vanity')) {
       const first = (node.children ?? []).map((id) => graph.nodes[id]).find(Boolean)
       const label = takeoff.modules.find((m) => m.id === first?.id)?.label
       const at = label ? behind(label) : null
       if (!at) continue
-      if (node.name === 'TV unit') add('socketDouble', 'tv', at, HEIGHT.low)
-      else add('socket', 'vanity', at, HEIGHT.worktop)
+      if (node.name === 'TV unit') add(`e:${node.id}`, 'socketDouble', 'tv', at, HEIGHT.low)
+      else add(`e:${node.id}`, 'socket', 'vanity', at, HEIGHT.worktop)
     }
   }
 
@@ -352,7 +451,7 @@ export function sitePlan(graph: SceneGraphLike, takeoff: Takeoff, options: SiteO
       mm(ax + dir[0] * s - dir[1] * across),
       mm(az + dir[1] * s + dir[0] * across),
     ]
-    return [{ wall, along, half, length, point, thick: Number(wall.thickness ?? 0.1) }]
+    return [{ id: node.id, wall, along, half, length, point, thick: Number(wall.thickness ?? 0.1) }]
   })
   for (const door of doors) {
     // 150 mm past the frame, on whichever side has the wall for it, in each room the door opens to.
@@ -362,7 +461,7 @@ export function sitePlan(graph: SceneGraphLike, takeoff: Takeoff, options: SiteO
         : door.along - door.half - 0.15
     for (const side of [-1, 1]) {
       const at = door.point(s, side * (door.thick / 2 + 0.001))
-      if (roomAt(at)) add('switch', 'door', at, HEIGHT.switch)
+      if (roomAt(at)) add(`e:${door.id}:${side}`, 'switch', 'door', at, HEIGHT.switch)
     }
   }
   const doorSpans = doors.map((door) => [
@@ -397,19 +496,130 @@ export function sitePlan(graph: SceneGraphLike, takeoff: Takeoff, options: SiteO
                 ? [room.max[0] - (along - w - d), room.max[1]]
                 : [room.min[0], room.max[1] - (along - 2 * w - d)]
         if (nearDoor(at)) continue
-        add('socketDouble', 'general', at, HEIGHT.low)
+        add(`e:${room.id}:g${i}`, 'socketDouble', 'general', at, HEIGHT.low)
         break
       }
     }
   }
 
+  // ── What the shop changed: points moved, taken away or added, the panel and the riser placed. ──
+  const edits = mepEdits(graph)
+  const removed = new Set(edits.removed ?? [])
+  const moved = edits.moved ?? {}
+  const there = (at: [number, number]): Point => [mm(at[0]), mm(at[1])]
+  for (const room of rooms) room.lightKeys = room.lights.map((_, i) => `l:${room.id}:${i}`)
+  for (const room of rooms) {
+    const keys = room.lightKeys ?? []
+    const kept = room.lights
+      .map((at, i) => ({ at: moved[keys[i]!] ? there(moved[keys[i]!]!) : at, key: keys[i]! }))
+      .filter((light) => !removed.has(light.key))
+    room.lights = kept.map((light) => light.at)
+    room.lightKeys = kept.map((light) => light.key)
+  }
+  const edited = (list: { key?: string; at: Point; room: string }[]) =>
+    list.filter((p) => {
+      if (p.key && removed.has(p.key)) return false
+      const to = p.key ? moved[p.key] : undefined
+      if (to) {
+        p.at = there(to)
+        p.room = roomAt(p.at)?.name ?? ''
+      }
+      return true
+    })
+  const electric = edited(points) as ElectricPoint[]
+  const taps = edited(water) as WaterPoint[]
+  for (const extra of edits.added ?? []) {
+    if (removed.has(extra.key)) continue
+    const at = there(moved[extra.key] ?? extra.at)
+    const room = roomAt(at)
+    if (extra.kind === 'light') {
+      if (!room) continue
+      room.lights.push(at)
+      room.lightKeys?.push(extra.key)
+      continue
+    }
+    electric.push({
+      key: extra.key,
+      kind: extra.kind,
+      use:
+        extra.kind === 'switch' ? 'door' : extra.kind === 'power' ? 'cooktopInduction' : 'general',
+      at,
+      height:
+        extra.kind === 'switch'
+          ? HEIGHT.switch
+          : extra.kind === 'power'
+            ? HEIGHT.plinth
+            : HEIGHT.low,
+      room: room?.name ?? '',
+    })
+  }
+
   const counts: SitePlan['counts'] = { socket: 0, socketDouble: 0, power: 0, switch: 0 }
-  for (const point of points) counts[point.kind]++
+  for (const point of electric) counts[point.kind]++
   return {
     floor,
     rooms,
-    points,
+    points: electric,
     counts,
     lights: rooms.reduce((sum, room) => sum + room.lights.length, 0),
+    ...(edits.panel ? { panelAt: there(edits.panel) } : {}),
+    water: taps,
+    riser: riserOf(taps, rooms, edits.riser ? there(edits.riser) : null, roomAt),
   }
+}
+
+/** Taps come out of the wall above a basin's or a sink's top, lower behind a machine. */
+const WATER_HEIGHT: Record<WaterFixture, number> = {
+  sink: 550,
+  basin: 550,
+  dishwasher: 300,
+  washer: 600,
+  toilet: 250,
+  bathtub: 700,
+  shower: 1100,
+}
+// What `itemKind` calls the furniture that takes water.
+const ITEM_FIXTURES: Partial<Record<string, WaterFixture>> = {
+  washer: 'washer',
+  toilet: 'toilet',
+  bathtub: 'bathtub',
+  shower: 'shower',
+  sink: 'basin',
+}
+
+/**
+ * Where the pipes come from: where the shop put it, else in a corner of the room with the most
+ * taps, the corner nearest the middle of all of them, where risers usually stand.
+ */
+function riserOf(
+  taps: WaterPoint[],
+  rooms: SiteRoom[],
+  placed: Point | null,
+  roomAt: (at: Point) => SiteRoom | undefined,
+): SitePlan['riser'] {
+  if (placed) return { at: placed, room: roomAt(placed)?.name ?? '', moved: true }
+  if (taps.length === 0) return null
+  const counts = new Map<string, number>()
+  for (const t of taps) counts.set(t.room, (counts.get(t.room) ?? 0) + 1)
+  const busiest = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]![0]
+  const room = rooms.find((r) => r.name === busiest)
+  const middle: Point = [
+    taps.reduce((sum, t) => sum + t.at[0], 0) / taps.length,
+    taps.reduce((sum, t) => sum + t.at[1], 0) / taps.length,
+  ]
+  if (!room) return { at: taps[0]!.at, room: taps[0]!.room, moved: false }
+  const corners: Point[] = [
+    [room.min[0] + 100, room.min[1] + 100],
+    [room.max[0] - 100, room.min[1] + 100],
+    [room.max[0] - 100, room.max[1] - 100],
+    [room.min[0] + 100, room.max[1] - 100],
+  ]
+  const at = corners.sort(
+    (a, b) =>
+      Math.abs(a[0] - middle[0]) +
+      Math.abs(a[1] - middle[1]) -
+      Math.abs(b[0] - middle[0]) -
+      Math.abs(b[1] - middle[1]),
+  )[0]!
+  return { at: [Math.round(at[0]), Math.round(at[1])], room: room.name, moved: false }
 }

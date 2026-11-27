@@ -31,6 +31,7 @@ import {
   ReceiptText,
   Refrigerator,
   Settings,
+  Zap,
 } from 'lucide-react'
 import Image from 'next/image'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -55,6 +56,8 @@ import { ReplacePanel, useReplaceSession } from './kitchen/item-replace'
 import { ItemToolbar, replaceKey } from './kitchen/item-toolbar'
 import { useT } from './kitchen/lang'
 import { LiveQuoteProvider } from './kitchen/live-quote'
+import { MepPanel } from './kitchen/mep'
+import { MepPlan2D, MepPlan3D } from './kitchen/mep-layers'
 import { installPlacementGuide, PlacementGuide3D, ScreenProbe } from './kitchen/placement-guide'
 import { QuotePanel } from './kitchen/quote-panel'
 import { KitchenCommands } from './kitchen-browser'
@@ -282,12 +285,14 @@ function SceneEditor({ initialScene, meta: initialMeta }: SceneLoaderProps) {
     })
     const quote = own('quote', t('quote'), QuotePanel, ReceiptText)
     const cabinets = own('cabinets', t('c_cabinets'), CabinetsPanel, Refrigerator)
+    const mep = own('mep', t('mep_tab'), MepPanel, Zap)
     const tabs = SIDEBAR_TABS.map((tab) => ({ ...tab, label: i18n._(tab.label) }))
-    if (!simple) return [cabinets, ...tabs.slice(0, -1), quote, ...tabs.slice(-1)]
+    if (!simple) return [cabinets, ...tabs.slice(0, -1), mep, quote, ...tabs.slice(-1)]
     return [
       cabinets,
       ...tabs.filter((tab) => tab.id === 'items'),
       own('house', t('h_house'), HousePanel, DoorOpen),
+      mep,
       quote,
     ]
   }, [i18n, catalogVersion, t, simple])
@@ -464,7 +469,13 @@ function SceneEditor({ initialScene, meta: initialMeta }: SceneLoaderProps) {
         }
 
         if (!response.ok) {
-          setSaveError(`Save failed (${response.status})`)
+          // A shop whose trial has ended may look but not change: say so, not just "failed".
+          const body = (await response.json().catch(() => null)) as { error?: string } | null
+          setSaveError(
+            body?.error === 'trial_ended'
+              ? t('b_trialSaveBlocked')
+              : `Save failed (${response.status})`,
+          )
           return
         }
 
@@ -480,7 +491,7 @@ function SceneEditor({ initialScene, meta: initialMeta }: SceneLoaderProps) {
         pendingGraphSignaturesRef.current.delete(graphJson)
       }
     },
-    [meta.id, meta.name],
+    [meta.id, meta.name, t],
   )
 
   useEffect(() => {
@@ -579,6 +590,7 @@ function SceneEditor({ initialScene, meta: initialMeta }: SceneLoaderProps) {
         <SupplierSurfaces products={surfaces} />
         <Editor
           disablePostFx={lightPreview}
+          floorplanSceneSlot={<MepPlan2D />}
           layoutVersion="v2"
           loadingSlot={<EditorLoading t={t} />}
           onLoaderChange={setEditorLoading}
@@ -593,6 +605,7 @@ function SceneEditor({ initialScene, meta: initialMeta }: SceneLoaderProps) {
           viewerSceneSlot={
             <>
               <PlacementGuide3D t={t} />
+              <MepPlan3D />
               <ScreenProbe />
             </>
           }

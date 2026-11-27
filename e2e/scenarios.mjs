@@ -448,8 +448,8 @@ export const scenarios = {
     await sheet.goto(`${base}/drawings/${id}`, { waitUntil: 'networkidle' })
     await sheet.waitForSelector('.kd-page', { timeout: 30_000 })
     const titles = await sheet.locator('.kd-page .kd-stamp').allInnerTexts()
-    check('plan, sizes, ceiling, sockets, wiring, tiles, then an elevation for every room', titles.length === 10, titles.length)
-    for (const title of ['平面尺寸图', '吊顶布置图', '开关插座布置图', '电路回路图', '排砖图'])
+    check('plan, sizes, ceiling, sockets, wiring, water, tiles, then an elevation for every room', titles.length === 11, titles.length)
+    for (const title of ['平面尺寸图', '吊顶布置图', '开关插座布置图', '电路回路图', '水路图', '排砖图'])
       check(`there is a sheet "${title}"`, titles.some((text) => text.includes(title)))
     const legend = await sheet.locator('.kd-legend ul').first().innerText()
     check('the legend counts sockets and switches', /插座/.test(legend) && /开关/.test(legend) && number(legend) > 0, legend)
@@ -505,7 +505,7 @@ export const scenarios = {
     const after = number(await page.locator('[data-testid=quote-total]').innerText())
     check('builders work adds to the total', after > before, [before, after])
     const lines = await page.locator('[data-fold=price] li').allInnerTexts()
-    for (const work of ['铺木地板', '铺地砖', '批灰刷漆', '吊顶', '电路点位', '电线 3×2.5', '断路器', '配电箱', '室内门安装'])
+    for (const work of ['铺木地板', '铺地砖', '批灰刷漆', '吊顶', '电路点位', '电线 3×2.5', '断路器', '配电箱', '冷水管', '排水点', '室内门安装'])
       check(`the quote lists "${work}"`, lines.some((line) => line.includes(work)))
     await sleep(1500)
     const [sheet] = await Promise.all([
@@ -876,6 +876,78 @@ export const scenarios = {
   },
 
   /**
+   * Power and water in the editor: the page is in the left menu; open, the points, circuits and
+   * pipes show in 3D and on the plan; a point added, moved and deleted changes the circuits and,
+   * with the builders' work priced, the total, each as one undo step; the drawings get a water sheet.
+   */
+  async mep({ page, context, check }, base) {
+    await newHome(page, base)
+    const tab = page.locator('[data-surface=icon-rail] button', { hasText: '水电' })
+    check('the left menu has "power and water"', (await tab.count()) === 1)
+    await tab.click()
+    await page.waitForSelector('[data-testid=mep-panel]', { timeout: 15_000 })
+    await sleep(2500)
+    const plan = () => page.evaluate(() => window.__ksMep?.())
+    const first = await plan()
+    check('sockets, switches, lights, circuits, taps and pipes are worked out', first && first.points.length > 10 && first.lights > 5 && first.circuits > 3 && first.water.length >= 3 && first.pipes >= 3, first && { points: first.points.length, lights: first.lights, circuits: first.circuits, water: first.water.length, pipes: first.pipes })
+    check('the circuits and pipes are listed with breakers, cables and metres', (await page.locator('[data-circuit]').count()) === first?.circuits && (await page.locator('[data-pipe]').count()) === first?.pipes)
+    check('it says the lines are a sketch for the electrician and the plumber', (await page.locator('[data-testid=mep-note]').innerText()).includes('电工和水工'))
+    const chip = async () => number(await page.locator('[data-testid=quote-chip] .font-semibold').innerText())
+    await page.locator('[data-testid=mep-works-on]').click()
+    await sleep(3000)
+    const priced = await chip()
+    const screen = (x, y, z) => page.evaluate(([x, y, z]) => window.__ksMepScreen(x, y, z), [x, y, z])
+    // Add a double socket on the floor beside one there is.
+    const near = first.points.find((p) => p.kind === 'socketDouble')
+    const spot = await screen(near.at[0] / 1000 + 0.6, 0, near.at[1] / 1000 + 0.6)
+    await page.locator('[data-mep-add=socketDouble]').click()
+    await page.mouse.click(spot[0], spot[1])
+    await sleep(3000)
+    const added = await plan()
+    check('a click on the floor adds a point', added.points.length === first.points.length + 1, [first.points.length, added.points.length])
+    const withSocket = await chip()
+    check('with the builders work priced, the total follows the points', withSocket > priced, [priced, withSocket])
+    // Drag the panel.
+    const panel = await screen(added.panel[0] / 1000, 1.5, added.panel[1] / 1000)
+    await page.mouse.move(panel[0], panel[1])
+    await page.mouse.down()
+    for (let i = 1; i <= 10; i++) {
+      await page.mouse.move(panel[0] - i * 8, panel[1] - i * 3)
+      await sleep(40)
+    }
+    await page.mouse.up()
+    await sleep(3000)
+    const moved = await plan()
+    check('the panel drags', Math.hypot(moved.panel[0] - added.panel[0], moved.panel[1] - added.panel[1]) > 200, [added.panel, moved.panel])
+    // Pick a switch and delete it; one undo brings it back.
+    const victim = moved.points.find((p) => p.kind === 'switch')
+    const at = await screen(victim.at[0] / 1000, 0.9, victim.at[1] / 1000)
+    await page.mouse.click(at[0], at[1])
+    await page.waitForSelector('[data-testid=mep-delete]', { timeout: 5_000 }).catch(() => {})
+    await page.locator('[data-testid=mep-delete]').click()
+    await sleep(3000)
+    const fewer = await plan()
+    check('a picked point can be deleted', fewer.points.length === moved.points.length - 1)
+    await page.keyboard.press('ControlOrMeta+z')
+    await sleep(3000)
+    check('one undo brings it back', (await plan()).points.length === moved.points.length)
+    // On the plan too.
+    await page.locator('button', { hasText: /^2D$/ }).first().click()
+    await sleep(2500)
+    check('the plan shows the points to drag', (await page.locator('[data-testid=mep-2d] [data-mep]').count()) > 20)
+    await page.locator('[data-testid=mep-reset]').click()
+    await sleep(3000)
+    check('"back to the automatic layout" forgets the edits', (await plan()).points.length === first.points.length)
+    // The drawings carry the water.
+    const id = new URL(page.url()).pathname.split('/').pop()
+    const sheet = await context.newPage()
+    await sheet.goto(`${base}/drawings/${id}`, { waitUntil: 'networkidle' })
+    await sheet.waitForSelector('[data-testid=plumbing-plan]', { timeout: 60_000 }).catch(() => {})
+    check('the drawings have a water sheet with its pipes', (await sheet.locator('[data-testid=plumbing-plan] [data-pipe]').count()) >= 3)
+    await sheet.close()
+  },
+
+  /**
    * The first minute and the furniture: one click from the first page to a priced design, nothing
    * asked; a selected piece drags, shows how far the walls are, settles against one, says why it
    * cannot go into one; its bar replaces it with one of its kind, in place, undone in one step.
@@ -926,6 +998,18 @@ export const scenarios = {
     const tip = await page.locator('[data-testid=item-replace]').innerText()
     check('hovering a button names it and its key', tip.includes('替换') && tip.includes('Q'), tip)
 
+    // Where the layout put it, it may stay: nothing under the window is in its way.
+    await page.mouse.move(at[0], at[1])
+    await page.mouse.down()
+    await page.mouse.move(at[0] + 8, at[1])
+    await sleep(200)
+    await page.mouse.move(at[0], at[1])
+    await sleep(400)
+    const home = await guide()
+    await page.keyboard.press('Escape')
+    await page.mouse.up()
+    await sleep(800)
+    check('picked up where the layout put it, the sofa may be put back there', home?.ok === true, home)
     // Drag the selected sofa into the room: it moves, and the distances to the walls are drawn.
     await page.mouse.move(at[0], at[1])
     await page.mouse.down()
@@ -946,13 +1030,19 @@ export const scenarios = {
     check('a selected piece of furniture can be dragged', Math.abs(moved.position[2] - sofa.position[2]) > 0.4, { from: sofa.position, to: moved.position })
 
     // Back toward the wall: within reach it settles flat against it.
-    const at2 = await page.evaluate((id) => window.__ksScreen(id), sofa.id)
+    const here = () => page.evaluate((id) => window.__ksScreen(id), sofa.id)
     const drag = async (dx, dy, until) => {
-      await page.mouse.move(at2[0], at2[1])
+      // Where the sofa is on the screen now, and picked, so the press carries it.
+      const from = await here()
+      if ((await page.locator('[data-testid=item-toolbar]').count()) === 0) {
+        await page.mouse.click(from[0], from[1])
+        await sleep(600)
+      }
+      await page.mouse.move(from[0], from[1])
       await page.mouse.down()
       let found = null
       for (let i = 1; i <= 120 && !found; i++) {
-        await page.mouse.move(at2[0] + dx * i, at2[1] + dy * i)
+        await page.mouse.move(from[0] + dx * i, from[1] + dy * i)
         await sleep(40)
         const g = await guide()
         if (g && until(g)) found = { ...g, reason: await page.locator('[data-testid=placement-reason]').innerText().catch(() => '') }
@@ -967,10 +1057,14 @@ export const scenarios = {
     // Sideways into the next wall: refused, with the reason in a sentence.
     const refused = await drag(4, 0, (g) => g.why === 'wall')
     check('pushed into the wall it is refused, and says why', refused?.reason.includes('墙'), refused)
+    // Past the wall, out of the flat: refused too, and says so.
+    const outside = await drag(0, -4, (g) => g.why === 'outside')
+    check('dragged out of the flat it is refused, and says why', outside?.reason.includes('房间外面'), outside)
     const kept = await node(sofa.id)
     check('Esc puts it back where it was', Math.abs(kept.position[2] - moved.position[2]) < 1e-6 && Math.abs(kept.position[0] - moved.position[0]) < 1e-6, kept.position)
 
     // Replace: only sofas, the original first; a swap keeps the place and the turn, and the total.
+    const at2 = await here()
     await page.mouse.click(at2[0], at2[1])
     await page.waitForSelector('[data-testid=item-toolbar]', { timeout: 10_000 }).catch(() => {})
     await page.locator('[data-testid=item-replace]').click()
@@ -1009,6 +1103,159 @@ export const scenarios = {
     const blank = Object.values((await savedScene(page, new URL(page.url()).pathname.split('/').pop())).graph.nodes)
     const count = (type) => blank.filter((n) => n.type === type).length
     check('an empty project opens on one room, no cabinets', count('zone') === 1 && count('wall') >= 4 && count('cabinet') === 0, { zones: count('zone'), walls: count('wall'), cabinets: count('cabinet') })
+  },
+
+  /**
+   * The customer's page on a phone, with the most a page can carry (every line, three tiers, a long
+   * name, the shop's phone): nothing wider than the screen, every part there, no button on two
+   * lines, no tiny print, in all four languages; and the walk through the rooms turned by a finger.
+   */
+  async phone({ page, check, browser }, base) {
+    const id = await newHome(page, base)
+    const before = await page.evaluate(async (id) => {
+      const book = await fetch('/api/kitchen/prices').then((r) => r.json())
+      await fetch('/api/kitchen/prices', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...book, company: { ...book.company, phone: book.company.phone || '+7 701 555 12 34', address: book.company.address || 'Алматы, проспект Абая 150, офис 12' } }),
+      })
+      const options = await fetch(`/api/kitchen/options/${id}`).then((r) => r.json())
+      await fetch(`/api/kitchen/options/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...options, customer: { ...options.customer, name: 'Айгерим Нурлановна Сатпаева-Жумабекова' } }),
+      })
+      const picture = async (colour, width, height) => {
+        const canvas = document.createElement('canvas')
+        canvas.width = width
+        canvas.height = height
+        const pen = canvas.getContext('2d')
+        pen.fillStyle = colour
+        pen.fillRect(0, 0, width, height)
+        pen.fillStyle = '#f4efe6'
+        pen.fillRect(0, 0, width, height / 2)
+        pen.fillStyle = '#222'
+        for (let x = 0; x < width; x += width / 12) pen.fillRect(x, height * 0.3, 14, height * 0.4)
+        return new Promise((done) => canvas.toBlob(done, 'image/jpeg', 0.9))
+      }
+      const saved = []
+      for (const [name, colour] of [['Кухня-гостиная', '#7a3b2e'], ['Спальня', '#2e5a7a']]) {
+        const scene = encodeURIComponent(JSON.stringify({ name, x: 1, z: 1, heading: 0 }))
+        saved.push((await fetch(`/api/kitchen/renders/${id}?scene=${scene}`, { method: 'POST', body: await picture(colour, 2048, 1024) })).status)
+      }
+      saved.push((await fetch(`/api/kitchen/renders/${id}`, { method: 'POST', body: await picture('#556b2f', 1600, 1000) })).status)
+      window.dispatchEvent(new Event('ks-renders'))
+      return { book, saved }
+    }, id)
+    check('two panoramas and a picture are kept', before.saved.every((status) => status === 200), before.saved)
+    await page.reload({ waitUntil: 'networkidle' })
+    await page.waitForSelector('[data-testid=quote-chip]', { timeout: 90_000 })
+    await sleep(5000)
+    await quotePanel(page, 'customer')
+    const proposals = page.locator('[data-testid=proposals]')
+    await proposals.locator('select').first().selectOption('lines')
+    if ((await proposals.locator('input[type=checkbox]').count()) > 0) await proposals.locator('input[type=checkbox]').first().check()
+    await page.getByRole('button', { name: '生成客户链接（价格会冻结）' }).click()
+    await page.waitForSelector('[data-testid=proposals] article', { timeout: 30_000 })
+    const link = await page.evaluate(async (id) => (await fetch(`/api/kitchen/proposals/${id}`).then((r) => r.json())).proposals[0].url, id)
+    // The shop's own details as they were, for the scenarios after this one.
+    await page.evaluate((book) => fetch('/api/kitchen/prices', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(book) }), before.book)
+
+    const phone = await browser.newContext({ viewport: { width: 375, height: 812 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'ru-RU' })
+    const view = await phone.newPage()
+    const problems = []
+    view.on('pageerror', (error) => problems.push(String(error).slice(0, 200)))
+    const path = new URL(link).pathname
+    for (const lang of ['ru', 'kk', 'zh', 'en']) {
+      // `#shop`: the shop looking, so these visits are not counted as the customer's.
+      await view.goto(`${base}${path}?lang=${lang}#shop`, { waitUntil: 'networkidle' })
+      await view.waitForSelector('[data-testid=kp-tour] canvas', { timeout: 30_000 })
+      await sleep(1500)
+      const seen = await view.evaluate(() => {
+        const width = window.innerWidth
+        const inScroller = (element) => {
+          for (let up = element.parentElement; up && up !== document.body; up = up.parentElement)
+            if (/auto|scroll|hidden/.test(getComputedStyle(up).overflowX) && up.scrollWidth > up.clientWidth + 1) return true
+          return false
+        }
+        const name = (element) => `${element.tagName.toLowerCase()}.${String(element.className).split(' ')[0]} "${element.textContent.trim().slice(0, 30)}"`
+        const wide = []
+        const small = []
+        for (const element of document.querySelectorAll('main *')) {
+          const box = element.getBoundingClientRect()
+          if (box.width === 0 || box.height === 0) continue
+          if ((box.right > width + 0.5 || box.left < -0.5) && !inScroller(element)) wide.push(name(element))
+          const text = [...element.childNodes].some((node) => node.nodeType === 3 && node.textContent.trim())
+          if (text && parseFloat(getComputedStyle(element).fontSize) < 12) small.push(name(element))
+        }
+        // A label on two lines: one of its words sits lower than another.
+        const wrapped = []
+        for (const button of document.querySelectorAll('main button, main a.kp-button, main [data-testid=kp-tour] span')) {
+          const middles = []
+          const words = document.createTreeWalker(button, NodeFilter.SHOW_TEXT)
+          for (let node = words.nextNode(); node; node = words.nextNode()) {
+            const range = document.createRange()
+            range.selectNodeContents(node)
+            for (const r of range.getClientRects()) if (r.width > 1) middles.push(r.top + r.height / 2)
+          }
+          if (middles.length > 1 && Math.max(...middles) - Math.min(...middles) > 8) wrapped.push(name(button))
+        }
+        const select = document.querySelector('.kp-head select')
+        const option = select.options[select.selectedIndex].textContent
+        const probe = document.createElement('span')
+        probe.style.cssText = `position:absolute;visibility:hidden;white-space:nowrap;font:${getComputedStyle(select).font}`
+        probe.textContent = option
+        document.body.append(probe)
+        const needed = probe.getBoundingClientRect().width
+        probe.remove()
+        const parts = {
+          tour: !!document.querySelector('[data-testid=kp-tour] canvas'),
+          picture: !!document.querySelector('[data-testid=kp-picture]'),
+          total: !!document.querySelector('[data-testid=kp-total]'),
+          finishes: !!document.querySelector('.kp-finishes li'),
+          lines: document.querySelectorAll('.kp-line').length > 3,
+          tiers: !!document.querySelector('[data-testid=kp-tiers]'),
+          accept: !!document.querySelector('.kp-answer button[type=submit]'),
+          call: !!document.querySelector('.kp-contact a[href^="tel:"]'),
+        }
+        return { scroll: document.documentElement.scrollWidth, wide, small: [...new Set(small)], wrapped, language: select.getBoundingClientRect().width - needed, parts }
+      })
+      check(`${lang}: nothing wider than the phone`, seen.scroll <= 375 && seen.wide.length === 0, [seen.scroll, ...seen.wide.slice(0, 4)])
+      check(`${lang}: every part of the page is there`, Object.values(seen.parts).every(Boolean), seen.parts)
+      check(`${lang}: no button or label on two lines`, seen.wrapped.length === 0, seen.wrapped.slice(0, 4))
+      check(`${lang}: no print smaller than 12 px`, seen.small.length === 0, seen.small.slice(0, 4))
+      check(`${lang}: the language picker is not cut`, seen.language >= 20, seen.language)
+      await view.screenshot({ path: join(OUT, `phone-${lang}.png`), fullPage: true })
+    }
+
+    // A finger turns the room; the page itself does not move, and the view stays where it was left.
+    const viewer = view.locator('[data-testid=kp-tour] [data-testid=pano-viewer]')
+    await view.evaluate(() => window.scrollTo(0, 0))
+    await sleep(2500)
+    const box = await viewer.boundingBox()
+    const touch = await phone.newCDPSession(view)
+    const drag = async (dx) => {
+      const [x, y] = [box.x + box.width / 2, box.y + box.height / 2]
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
+      for (let step = 1; step <= 12; step++) {
+        await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + (dx * step) / 12, y: y + step }] })
+        await sleep(16)
+      }
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+      await sleep(400)
+      return Number(await viewer.getAttribute('data-yaw'))
+    }
+    const scrolled = await view.evaluate(() => window.scrollY)
+    const first = await drag(120)
+    await sleep(1200)
+    const still = Number(await viewer.getAttribute('data-yaw'))
+    const second = await drag(-160)
+    check('a finger turns the room', Number.isFinite(first) && first - second > 0.25, [first, second])
+    check('and it stays where the finger left it', still === first, [first, still])
+    check('the page does not scroll instead', (await view.evaluate(() => window.scrollY)) === scrolled)
+    await viewer.screenshot({ path: join(OUT, 'phone-turned.png') })
+    check('the phone page reports nothing', problems.length === 0, problems)
+    await phone.close()
   },
 }
 

@@ -26,8 +26,8 @@ export function LiveQuoteProvider({
   children: ReactNode
 }) {
   const data = useKitchenData(projectId)
-  const nodes = useQuoteNodes()
   const { book, options } = data
+  const nodes = useQuoteNodes(options?.works.enabled === true)
   const products = useSupplierCatalog()
   const surfaces = useMemo(() => surfacePrices(products), [products])
   const result = useMemo<{ quote: Quote | null; error: string | null }>(() => {

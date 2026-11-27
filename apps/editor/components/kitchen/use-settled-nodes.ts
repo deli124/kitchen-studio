@@ -18,14 +18,17 @@ export function useSettledNodes(delay = 350) {
 
 /**
  * The settled scene, handed out anew only when something a quote reads has changed. Moving a sofa
- * or drawing a wall keeps the same object, so the price is not worked out again.
+ * or drawing a wall keeps the same object, so the price is not worked out again, unless the quote
+ * prices the builders' work (`works`), which is counted from the walls and the furniture too.
  */
-export function useQuoteNodes() {
+export function useQuoteNodes(works = false) {
   const settled = useSettledNodes()
-  const kept = useRef({ nodes: settled, reads: quoteReads(settled) })
-  if (kept.current.nodes !== settled) {
-    const reads = quoteReads(settled)
-    if (quoteChanged(kept.current.reads, reads)) kept.current = { nodes: settled, reads }
+  const kept = useRef({ nodes: settled, reads: quoteReads(settled, works), works })
+  if (kept.current.nodes !== settled || kept.current.works !== works) {
+    const reads = quoteReads(settled, works)
+    if (kept.current.works !== works) kept.current = { nodes: settled, reads, works }
+    else if (quoteChanged(kept.current.reads, reads))
+      kept.current = { nodes: settled, reads, works }
   }
   return kept.current.nodes
 }

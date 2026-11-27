@@ -82,6 +82,8 @@ function panelOf(site: SitePlan): Wiring['panel'] {
         at[1] > room.min[1] - 260 &&
         at[1] < room.max[1] + 260,
     )
+  // Where the shop hung it.
+  if (site.panelAt) return { at: site.panelAt, room: inRoom(site.panelAt)?.name ?? rooms[0]!.name }
   for (const door of floor.openings.filter((o) => o.kind === 'door')) {
     const xs = door.corners.map((p) => p[0])
     const ys = door.corners.map((p) => p[1])
@@ -112,12 +114,12 @@ function panelOf(site: SitePlan): Wiring['panel'] {
   return { at: [first.min[0] + 300, first.min[1]], room: first.name }
 }
 
-const span = (a: Point, b: Point) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1])
+export const span = (a: Point, b: Point) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1])
 
 /** The stops in the order a cable would be pulled: from the panel, each time to the nearest left. */
-function chain(from: Point, stops: Stop[]): Stop[] {
+export function chain<T extends { at: Point }>(from: Point, stops: T[]): T[] {
   const left = [...stops]
-  const out: Stop[] = []
+  const out: T[] = []
   let here = from
   while (left.length > 0) {
     let nearest = 0

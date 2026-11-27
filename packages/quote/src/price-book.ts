@@ -52,6 +52,11 @@ const SAMPLE_WORKS = {
   breaker: 4_500,
   rcd: 15_000,
   panel: 45_000,
+  pipeCold: 2_200,
+  pipeHot: 2_800,
+  pipeDrain: 3_000,
+  waterPoint: 7_000,
+  drainPoint: 8_000,
   doorInstall: 18_000,
 }
 
@@ -153,6 +158,13 @@ export const PriceBookSchema = z.object({
       breaker: money.default(4_500),
       rcd: money.default(15_000),
       panel: money.default(45_000),
+      /** Pipe by the metre, laid with its fittings: cold, hot (both PPR) and the drain (PVC). */
+      pipeCold: money.default(2_200),
+      pipeHot: money.default(2_800),
+      pipeDrain: money.default(3_000),
+      /** An outlet for cold or hot water, and a drain connection. */
+      waterPoint: money.default(7_000),
+      drainPoint: money.default(8_000),
       doorInstall: money.default(18_000),
     })
     .default(() => ({ ...SAMPLE_WORKS })),

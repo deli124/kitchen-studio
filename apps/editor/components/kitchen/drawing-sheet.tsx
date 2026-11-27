@@ -11,6 +11,7 @@ import {
   middle,
   type Plan,
   plan,
+  plumbingPlan,
   type SiteOptions,
   siteDxf,
   sitePlan,
@@ -29,6 +30,8 @@ import {
   CeilingPlan,
   ElectricLegend,
   ElectricPlan,
+  PlumbingLegend,
+  PlumbingPlan,
   SizePlan,
   TileLegend,
   TilePlan,
@@ -292,6 +295,7 @@ export function DrawingSheet({ project, today }: { project: KitchenProject; toda
       site: laidOut,
       tilings: floorTilings(laidOut, site.tile ?? DEFAULT_TILING, project.surfaces),
       wiring: wiringPlan(laidOut),
+      plumbing: plumbingPlan(laidOut),
     }
   }, [project, quote, site])
   if (error) return <p className="p-8 text-red-700">{error}</p>
@@ -319,6 +323,17 @@ export function DrawingSheet({ project, today }: { project: KitchenProject; toda
             title: t('siteWiring'),
             drawing: <WiringPlan site={drawn.site} title={t('siteWiring')} wiring={drawn.wiring} />,
             below: <WiringLegend wiring={drawn.wiring} />,
+          },
+        ]
+      : []),
+    ...(drawn.plumbing.runs.length > 0
+      ? [
+          {
+            title: t('siteWater'),
+            drawing: (
+              <PlumbingPlan plumbing={drawn.plumbing} site={drawn.site} title={t('siteWater')} />
+            ),
+            below: <PlumbingLegend plumbing={drawn.plumbing} />,
           },
         ]
       : []),

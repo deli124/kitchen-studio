@@ -1,3 +1,4 @@
+import { plumbingPlan } from './plumbing'
 import { BORDER_WIDTH, type SitePlan } from './site'
 import { floorTilings, type TilingOptions } from './tiling'
 import { wiringPlan } from './wiring'
@@ -114,6 +115,13 @@ export function renovation(
   qty.breaker = wiring.breakers
   qty.rcd = wiring.rcds
   qty.panel = wiring.circuits.length > 0 ? 1 : 0
+  // The water behind the taps: pipe by kind, an outlet for each cold or hot, a drain for each drain.
+  const plumbing = plumbingPlan(site)
+  qty.pipeCold = plumbing.pipe.cold
+  qty.pipeHot = plumbing.pipe.hot
+  qty.pipeDrain = plumbing.pipe.drain
+  qty.waterPoint = plumbing.supply
+  qty.drainPoint = plumbing.drains
   qty.doorInstall = site.floor.openings.filter((o) => o.kind === 'door').length
   return WORK_KEYS.filter((key) => qty[key] > 0).map((key) => {
     const amount = WORK_UNITS[key] === 'pcs' ? qty[key] : Math.round(qty[key] * 10) / 10

@@ -4,6 +4,7 @@ import {
   BORDER_WIDTH,
   type ElectricKind,
   type MessageKey,
+  type Plumbing,
   type RoomTiling,
   type SitePlan,
   type Wiring,
@@ -11,6 +12,7 @@ import {
 import type { ReactNode } from 'react'
 import { Dimension, textSize } from './drawing-sheet'
 import { useT } from './lang'
+import { CIRCUIT_COLOUR, PIPE_COLOUR } from './mep-colours'
 
 const shape = (points: [number, number][]) => points.map((p) => p.join(',')).join(' ')
 const ELECTRIC = '#b3261e'
@@ -172,18 +174,6 @@ export function TileLegend({ tilings }: { tilings: RoomTiling[] }) {
   )
 }
 
-/** One colour to a kind of circuit, so a line on the drawing can be followed back to the panel. */
-const CIRCUIT_COLOUR: Record<Wiring['circuits'][number]['kind'], string> = {
-  light: '#b8730a',
-  socket: '#1d5fa8',
-  kitchen: '#1f8a4c',
-  wet: '#0e8f96',
-  hob: '#b3261e',
-  oven: '#b3261e',
-  dishwasher: '#7a3fb0',
-  washer: '#7a3fb0',
-}
-
 /**
  * The circuits from the panel to their points. Every circuit is one line in its kind's colour,
  * named where it leaves the panel's neighbourhood; the lines run along the walls' directions and
@@ -297,6 +287,113 @@ export function WiringLegend({ wiring }: { wiring: Wiring }) {
           r: wiring.rcds,
         })}{' '}
         {t('wiringNote')}
+      </p>
+    </div>
+  )
+}
+
+/**
+ * The water pipes from the riser to the taps and drains: cold, hot and the drain, one line a room,
+ * along the walls' two directions. A sketch for the plumber, as the circuits are for the electrician.
+ */
+export function PlumbingPlan({
+  site,
+  plumbing,
+  title,
+}: {
+  site: SitePlan
+  plumbing: Plumbing
+  title: string
+}) {
+  const { riser, runs } = plumbing
+  const offset = { cold: -1, hot: 0, drain: 1 } as const
+  return (
+    <Base furniture site={site} title={title}>
+      {(size) => (
+        <g data-testid="plumbing-plan">
+          {runs.map((run) => {
+            const shift = offset[run.kind] * size * 0.22
+            return (
+              <g data-pipe={run.id} key={run.id}>
+                <polyline
+                  points={run.path.map(([x, y]) => `${x + shift},${y + shift}`).join(' ')}
+                  style={{
+                    fill: 'none',
+                    stroke: PIPE_COLOUR[run.kind],
+                    strokeWidth: run.kind === 'drain' ? 2 : 1.4,
+                    strokeDasharray: run.kind === 'drain' ? '6 3' : undefined,
+                  }}
+                />
+                <text
+                  className="kd-label"
+                  fontSize={size * 0.6}
+                  style={{ fill: PIPE_COLOUR[run.kind] }}
+                  x={(run.path[1] ?? run.path[0]!)[0] + shift + size * 0.3}
+                  y={(run.path[1] ?? run.path[0]!)[1] + shift - size * 0.3}
+                >
+                  {run.id}
+                </text>
+              </g>
+            )
+          })}
+          {site.water.map((point) => (
+            <rect
+              height={size * 0.5}
+              key={point.key}
+              style={{ fill: '#fff', stroke: PIPE_COLOUR.cold, strokeWidth: 1.2 }}
+              width={size * 0.5}
+              x={point.at[0] - size * 0.25}
+              y={point.at[1] - size * 0.25}
+            />
+          ))}
+          {riser && (
+            <g data-testid="plumbing-riser">
+              <circle
+                cx={riser.at[0]}
+                cy={riser.at[1]}
+                r={size * 0.45}
+                style={{ fill: '#1c1a17', stroke: '#1c1a17' }}
+              />
+              <text
+                fontSize={size * 0.5}
+                style={{ fill: '#fff', fontWeight: 700 }}
+                textAnchor="middle"
+                x={riser.at[0]}
+                y={riser.at[1] + size * 0.18}
+              >
+                Ст
+              </text>
+            </g>
+          )}
+        </g>
+      )}
+    </Base>
+  )
+}
+
+/** Each pipe run with its room, points and metres, the totals, and that it is a sketch. */
+export function PlumbingLegend({ plumbing }: { plumbing: Plumbing }) {
+  const { t } = useT()
+  return (
+    <div className="kd-legend" data-testid="plumbing-legend">
+      <ul>
+        {plumbing.runs.map((run) => (
+          <li key={run.id}>
+            <b style={{ color: PIPE_COLOUR[run.kind] }}>{run.id}</b>
+            {t(`pk_${run.kind}`)} ({run.room}):{' '}
+            {t('plumbingLine', { m: run.length, n: run.points })}
+          </li>
+        ))}
+      </ul>
+      <p>
+        {t('plumbingTotal', {
+          c: plumbing.pipe.cold,
+          h: plumbing.pipe.hot,
+          d: plumbing.pipe.drain,
+          s: plumbing.supply,
+          r: plumbing.drains,
+        })}{' '}
+        {t('plumbingNote')}
       </p>
     </div>
   )

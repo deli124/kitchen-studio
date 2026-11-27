@@ -231,6 +231,34 @@ Kitchen Studio：给哈萨克斯坦/中亚定制家具店用的设计 + 报价�
   家具会一步跳到楼外的地面上并判为可放（上游把楼外地面也当可放位置）；开发模式下 `cad` 场景报一条 React 开发版才有的警告
   "Attempted to synchronously unmount a root while React was already rendering"（在自动设计跳到新项目时；去掉这轮在编辑器页加的四样都还在，没在改动前的代码上复现确认；生产包不打这条）。
   没验证的：只在这台 M1 Mac 的 Chrome（Playwright）上跑过；真人没试过；俄、哈、英界面只看了文案没截图核对排版；手机和窄屏上工具栏、首页卡片没看。
+  第三十七轮（2026-11-27，第二批：看得见的水电、收费前必须有的、第一批留下的两个问题）：三条线，B 线由一个子代理在同一工作区里做，A、C 由本会话做。
+  **A 线 水电**（用户原话"为什么我还是没有看见布线功能"）：
+  1. 编辑器左边多一个"水电"页签（简洁和专业模式都有）：打开就在三维（`viewerSceneSlot`）和平面图（`floorplanSceneSlot`）里画插座、开关、灯、配电箱、水点、立管、
+     按回路上色的电线和冷热排三种管（`components/kitchen/mep-layers.tsx`），页签里是回路表、水路表、水电合计和"走线是示意，实际走线由电工和水工确定"（`mep.tsx`）。
+  2. 点位、配电箱、立管在两个视图里都能拖；选种类后点一下平面或地面加点；点选后删；"恢复自动布置"。改动只记差异，放在第一个楼层节点的
+     `metadata.ksMep`（`packages/quote/src/site.ts` 的 `MepEdits`/`mepEdits()`，单位米），所以随设计保存、进撤销历史（每次松手一步）、图纸和报价读的是同一份。
+     自动点位有稳定编号（`ElectricPoint.key`、`SiteRoom.lightKeys`、`WaterPoint.key`），设计变了没动过的点照样跟着走；`SitePlan.panelAt` 让 `wiringPlan` 用店里放的配电箱位置。
+  3. 水路：`sitePlan` 同时产出 `water`（水槽、洗手台、洗碗机按柜子模块认，洗衣机、马桶、浴缸、淋浴按 `itemKind`，供应商产品也认）和默认立管；
+     `packages/quote/src/plumbing.ts` 的 `plumbingPlan()` 每种管每个房间一段，从立管出发；`works.ts` 多出冷水管、热水管、排水管、给水点、排水点五个工种（`work-keys.ts`、`price-book.ts` 样例单价，老数据缺字段按默认补）。
+     图纸页在电路回路图后面加"水路图"（`site-drawings.tsx` 的 `PlumbingPlan`/`PlumbingLegend`，颜色在新的 `mep-colours.ts`）。水路不进 DXF。
+  4. **顺带修了一个已有缺陷**：顶栏实时报价只在柜子、房间变了才重算，开了"含装修施工"后挪墙、挪洗衣机、改点位都不会重算施工价。
+     `apps/editor/lib/quote-nodes.ts` 的 `quoteReads(nodes, works)`：楼层节点总是读（手改的水电在它上面），开了施工时墙、门、窗、吊顶、楼板、家具也读；`use-settled-nodes.ts`、`live-quote.tsx` 跟着传。
+  **C 线**：
+  1. `home.ts` 的 `windows()`：窗前已经站着家具或柜子（`room.free` 判）就不放暖气片；`windows()` 挪到每种房间的家具全部摆完之后（客厅、客餐厨在 `run()` 里调）。
+     内置户型里暖气片从 37 个变成 9 个、和别的家具的平面重叠从 57 处变成 0；窗帘照旧 37 条。试过"沙发优先靠没窗的墙"，一个暖气片都没多保住、却改了布局，撤回了。
+     窗帘软、贴墙挂：上游放置顾问多一个 `allow`，我们放过和窗帘的冲突（按目录编号认，老项目也适用）。
+  2. 拖到楼外：`wall-gaps.ts` 的 `outsideRooms()`（中心和内缩 2 cm 的四角都要在某个房间多边形里、不在洞里；层里没有房间时不判），
+     `placement-guide.tsx` 的 `levelRooms()`，原因"放到房间外面了，挪回房间里"（`pg_outside`）。
+  **B 线**（详细交接在会话笔记 `lineB-2026-11-27.md`）：出错上报（`/api/diag/error`，`lib/diagnostics.ts` 清洗和存储，`diag-client.ts`、根布局 `error-reports.tsx`）、
+  步骤计数（`/api/diag/step` 加三个服务端路由里计数）、客户页手机适配和 `phone` 场景、试用到期只读（`Shop.trialEndsAt`，`proxy.ts` 拦写请求、`trial-notice.tsx`、管理员延期）、
+  反馈（`feedback-button.tsx`、`/api/diag/feedback`）、`/terms` 和 `/privacy`（`lib/legal-text.ts`、`legal-page.tsx`）。`scripts/accounts-e2e.ts` 补了出错、计数、反馈、管理员页、试用到期的越权检查。
+  我在 B 线不归它的两个文件里各加了一处：`house-panel.tsx` 导入 CAD 后 `reportStep('plan')`；`scene-loader.tsx` 自动保存回 `trial_ended` 时显示 `b_trialSaveBlocked`。
+  测试：单元 `plumbing.test.ts`（7 项：水点、立管、三种管从立管出发、只在施工开着时计价、手改的移动删除新增、配电箱立管位置、改了总价变）、
+  `wall-gaps.test.ts` 加 `outsideRooms` 3 项、`quote-nodes.test.ts` 加 2 项、`diagnostics.test.ts`、`accounts.test.ts`、`proxy.test.ts`（B 线）。
+  浏览器场景：新增 `mep`（12 项）、`phone`（25 项，B 线）；`furniture` 加两项（沙发在布置的原处能放回去、拖出楼外被拒并说原因），并改成每次拖动前按沙发当前位置重新算屏幕坐标；
+  `drawings` 页数 10 → 11（水路图）；`works` 多查"冷水管""排水点"。
+  没验证的：只在这台 M1 Mac 的 Chrome 上跑；账号模式下的试用提示条和"只读"小标没在浏览器里看过（只有越权测试走了接口）；手机只用 Chrome 的手机模拟，没上真机和 Safari；
+  俄、哈两种语言的文案和协议没请本地人和律师看；水电的三维拖动在分屏和楼层很多时没试；开发模式下见过一次"水电"页签的水合不一致（热更新时），整页重载后没再出现。
 - **线上**：2026-11-26 用户已自己部署，`/api/health` 报的是 `049602b-202611260751`（用 curl 核对过）。之后的提交还没上线。
   网址 https://kitchen.3-65-33-24.sslip.io ，AWS 法兰克福 t3.micro。更新：用户自己运行 `bash deploy/push.sh`。
 
@@ -309,8 +337,8 @@ Snaptrude 那一侧（设计时数据是活的）：实时报价 ✅、三档对
 | `editor/src/lib/direct-manipulation.ts` | `shouldStartDirectMoveDrag` 加 `dragWhenSelected` | 唯一选中的家具按住就拖；原来只有声明 `directDrag` 的柜子能 | 36 |
 | `editor/src/components/editor/selection-manager.tsx` | 3D 按下时对 `item` 传 `dragWhenSelected`；`STAYS_PUT` 加 `item` | 同上；简洁模式第二次单击不再"拿起"家具。`STAYS_PUT` 和 `isHiddenFromPaint` 是更早几轮加的（简洁模式点选、刷子穿过剖开的墙） | 36（及更早） |
 | `editor/src/components/editor-2d/renderers/floorplan-registry-layer.tsx` | 2D 按下时对 `item` 传 `dragWhenSelected` | 2D 和 3D 一致 | 36 |
-| `editor/src/lib/floor-placement-advisor.ts`（新） | 放置顾问的注册口子 | 宿主给落地家具加贴墙、压墙判定和原因、距离；上游判定里没有墙 | 36 |
-| `editor/src/components/tools/item/use-placement-coordinator.tsx` | 约 40 行：包一层 `canPlaceOnFloor`、移动时加贴墙平移、每次判定报给顾问、卸载时清掉 | 接上面的口子；没设顾问时行为不变 | 36 |
+| `editor/src/lib/floor-placement-advisor.ts`（新） | 放置顾问的注册口子；37 轮加 `allow`（哪些冲突可以放过） | 宿主给落地家具加贴墙、压墙和楼外判定及原因、距离；窗帘软、贴墙挂，沙发站在它前面不算重叠；上游判定里没有墙也没有"房间外" | 36、37 |
+| `editor/src/components/tools/item/use-placement-coordinator.tsx` | 约 50 行：包一层 `canPlaceOnFloor`（顾问可以加一条不能放的理由，也可以放过它认为无所谓的冲突）、移动时加贴墙平移、每次判定报给顾问、卸载时清掉 | 接上面的口子；没设顾问时行为不变 | 36、37 |
 | `editor/src/lib/selection-toolbar.ts`（新） | 选中浮动菜单的宿主替换口子 | 家具的替换、复制、转 90°、删除工具栏在宿主里做，文案走我们的四语 | 36 |
 | `editor/src/components/editor/floating-action-menu.tsx` | 有宿主工具栏时用它代替内置的一排 | 同上；更早一轮改过简洁模式下关快捷按钮 | 36（及更早） |
 | `editor/src/index.tsx` | 导出上面两个口子 | 宿主要用 | 36（及更早） |
