@@ -204,6 +204,33 @@ Kitchen Studio：给哈萨克斯坦/中亚定制家具店用的设计 + 报价�
      **坑**：onnxruntime 把转换模型里没用的权重以警告打到控制台（`console.error`），浏览器场景会当成页面报错，所以 `ort.env.logLevel = 'error'`、`logSeverityLevel: 3`；
      `proxy.ts` 的排除列表要和 `public/` 的目录一致（单元测试会查），新加的 `ocr` 已加进去。部署包 66.9 MB → 85.1 MB（压缩前 55.4 MB 的静态文件压到 16.6 MB）。
   没验证的：只在这台 M1 的 Chrome 上跑过；慢电脑、Safari、手机上的耗时和内存没测；第一次打开要下 28 MB，慢网速下要等多久没测；参考标注是 macOS 读的，没人逐条核过；不认中文印的户型图。
+  第三十六轮（2026-11-27，"学 Coohom 的简单化操作逻辑，2020 Design 的业务模式"第一批）：**家具的放置、选中、替换做顺手；第一次用的人一次点击看到带价方案。**
+  1. **拖已选中的家具**：原因是上游 `packages/editor/src/lib/direct-manipulation.ts` 的 `shouldStartDirectMoveDrag` 只让声明了 `directDrag` 的种类（柜子）不按修饰键直接拖，
+     家具按下去被框选接管。加了 `dragWhenSelected`（3D 的 `selection-manager.tsx`、2D 的 `floorplan-registry-layer.tsx` 对 `item` 传 true）：唯一选中的那件按住就拖。
+     简洁模式下家具也进了 `STAYS_PUT`（第二次单击不再"拿起"跟着鼠标走）。
+  2. **贴墙、距离、穿墙、原因**：上游放置判定的障碍里根本没有墙（`spatial-grid-manager.ts` 只看声明了"落地碰撞"的节点）。没改 core，
+     而是给上游放置协调器（`use-placement-coordinator.tsx`）开了一个"放置顾问"口子（`lib/floor-placement-advisor.ts`）：每次移动问宿主要不要平移（贴墙）、
+     有没有额外的不能放的理由（压墙）、并把判定结果报给宿主。规则在我们这边：`packages/quote/src/wall-gaps.ts`（四面到墙的距离、150 mm 内吸附、
+     矩形对墙体四边形的分离轴判定，贴面内缩 3 mm 不算压墙），`apps/editor/components/kitchen/placement-guide.tsx` 画距离线和数字、红色一句话原因。
+     只管落地家具在三维里的放置和移动；挂墙、吊顶、放在台面上的不管；2D 平面图里拖动没有这些；弧墙不参与。
+  3. **选中工具栏**：上游浮动菜单开了 `lib/selection-toolbar.ts` 口子，宿主对 `item` 换成自己的一条（`item-toolbar.tsx`）：替换（Q）、复制一件、转 90°、删除，悬停出名字和按键。
+  4. **替换**（`item-replace.tsx`）：左边"物品"页换成同类候选（同类规则 `packages/quote/src/item-kinds.ts`：按 id 和四语名字的关键词定细类，挂法也要相同），原件第一并标"原来的"；
+     换资产时中心和朝向不变，背面贴墙的那件按新旧深度差平移保持贴墙；清掉旧模型的 `slots`。几次替换合成一个撤销步（第二次起把新加的历史条目去掉，
+     栈顶留着会话开始前的快照）；"换回原来的"在栈顶是我们那步时直接撤销，否则作为新的一步换回。
+  5. **首次使用**：首页一个主按钮"一键出一套带报价的方案"（`start-gallery.tsx` 直接 `quickHome()` 建欧式两居并打开，不弹表单）+ 三张按要做的事命名的卡
+     （设计一套厨房 / 照着户型图画：建空项目带 `?panel=house` 打开 / 选一套现成户型：展开收起的全部起点）。空白项目改成一间 4 × 5 m 的房间（`blankRoom()`，去掉了客厅自带的柜子）。
+     顶栏总价旁"样例价格"（`book.isSample`；店主点开 `/prices` 新标签页，员工只有说明）。加载画面 `editor-loading.tsx` 讲三步，加载完之前柜子页不再闪"还没有柜子"。
+  量的数（浏览器脚本实走，开发服务、全新数据目录）：从打开首页到看见带价方案，改前最短 2 次点击（点户型卡、创建）、弹窗里 9 个问题（都有默认值）、约 2 秒；
+  改后 1 次点击、0 个问题、约 2 秒。改前加载时只有一个三竖条小动画，总价旁没有任何"示例价格"字样。
+  测试：单元 `wall-gaps.test.ts`（13 项）、`item-kinds.test.ts`（6 项，读两份真实目录）、上游 `direct-manipulation.test.ts` 加一项；
+  浏览器场景新增 `furniture`（21 项：首屏一个主动作和不超过三张卡、点击次数和提问数、加载三步、样例价格、工具栏、拖得动、拖动出距离、贴墙、压墙说原因、
+  Esc 复原、只列同类、替换位置朝向不变、换家具总价不变、一次撤销回原件、换回原来的、转 90°、空白项目是一间房），`kitchen` 场景的"改柜子总价跟着变"改成比较前后数字。
+  首页结构变了：`e2e/lib.mjs` 加 `allStarts`（展开收起的起点）、`newDrawing`（照着户型图画的空项目）、`housePanel`（户型页没开才点，新版侧栏再点当前页签会收起）；
+  `cad`、`picture`、`print`、`ocr` 和 `demo.mjs` 改用"照着户型图画"建空项目（空白项目现在有墙，导入 CAD、描墙会叠在上面）。
+  走查时看到但没改的：自动布置把沙发摆在窗下暖气片和窗帘前、平面上压着它们，所以把沙发拖回原处会判"重叠"（`home.ts` 的问题）；向上拖时光标越过墙体，
+  家具会一步跳到楼外的地面上并判为可放（上游把楼外地面也当可放位置）；开发模式下 `cad` 场景报一条 React 开发版才有的警告
+  "Attempted to synchronously unmount a root while React was already rendering"（在自动设计跳到新项目时；去掉这轮在编辑器页加的四样都还在，没在改动前的代码上复现确认；生产包不打这条）。
+  没验证的：只在这台 M1 Mac 的 Chrome（Playwright）上跑过；真人没试过；俄、哈、英界面只看了文案没截图核对排版；手机和窄屏上工具栏、首页卡片没看。
 - **线上**：2026-11-26 用户已自己部署，`/api/health` 报的是 `049602b-202611260751`（用 curl 核对过）。之后的提交还没上线。
   网址 https://kitchen.3-65-33-24.sslip.io ，AWS 法兰克福 t3.micro。更新：用户自己运行 `bash deploy/push.sh`。
 
@@ -229,35 +256,14 @@ Kitchen Studio：给哈萨克斯坦/中亚定制家具店用的设计 + 报价�
 - 条目格式踩过的上限：A 最多 6 项；R 只能是 `code:<路径>`，总长 ≤360 字符，重要度 1–4 的 ≤150 字节；F ≤160 字符；
   S 只写"读代码推不出、写错会出事"的事实，否则 `S:-`；字段里不能有 `|`；E 规模字母必须等于工具给的 `expected_e`。
 - 用法：`.tools/aoci/aoci --repo . status`、`check`、`verify`、`doctor`。
+- **读整个索引（`aoci_overview`）用不了 `aoci-call.mjs`**（2026-11-27 实测）：它每次新起一个 aoci 进程，而分块读取的游标存在进程内存里，
+  第 2 块就报 `overview_session_unavailable_restart_required`。没加载到 MCP 工具的会话要读全量，得让一个 `aoci mcp` 进程常驻、每块一次调用
+  （那次是在会话临时目录写了个几十行的本机 HTTP 转发）。写条目（maintain / update_entry）是单次调用，不受影响。
+  那次实读：353 条、约 4.5 万 token、4 块，Challenge 10/10；上游包不在索引里，所以对"改上游编辑器"的任务帮不上忙。
 
-## 对标清单（用户 2026-11-26："Coohom 有的功能我必须都有"，并且要在此基础上超过 Snaptrude）
+## 对标清单（用户 2026-11-26："Coohom 有的功能我必须都有"，并且要在此基础上超过 Snaptrude；2026-11-27："把 coohom 的功能全部实现到这个系统里"）
 
-Coohom 的功能按它官网和评测页核对过；不抄它的界面、代码、模型、品牌，只补能力。每补一项在这里打勾。
-
-| Coohom 有的 | 状态 |
-|---|---|
-| 画户型、照图描墙、2D/3D | ✅ |
-| 橱柜/衣柜参数化、开料、钻孔 | ✅ |
-| 效果图、720 全景、全屋漫游 | ✅（全景到 6K） |
-| 施工图 + CAD 导出 | ✅（尺寸、吊顶灯位、电路、DXF、IFC） |
-| 上传素材、手机 AR、发给客户 | ✅ |
-| 铺贴设计：排砖图、算砖数（直铺、工字铺、1/3 错缝、斜铺） | ✅ 第二十一轮 |
-| 铺贴设计：3D 里显示铺法（供应商和自有的砖、地板） | ✅ 第二十三轮；效果图里没单独验证 |
-| 铺贴设计：人字铺、每个房间各自的铺法、自带瓷砖的铺法 | ❌ 全项目共用一种铺法；自带瓷砖贴图本身是一片砖，改不了 |
-| 导入 CAD 户型（DXF） | ✅ 第二十四轮；只认横平竖直的双线墙 |
-| 导入 DWG | ❌ 私有二进制格式，要原生库；现在提示另存为 DXF |
-| 漫游视频（MP4） | ✅ 第二十五轮：各房间全景环视 + 淡入淡出；镜头只转不走 |
-| 沿路线穿行的漫游视频 | ❌ 要逐帧光线追踪，浏览器里做不起 |
-| 导入 OBJ / FBX / DAE / 3DS / STL / glTF 模型 | ✅ 第二十六轮：浏览器里转成 GLB；FBX、DAE、3DS 没有用真实文件测过 |
-| 导入 SKP / MAX 模型 | ❌ 私有格式，提示在原软件里导出 |
-| 模型库规模 | ❌ 差距最大，靠数量追不上；路线是供应商入驻 + 照片转 3D |
-| 灯光模板、手动布灯、16K 静帧 | ⚠️ 只有白天/夜晚两套自动灯光 |
-| 吊顶造型、背景墙、线条的专门工具 | ⚠️ 只有吊顶下吊和周边吊边 |
-| 电路：配电箱、分回路、线径、线长、回路图 | ✅ 第二十七轮；弱电没有，走线是示意 |
-| 水路图 | ❌ |
-| 整屋换风格 | ✅ 第二十八轮：四种预设，一键换柜门、台面、地面、墙面；不是 AI 生成的风格 |
-
-全自动设计：内置户型一键整套 ✅；任意户型自动判断用途并布置 ✅（第二十二轮，只认矩形房间）；按风格整屋换材质 ❌；户型图一步到设计（描墙后自动接上自动设计）❌。
+Coohom 的完整对标表和补齐计划在 `COOHOM-PARITY.md`（2026-11-27 起取代这里原来的表）：每补一项在那里改状态、写提交号。
 
 Snaptrude 那一侧（设计时数据是活的）：实时报价 ✅、三档对比 ✅、装修工程量随户型变 ✅、预算模式 ✅（第二十轮）、
 房间与饰面明细表 ❌（数据已有：`works.ts` 的 `roomSurfaces`）、同一项目多个方案并排比 ❌。
@@ -292,6 +298,30 @@ Snaptrude 那一侧（设计时数据是活的）：实时报价 ✅、三档对
 - 真实价格、真实厨房对数；价格表还是示例数字。
 - 俄语和哈萨克语没请本地人看，合同没请律师看。
 - `deploy/backup-download.sh` 只用模拟服务器测过。
+
+## 我们改过的上游文件和原因（同步上游时先看这里）
+
+能在 `apps/editor`、`packages/quote` 做的不动上游；必须动的尽量开一个"口子"让宿主接，规则写在我们这边。完整清单随时可以这样列：
+`git diff --stat $(git merge-base HEAD origin/main) HEAD -- packages/core packages/editor packages/viewer packages/nodes packages/mcp packages/cli`（2026-11-27 是 86 个文件，加上本轮）。
+
+| 文件（`packages/…`） | 改了什么 | 为什么 | 轮次 |
+|---|---|---|---|
+| `editor/src/lib/direct-manipulation.ts` | `shouldStartDirectMoveDrag` 加 `dragWhenSelected` | 唯一选中的家具按住就拖；原来只有声明 `directDrag` 的柜子能 | 36 |
+| `editor/src/components/editor/selection-manager.tsx` | 3D 按下时对 `item` 传 `dragWhenSelected`；`STAYS_PUT` 加 `item` | 同上；简洁模式第二次单击不再"拿起"家具。`STAYS_PUT` 和 `isHiddenFromPaint` 是更早几轮加的（简洁模式点选、刷子穿过剖开的墙） | 36（及更早） |
+| `editor/src/components/editor-2d/renderers/floorplan-registry-layer.tsx` | 2D 按下时对 `item` 传 `dragWhenSelected` | 2D 和 3D 一致 | 36 |
+| `editor/src/lib/floor-placement-advisor.ts`（新） | 放置顾问的注册口子 | 宿主给落地家具加贴墙、压墙判定和原因、距离；上游判定里没有墙 | 36 |
+| `editor/src/components/tools/item/use-placement-coordinator.tsx` | 约 40 行：包一层 `canPlaceOnFloor`、移动时加贴墙平移、每次判定报给顾问、卸载时清掉 | 接上面的口子；没设顾问时行为不变 | 36 |
+| `editor/src/lib/selection-toolbar.ts`（新） | 选中浮动菜单的宿主替换口子 | 家具的替换、复制、转 90°、删除工具栏在宿主里做，文案走我们的四语 | 36 |
+| `editor/src/components/editor/floating-action-menu.tsx` | 有宿主工具栏时用它代替内置的一排 | 同上；更早一轮改过简洁模式下关快捷按钮 | 36（及更早） |
+| `editor/src/index.tsx` | 导出上面两个口子 | 宿主要用 | 36（及更早） |
+| `editor/src/hooks/use-auto-save.ts` | 撤销或重做得到的空图放行 | 撤回到空户型时原来不存盘，刷新后墙又回来 | 35 |
+| `editor/src/components/ui/sidebar/tab-bar.tsx` | 收起时仍竖排各入口图标 | 窄窗口找不到"户型"等入口，宿主换不掉这一栏 | 34 |
+| `editor/src/components/ui/item-catalog/*`（`catalog-items.tsx`、`ks-items.json`、`cc0-items.json`） | 换成我们自己的家具目录（35 件自制 + 77 件 CC0），带俄哈中名称 | 上游目录从它自己的云存储加载、没有署名 | 早期 |
+| `editor/src/store/use-simple-mode.ts`、`ui/panels/*`、`ui/action-menu/*` 等 | 简洁模式（只留柜子、物品、户型、报价） | 门店的人不需要全套建筑工具 | 早期 |
+| `nodes/src/cabinet/*`（`cabinet-edit.ts`、`geometry/*`、`panel.tsx`、`run-ops.ts` 等） | 柜子编辑（宽高深、类型、分格、到顶、推拉门、配件）和几何 | 定制柜是核心业务，计价按屏幕上的板算 | 早期 |
+| `viewer/src/lib/device-tier.ts`、`components/viewer/adaptive-resolution.tsx`、`frame-limiter.tsx` | 按显卡分档，帧率不够先降特效再降分辨率 | 1050 Ti 这类卡很卡 | 13 |
+| `viewer/src/systems/wall/*` | 剖切墙的缓存和材质 | 简洁模式默认剖开近处的墙 | 早期 |
+| `core/src/cc0-materials.ts`、`material-library.ts`、`schema/nodes/cabinet.ts` | 我们的 CC0 材质和柜子字段 | 饰面、铺贴、柜子参数 | 早期 |
 
 ## 已知的坑
 

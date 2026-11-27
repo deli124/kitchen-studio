@@ -176,7 +176,7 @@ interface SelectionStrategy {
 }
 
 /** Dragged, never picked up by a second click, where a click is for choosing what to change. */
-const STAYS_PUT: ReadonlySet<string> = new Set(['cabinet', 'cabinet-module', 'wall'])
+const STAYS_PUT: ReadonlySet<string> = new Set(['cabinet', 'cabinet-module', 'item', 'wall'])
 
 const DIRECT_DRAG_THRESHOLD_PX = 4
 const DIRECT_ROTATE_EPSILON = 1e-6
@@ -1293,6 +1293,7 @@ export const SelectionManager = () => {
         !shouldStartDirectMoveDrag({
           allowPlainDrag,
           commandModifier: isCommandModifier(pointer),
+          dragWhenSelected: node.type === 'item',
           handleOwnsPointer,
           nodeId: node.id,
           selectedIds: currentSelectedIds,

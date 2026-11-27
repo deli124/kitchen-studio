@@ -25,6 +25,7 @@ import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { PRIMARY_PILL, SECONDARY_PILL } from '@/components/app-shell'
 import { useT } from '../kitchen/lang'
 import { Choice, FIELD, Field, KitchenWizard } from '../kitchen/wizard'
+import { postProject } from './create-project'
 import { ScenePlan } from './scene-plan'
 import type { Start } from './start-gallery'
 
@@ -44,6 +45,74 @@ export const ASSETS = Object.fromEntries(
   [...ksItems, ...cc0Items].map((item) => [item.id, item as unknown as AssetInput]),
 ) as Record<string, AssetInput>
 
+/** The built-in furniture, named in the shop's language. */
+export function localAssets(lang: string): Record<string, AssetInput> {
+  return Object.fromEntries(
+    Object.entries(ASSETS).map(([id, asset]) => [
+      id,
+      {
+        ...asset,
+        name: (asset as { names?: Partial<Record<string, string>> }).names?.[lang] ?? asset.name,
+      },
+    ]),
+  )
+}
+
+export const roomNames = (t: (key: MessageKey) => string) =>
+  Object.fromEntries(KINDS.map((kind) => [kind, t(`room_${kind}` as MessageKey)])) as Record<
+    RoomKind,
+    string
+  >
+
+/** What the home form starts from: the plan at its usual size, furnished, nothing changed. */
+export function defaultBrief(plan: HomeId | SingleRoomId): HomeBrief {
+  const home = (HOME_IDS as readonly string[]).includes(plan)
+  const size = home ? HOME_PLANS[plan as HomeId] : singleRoomSize(plan as SingleRoomId)
+  return {
+    plan,
+    width: Math.round(size.w * 1000),
+    depth: Math.round(size.d * 1000),
+    ceiling: 2700,
+    mirror: false,
+    furniture: true,
+    frontStyle: 'slab',
+    handle: 'bar',
+    wardrobeDoors: 'hinged',
+  }
+}
+
+/** The first page's one click: a two-room flat with its defaults, furnished and priced, nothing asked. */
+export function quickHome(lang: string, t: (key: MessageKey) => string): SceneGraphLike {
+  return buildHome(defaultBrief('euro2'), localAssets(lang), roomNames(t))
+}
+
+/**
+ * An "empty" project is still one room, so the first screen is never a bare canvas: walls, a door,
+ * a window and a floor, without the cabinets a living room is otherwise given.
+ */
+export function blankRoom(lang: string, t: (key: MessageKey) => string): SceneGraphLike {
+  const graph = buildHome(
+    { ...defaultBrief('living'), width: 4000, depth: 5000, furniture: false },
+    localAssets(lang),
+    roomNames(t),
+  )
+  const nodes = graph.nodes as Record<string, { type: string; children?: string[] }>
+  const gone = new Set(
+    Object.keys(nodes).filter((id) => ['cabinet', 'cabinet-module'].includes(nodes[id]!.type)),
+  )
+  const kept = Object.fromEntries(
+    Object.entries(nodes)
+      .filter(([id]) => !gone.has(id))
+      .map(([id, node]) => [
+        id,
+        node.children
+          ? { ...node, children: node.children.filter((child) => !gone.has(child)) }
+          : node,
+      ]),
+  )
+  return { ...graph, nodes: kept } as SceneGraphLike
+}
+
 export function useCreateProject() {
   const { t } = useT()
   const router = useRouter()
@@ -53,13 +122,7 @@ export function useCreateProject() {
     setBusy(true)
     setError(null)
     try {
-      const response = await fetch('/api/scenes', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: name.trim().slice(0, 200), graph }),
-      })
-      if (!response.ok) throw new Error(`${response.status} ${await response.text()}`)
-      const { id } = (await response.json()) as { id: string }
+      const id = await postProject(name, graph)
       router.push(`/project/${id}`)
     } catch (cause) {
       console.error('[new project]', cause)
@@ -92,7 +155,7 @@ export function NewProject({
 }
 
 function Blank({ nextNumber, onClose }: { nextNumber: number; onClose: () => void }) {
-  const { t } = useT()
+  const { lang, t } = useT()
   const { busy, error, create } = useCreateProject()
   const dialog = useModal()
   const [name, setName] = useState(`${t('plan_blank')} ${nextNumber}`)
@@ -102,7 +165,7 @@ function Blank({ nextNumber, onClose }: { nextNumber: number; onClose: () => voi
         className="flex flex-col gap-4 p-6"
         onSubmit={(event) => {
           event.preventDefault()
-          void create(name, { nodes: {}, rootNodeIds: [] })
+          void create(name, blankRoom(lang, t))
         }}
       >
         <h2 className="font-semibold text-lg">{t('plan_blank')}</h2>
@@ -168,45 +231,25 @@ function HomeWizard({
   const dialog = useModal()
   const { busy, error, setError, create } = useCreateProject()
   const home = (HOME_IDS as readonly string[]).includes(start)
-  const size = home ? HOME_PLANS[start as HomeId] : singleRoomSize(start as SingleRoomId)
   const title = t(`${home ? 'plan' : 'room'}_${start}` as MessageKey)
   const [name, setName] = useState(`${title} ${nextNumber}`)
+  const usual = defaultBrief(start)
   const [numbers, setNumbers] = useState({
-    width: String(size.w * 1000),
-    depth: String(size.d * 1000),
-    ceiling: '2700',
+    width: String(usual.width),
+    depth: String(usual.depth),
+    ceiling: String(usual.ceiling),
   })
   const [rest, setRest] = useState<
     Pick<HomeBrief, 'mirror' | 'furniture' | 'frontStyle' | 'handle' | 'wardrobeDoors'>
   >({
-    mirror: false,
-    furniture: true,
-    frontStyle: 'slab',
-    handle: 'bar',
-    wardrobeDoors: 'hinged',
+    mirror: usual.mirror,
+    furniture: usual.furniture,
+    frontStyle: usual.frontStyle,
+    handle: usual.handle,
+    wardrobeDoors: usual.wardrobeDoors,
   })
-  const names = useMemo(
-    () =>
-      Object.fromEntries(KINDS.map((kind) => [kind, t(`room_${kind}`)])) as Record<
-        RoomKind,
-        string
-      >,
-    [t],
-  )
-  const assets = useMemo(
-    () =>
-      Object.fromEntries(
-        Object.entries(ASSETS).map(([id, asset]) => [
-          id,
-          {
-            ...asset,
-            name:
-              (asset as { names?: Partial<Record<string, string>> }).names?.[lang] ?? asset.name,
-          },
-        ]),
-      ) as Record<string, AssetInput>,
-    [lang],
-  )
+  const names = useMemo(() => roomNames(t), [t])
+  const assets = useMemo(() => localAssets(lang), [lang])
   const brief = {
     plan: start,
     ...rest,

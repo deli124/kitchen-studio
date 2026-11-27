@@ -603,6 +603,12 @@ export type { ExportTextureUtils } from './lib/export-texture-utils'
 export { getFloatingMenuScale } from './lib/floating-menu-scale'
 export { startOpeningDraft } from './lib/floor-opening-draft'
 export {
+  type FloorFootprint,
+  type FloorPlacementAdvisor,
+  type FloorPlacementVerdict,
+  setFloorPlacementAdvisor,
+} from './lib/floor-placement-advisor'
+export {
   alignFloorplanDraftPoint,
   applyFloorplanAlignment,
   FLOORPLAN_ALIGNMENT_THRESHOLD_M,
@@ -910,6 +916,7 @@ export {
   remapSceneMaterialRefs,
   sceneMaterialUsageCounts,
 } from './lib/scene-material-refs'
+export { type SelectionToolbar, setSelectionToolbar } from './lib/selection-toolbar'
 export {
   beginSeparatorEndDrag,
   runSeparatorEndDrag,

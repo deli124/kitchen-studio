@@ -2156,6 +2156,138 @@ const ROWS = {
   // Where the picture and the customer are, from the top bar (2026-11-27)
   sendToCustomer: ['Отправить клиенту', 'Клиентке жіберу', '发给客户', 'Send to customer'],
   renderShort: ['Визуализация', 'Визуализация', '效果图', 'Render'],
+
+  // Placing and moving furniture
+  pg_wall: [
+    'Задевает стену — отодвиньте немного в комнату',
+    'Қабырғаға кіріп тұр — бөлмеге қарай сәл жылжытыңыз',
+    '碰到墙了，往房间里挪一点',
+    'It cuts into the wall — move it a little into the room',
+  ],
+  pg_overlap: [
+    'Пересекается с другой мебелью или шкафом',
+    'Басқа жиһазбен не шкафпен қабаттасып тұр',
+    '和别的家具或柜子重叠了',
+    'It overlaps another piece of furniture or a cabinet',
+  ],
+  pg_surface: ['Здесь не помещается', 'Мұнда сыймайды', '这里放不下', 'It does not fit here'],
+
+  // The bar over a selected piece of furniture
+  tb_replace: ['Заменить', 'Ауыстыру', '替换', 'Replace'],
+  tb_copy: ['Дублировать', 'Көшірмесін жасау', '复制一件', 'Duplicate'],
+  tb_turn: ['Повернуть на 90°', '90°-қа бұру', '转 90°', 'Turn 90°'],
+  tb_delete: ['Удалить', 'Жою', '删除', 'Delete'],
+  tb_rKey: ['R — на 45°', 'R — 45°-қа', 'R 键每下 45°', 'R turns 45°'],
+
+  // Replacing a piece with one of the same kind
+  rp_title: [
+    'Заменить на похожее',
+    'Ұқсасына ауыстыру',
+    '替换成同类',
+    'Replace with the same kind',
+  ],
+  rp_hint: [
+    'Нажмите на вариант — он встанет на то же место и так же повёрнутым',
+    'Нұсқаны басыңыз — сол орынға, сол бұрышпен тұрады',
+    '点一件就换上，位置和朝向不变',
+    'Click one to swap it in; it keeps its place and direction',
+  ],
+  rp_original: ['Было', 'Бұрынғы', '原来的', 'Original'],
+  rp_restore: ['Вернуть как было', 'Бұрынғысын қайтару', '换回原来的', 'Put the original back'],
+  rp_done: ['Готово', 'Дайын', '完成', 'Done'],
+  rp_none: [
+    'В каталоге нет похожих вещей',
+    'Каталогта ұқсас заттар жоқ',
+    '目录里没有同类的东西',
+    'Nothing of the same kind in the catalogue',
+  ],
+
+  // The first page and the first minute (2026-11-27)
+  fr_quick: [
+    'Готовый проект со сметой — в один клик',
+    'Сметасы бар дайын жоба — бір басумен',
+    '一键出一套带报价的方案',
+    'A priced design in one click',
+  ],
+  fr_quickSub: [
+    'Двухкомнатная квартира: шкафы и мебель уже расставлены, цена посчитана. Всё можно менять.',
+    'Екі бөлмелі пәтер: шкаф пен жиһаз қойылған, бағасы есептелген. Бәрін өзгертуге болады.',
+    '两居室，柜子和家具已经摆好、价格已经算好，之后都能改。',
+    'A two-room flat with cabinets and furniture in place and the price worked out. Change anything after.',
+  ],
+  fr_busy: ['Готовим…', 'Дайындалуда…', '正在生成…', 'Preparing…'],
+  fr_kitchen: ['Спроектировать кухню', 'Ас үй жобалау', '设计一套厨房', 'Design a kitchen'],
+  fr_kitchenSub: [
+    'Шкафы по размерам комнаты, цена видна сразу',
+    'Шкафтар бөлме өлшемімен, бағасы бірден көрінеді',
+    '按房间尺寸排柜子，边改边看价',
+    'Cabinets to the size of the room, the price as you go',
+  ],
+  fr_plan: [
+    'Нарисовать по планировке',
+    'Жоспар бойынша салу',
+    '照着户型图画',
+    'Draw from a floor plan',
+  ],
+  fr_planSub: [
+    'Загрузите план застройщика — стены и комнаты найдутся сами',
+    'Құрылыс салушының жоспарын жүктеңіз — қабырға мен бөлмелер өзі табылады',
+    '上传开发商的户型图，自动找墙和房间',
+    "Upload the developer's plan; the walls and rooms are found for you",
+  ],
+  fr_homes: [
+    'Выбрать готовую планировку',
+    'Дайын жоспарды таңдау',
+    '选一套现成户型',
+    'Pick a ready floor plan',
+  ],
+  fr_homesSub: [
+    'Типовые новостройки, старый фонд и отдельные комнаты',
+    'Жаңа үйлер, ескі үйлер және жеке бөлмелер',
+    '当地常见的新房、老房和单间',
+    'Common new and older flats, and single rooms',
+  ],
+  fr_more: [
+    'Ещё: планировки, комнаты, шкаф, пустой проект',
+    'Тағы: жоспарлар, бөлмелер, шкаф, бос жоба',
+    '更多起点：户型、单间、衣柜、空白项目',
+    'More starts: flats, rooms, a wardrobe, an empty project',
+  ],
+  fr_sample: ['Примерные цены', 'Үлгі бағалар', '样例价格', 'Sample prices'],
+  fr_sampleTip: [
+    'Сейчас стоят примерные цены. Нажмите, чтобы загрузить свой прайс.',
+    'Қазір үлгі бағалар тұр. Өз бағаңызды жүктеу үшін басыңыз.',
+    '现在用的是样例价格，点这里导入你们自己的价格表。',
+    'These are sample prices. Click to bring in your own price list.',
+  ],
+  fr_sampleStaff: [
+    'Сейчас стоят примерные цены — настоящие загружает владелец.',
+    'Қазір үлгі бағалар тұр — нақтысын иесі жүктейді.',
+    '现在用的是样例价格，真实价格由店主导入。',
+    'These are sample prices until the owner brings in the real ones.',
+  ],
+  ld_title: ['Открываем проект', 'Жоба ашылуда', '正在打开方案', 'Opening the design'],
+  ld_1: ['Планировка', 'Жоспар', '户型', 'Floor plan'],
+  ld_1n: [
+    'Стены, двери, окна и комнаты',
+    'Қабырғалар, есік-терезе, бөлмелер',
+    '墙、门窗和房间',
+    'Walls, doors, windows and rooms',
+  ],
+  ld_2: ['Шкафы и мебель', 'Шкафтар мен жиһаз', '柜子和家具', 'Cabinets and furniture'],
+  ld_2n: [
+    'Шкафы — по размерам, мебель — куда удобно',
+    'Шкафтар өлшеммен жасалады, жиһазды қалағаныңызша қоясыз',
+    '柜子按尺寸现做，家具随手摆',
+    'Cabinets made to size, furniture where you like',
+  ],
+  ld_3: ['Смета и предложение', 'Смета және ұсыныс', '报价和方案', 'Quote and proposal'],
+  ld_3n: [
+    'Цена видна сразу, клиенту — в один клик',
+    'Баға бірден көрінеді, клиентке — бір басумен',
+    '画完就有总价，一键发给客户',
+    'The price is there as you draw; send it in one click',
+  ],
 } satisfies Record<string, Row>
 
 export type MessageKey = keyof typeof ROWS

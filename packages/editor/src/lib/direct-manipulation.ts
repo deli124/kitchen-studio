@@ -86,19 +86,23 @@ export function canDirectMoveNode(node: AnyNode): boolean {
 export function shouldStartDirectMoveDrag({
   allowPlainDrag,
   commandModifier,
+  dragWhenSelected = false,
   handleOwnsPointer,
   nodeId,
   selectedIds,
 }: {
   allowPlainDrag: boolean
   commandModifier: boolean
+  /** A plain drag on the one selected node moves it (furniture), as the modifier drag does. */
+  dragWhenSelected?: boolean
   handleOwnsPointer: boolean
   nodeId: string
   selectedIds: readonly string[]
 }): boolean {
   if (handleOwnsPointer) return false
-  if (commandModifier) return selectedIds.length === 1 && selectedIds[0] === nodeId
-  return allowPlainDrag && selectedIds.length < 2
+  const soleSelected = selectedIds.length === 1 && selectedIds[0] === nodeId
+  if (commandModifier) return soleSelected
+  return (allowPlainDrag && selectedIds.length < 2) || (dragWhenSelected && soleSelected)
 }
 
 export function resolveDirectManipulationNode(

@@ -34,6 +34,7 @@ import { Minus, Plus, Trash2 } from 'lucide-react'
 import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import { cabinetRows } from '@/lib/cabinet-rows'
 import { KitchenBrowser } from '../kitchen-browser'
+import { useEditorLoading } from './editor-loading'
 import { useT } from './lang'
 import { useQuoteNodes } from './use-settled-nodes'
 
@@ -618,10 +619,13 @@ export function CabinetsPanel() {
   const rows = useMemo(() => cabinetRows({ nodes }), [nodes])
   const first = useScene((s) => Object.values(s.nodes).find((n) => n.type === 'cabinet'))
   const reach = useMemo(() => (nodes ? modulesThatReach() : []), [nodes])
+  const loading = useEditorLoading()
   const pick = (id: string) => {
     useViewer.getState().setSelection({ selectedIds: [id as AnyNodeId] })
     emitter.emit('camera-controls:focus', { nodeId: id as AnyNodeId })
   }
+  // Before the project is on screen it has no cabinets yet: not "none", just not arrived.
+  if (loading) return <div aria-busy className="h-full" />
   return (
     <div className="flex h-full flex-col gap-4 overflow-y-auto p-3 text-sm">
       <p className="text-muted-foreground text-xs">{t(rows.length === 0 ? 'c_none' : 'c_hint')}</p>

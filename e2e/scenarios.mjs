@@ -2,7 +2,7 @@
 // scenario makes its own project, so they can run in any order and by themselves.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { newHome, newKitchen, OUT, quotePanel, savedScene, sleep } from './lib.mjs'
+import { allStarts, housePanel, newDrawing, newHome, newKitchen, OUT, quotePanel, savedScene, sleep } from './lib.mjs'
 
 const number = (text) => Number(String(text).replace(/[^\d]/g, ''))
 
@@ -37,7 +37,7 @@ export const scenarios = {
   async kitchen({ page, check }, base) {
     await page.goto(base, { waitUntil: 'networkidle' })
     check('the first page offers the kitchen and the home plans', (await page.locator('[data-start]').count()) >= 10)
-    await page.locator('[data-start=kitchen]').click()
+    await page.locator('[data-task=kitchen]').click()
     await page.waitForSelector('[data-testid=kitchen-preview]')
     await sleep(600)
     const estimate = await page.locator('[data-testid=kitchen-estimate]').innerText()
@@ -62,7 +62,9 @@ export const scenarios = {
     await page.waitForSelector('[data-testid=cabinet-card]')
     await page.locator('[data-testid=cabinet-card] select').first().selectOption({ label: '抽屉柜' })
     await page.waitForSelector('[data-testid=quote-change]', { timeout: 10_000 }).catch(() => {})
+    const after = number(await page.locator('[data-testid=quote-chip] .font-semibold').innerText())
     check('changing a cabinet changes the price', (await page.locator('[data-testid=quote-change]').count()) === 1)
+    check('replacing a cabinet with another kind changes the total in the top bar', after > 0 && after !== before, { before, after })
     await page.keyboard.press('Escape')
     await quotePanel(page)
     const tiers = await page.locator('[data-testid=tiers] button[aria-pressed]').count()
@@ -85,13 +87,7 @@ export const scenarios = {
 
   /** A plan drawn in a CAD program: walls, doors, windows and rooms at once, then a design and a price. */
   async cad({ page, check }, base) {
-    await page.goto(base, { waitUntil: 'networkidle' })
-    await page.locator('[data-start=blank]').click()
-    await page.locator('dialog[open] button', { hasText: '创建' }).click()
-    await page.waitForURL(/\/project\//, { timeout: 90_000 })
-    await page.waitForSelector('[data-surface=icon-rail]', { timeout: 90_000 })
-    await sleep(6000)
-    const id = new URL(page.url()).pathname.split('/').pop()
+    const id = await newDrawing(page, base)
     // Two rooms, 7 by 4 metres outside, walls 200 thick, in millimetres: a door from outside, one
     // between the rooms, and a window in each room drawn as two lines inside the wall.
     const lines = [
@@ -103,7 +99,7 @@ export const scenarios = {
       [3900, 200, 3900, 1500], [3900, 2400, 3900, 3800], [4100, 200, 4100, 1500], [4100, 2400, 4100, 3800],
     ]
     const dxf = ['0', 'SECTION', '2', 'ENTITIES', ...lines.flatMap(([x1, y1, x2, y2]) => ['0', 'LINE', '8', 'A-WALL', '10', x1, '20', y1, '11', x2, '21', y2]), '0', 'ENDSEC', '0', 'EOF', ''].join('\n')
-    await page.locator('[data-surface=icon-rail] button', { hasText: '户型' }).click()
+    await housePanel(page)
     await page.locator('[data-testid=cad-file]').setInputFiles({ name: 'plan.dwg', mimeType: 'application/octet-stream', buffer: Buffer.from('AC1032 not a text drawing') })
     await page.waitForSelector('[data-testid=cad-problem]', { timeout: 10_000 })
     check('a DWG is turned away with what to do about it', (await page.locator('[data-testid=cad-problem]').innerText()).includes('DXF'))
@@ -136,13 +132,7 @@ export const scenarios = {
    * partition drawn as one thin line. Read, scaled by a known length, and built.
    */
   async picture({ page, check }, base) {
-    await page.goto(base, { waitUntil: 'networkidle' })
-    await page.locator('[data-start=blank]').click()
-    await page.locator('dialog[open] button', { hasText: '创建' }).click()
-    await page.waitForURL(/\/project\//, { timeout: 90_000 })
-    await page.waitForSelector('[data-surface=icon-rail]', { timeout: 90_000 })
-    await sleep(6000)
-    const id = new URL(page.url()).pathname.split('/').pop()
+    const id = await newDrawing(page, base)
     // 10 mm a dot: 7 by 4 metres outside, walls 200 thick, two windows in the top wall, two doors
     // in the bottom one, and a line three dots thin between the two rooms.
     const png = await page.evaluate(async () => {
@@ -163,7 +153,7 @@ export const scenarios = {
       const blob = await new Promise((done) => canvas.toBlob(done, 'image/png'))
       return [...new Uint8Array(await blob.arrayBuffer())]
     })
-    await page.locator('[data-surface=icon-rail] button', { hasText: '户型' }).click()
+    await housePanel(page)
     await page.locator('[data-testid=plan-file]').setInputFiles({ name: 'flat.png', mimeType: 'image/png', buffer: Buffer.from(png) })
     await page.waitForSelector('[data-testid=plan-picture]', { timeout: 20_000 })
     // The scale: the two ends of the outer wall, 7 metres apart.
@@ -209,13 +199,7 @@ export const scenarios = {
    * the print itself is the server's, with a paid model behind it; here its answer is supplied.
    */
   async print({ page, check }, base) {
-    await page.goto(base, { waitUntil: 'networkidle' })
-    await page.locator('[data-start=blank]').click()
-    await page.locator('dialog[open] button', { hasText: '创建' }).click()
-    await page.waitForURL(/\/project\//, { timeout: 90_000 })
-    await page.waitForSelector('[data-surface=icon-rail]', { timeout: 90_000 })
-    await sleep(6000)
-    const id = new URL(page.url()).pathname.split('/').pop()
+    const id = await newDrawing(page, base)
     let sent = null
     await page.route('**/api/kitchen/plan-print', async (route) => {
       const request = route.request()
@@ -248,7 +232,7 @@ export const scenarios = {
       const blob = await new Promise((done) => canvas.toBlob(done, 'image/png'))
       return [...new Uint8Array(await blob.arrayBuffer())]
     })
-    await page.locator('[data-surface=icon-rail] button', { hasText: '户型' }).click()
+    await housePanel(page)
     await page.locator('[data-testid=plan-file]').setInputFiles({ name: 'flat.png', mimeType: 'image/png', buffer: Buffer.from(png) })
     await page.waitForSelector('[data-testid=plan-picture]', { timeout: 20_000 })
     await page.waitForFunction(() => /\d/.test(document.querySelector('[data-testid=plan-found]')?.textContent ?? ''), null, { timeout: 30_000 })
@@ -276,13 +260,7 @@ export const scenarios = {
    * anything, and the rooms come out named.
    */
   async ocr({ page, check }, base) {
-    await page.goto(base, { waitUntil: 'networkidle' })
-    await page.locator('[data-start=blank]').click()
-    await page.locator('dialog[open] button', { hasText: '创建' }).click()
-    await page.waitForURL(/\/project\//, { timeout: 90_000 })
-    await page.waitForSelector('[data-surface=icon-rail]', { timeout: 90_000 })
-    await sleep(6000)
-    const id = new URL(page.url()).pathname.split('/').pop()
+    const id = await newDrawing(page, base)
     let asked = 0
     page.on('request', (request) => request.url().includes('/api/kitchen/plan-print') && request.method() === 'POST' && asked++)
     const png = await page.evaluate(async () => {
@@ -309,7 +287,7 @@ export const scenarios = {
       const blob = await new Promise((done) => canvas.toBlob(done, 'image/png'))
       return [...new Uint8Array(await blob.arrayBuffer())]
     })
-    await page.locator('[data-surface=icon-rail] button', { hasText: '户型' }).click()
+    await housePanel(page)
     await page.locator('[data-testid=plan-file]').setInputFiles({ name: 'flat.png', mimeType: 'image/png', buffer: Buffer.from(png) })
     await page.waitForSelector('[data-testid=plan-picture]', { timeout: 20_000 })
     // The models are fetched from the app the first time: give the reading its time.
@@ -895,6 +873,142 @@ export const scenarios = {
     await sleep(2500)
     check('a tap on a room goes there', /3\/4/.test(await view.locator('[data-testid=tour-room]').innerText()))
     await phone.close()
+  },
+
+  /**
+   * The first minute and the furniture: one click from the first page to a priced design, nothing
+   * asked; a selected piece drags, shows how far the walls are, settles against one, says why it
+   * cannot go into one; its bar replaces it with one of its kind, in place, undone in one step.
+   */
+  async furniture({ page, check }, base) {
+    await page.goto(base, { waitUntil: 'networkidle' })
+    check('the first page has one main action', (await page.locator('[data-testid=quick-start]').count()) === 1)
+    const tasks = await page.locator('[data-task]').count()
+    check('and at most three starts beside it', tasks > 0 && tasks <= 3, tasks)
+    check('the other starts are folded away', !(await page.locator('[data-testid=more-starts]').evaluate((d) => d.open)))
+    let clicks = 0
+    let asked = 0
+    let loading = 0
+    await page.locator('[data-testid=quick-start]').click()
+    clicks++
+    // Anything asked would be a dialog with fields; the editor's wait says what the three steps are.
+    for (let i = 0; i < 60 && !/\/project\//.test(page.url()); i++) {
+      asked = Math.max(asked, await page.locator('dialog[open] input, dialog[open] select').count())
+      await sleep(250)
+    }
+    for (let i = 0; i < 80 && (await page.locator('[data-testid=quote-chip]').count()) === 0; i++) {
+      loading = Math.max(loading, await page.locator('[data-testid=editor-loading] li').count())
+      await sleep(250)
+    }
+    await page.waitForSelector('[data-testid=quote-chip]', { timeout: 60_000 })
+    const total = number(await page.locator('[data-testid=quote-chip] .font-semibold').innerText())
+    check('from the first page to a priced design: at most three clicks, nothing asked', clicks <= 3 && asked === 0 && total > 100_000, { clicks, asked, total })
+    check('while it opens, the wait shows the three steps', loading === 3, loading)
+    const sample = page.locator('[data-testid=sample-prices]')
+    check('the total says the prices are samples, and leads to the price list', (await sample.count()) === 1 && (await sample.getAttribute('href')) === '/prices')
+    await sleep(6000)
+    await page.waitForFunction(() => typeof window.__ksScreen === 'function', null, { timeout: 30_000 })
+
+    const node = (id) => page.evaluate((id) => window.__ksNodes()[id], id)
+    const guide = () =>
+      page.evaluate(() => {
+        const g = window.__ksGuide()
+        return g && { z: g.footprint.z, back: g.gaps.find((gap) => gap.side === 'back')?.gap, ok: g.verdict.placeable, why: g.verdict.reason }
+      })
+    const sofa = await page.evaluate(() => Object.values(window.__ksNodes()).find((n) => n.type === 'item' && n.asset.id === 'ks-sofa-2'))
+    const at = await page.evaluate((id) => window.__ksScreen(id), sofa.id)
+    await page.mouse.click(at[0], at[1])
+    await page.waitForSelector('[data-testid=item-toolbar]', { timeout: 10_000 }).catch(() => {})
+    const buttons = await page.locator('[data-testid=item-toolbar] button').evaluateAll((all) => all.map((b) => b.dataset.testid))
+    check('a selected piece has its bar: replace, duplicate, turn, delete', JSON.stringify(buttons) === JSON.stringify(['item-replace', 'item-duplicate', 'item-turn', 'item-delete']), buttons)
+    await page.locator('[data-testid=item-replace]').hover()
+    await sleep(300)
+    const tip = await page.locator('[data-testid=item-replace]').innerText()
+    check('hovering a button names it and its key', tip.includes('替换') && tip.includes('Q'), tip)
+
+    // Drag the selected sofa into the room: it moves, and the distances to the walls are drawn.
+    await page.mouse.move(at[0], at[1])
+    await page.mouse.down()
+    let y = at[1]
+    let gaps = 0
+    for (let i = 0; i < 60; i++) {
+      y += 4
+      await page.mouse.move(at[0], y)
+      await sleep(40)
+      gaps = Math.max(gaps, await page.locator('[data-testid=wall-gap]').count())
+      const g = await guide()
+      if (g && g.z > sofa.position[2] + 0.6) break
+    }
+    check('while it moves, its distances to the walls are on the floor in millimetres', gaps >= 2, gaps)
+    await page.mouse.up()
+    await sleep(1200)
+    const moved = await node(sofa.id)
+    check('a selected piece of furniture can be dragged', Math.abs(moved.position[2] - sofa.position[2]) > 0.4, { from: sofa.position, to: moved.position })
+
+    // Back toward the wall: within reach it settles flat against it.
+    const at2 = await page.evaluate((id) => window.__ksScreen(id), sofa.id)
+    const drag = async (dx, dy, until) => {
+      await page.mouse.move(at2[0], at2[1])
+      await page.mouse.down()
+      let found = null
+      for (let i = 1; i <= 120 && !found; i++) {
+        await page.mouse.move(at2[0] + dx * i, at2[1] + dy * i)
+        await sleep(40)
+        const g = await guide()
+        if (g && until(g)) found = { ...g, reason: await page.locator('[data-testid=placement-reason]').innerText().catch(() => '') }
+      }
+      await page.keyboard.press('Escape')
+      await page.mouse.up()
+      await sleep(1000)
+      return found
+    }
+    const snapped = await drag(0, -2, (g) => g.back !== undefined && Math.abs(g.back) < 0.001)
+    check('near a wall it settles flat against it', snapped !== null)
+    // Sideways into the next wall: refused, with the reason in a sentence.
+    const refused = await drag(4, 0, (g) => g.why === 'wall')
+    check('pushed into the wall it is refused, and says why', refused?.reason.includes('墙'), refused)
+    const kept = await node(sofa.id)
+    check('Esc puts it back where it was', Math.abs(kept.position[2] - moved.position[2]) < 1e-6 && Math.abs(kept.position[0] - moved.position[0]) < 1e-6, kept.position)
+
+    // Replace: only sofas, the original first; a swap keeps the place and the turn, and the total.
+    await page.mouse.click(at2[0], at2[1])
+    await page.waitForSelector('[data-testid=item-toolbar]', { timeout: 10_000 }).catch(() => {})
+    await page.locator('[data-testid=item-replace]').click()
+    await page.waitForSelector('[data-testid=replace-panel]', { timeout: 10_000 }).catch(() => {})
+    const offered = await page.locator('[data-replace-id]').evaluateAll((all) => all.map((b) => b.dataset.replaceId))
+    check('replace offers only the same kind, the original first', offered.length >= 3 && offered[0] === 'ks-sofa-2' && offered.every((id) => id.includes('sofa')), offered)
+    check('the original is marked', (await page.locator('[data-testid=replace-original]').count()) === 1)
+    const priced = number(await page.locator('[data-testid=quote-chip] .font-semibold').innerText())
+    await page.locator(`[data-replace-id="${offered[1]}"]`).click()
+    await sleep(1200)
+    await page.locator(`[data-replace-id="${offered[2]}"]`).click()
+    await sleep(1200)
+    const swapped = await node(sofa.id)
+    check('a click swaps it in where it stood, facing the same way', swapped.asset.id === offered[2] && swapped.position.every((v, i) => Math.abs(v - kept.position[i]) < 1e-6) && JSON.stringify(swapped.rotation) === JSON.stringify(kept.rotation), { asset: swapped.asset.id, position: swapped.position, rotation: swapped.rotation })
+    const afterSwap = number(await page.locator('[data-testid=quote-chip] .font-semibold').innerText())
+    check('furniture is not priced: the total stays', afterSwap === priced, { priced, afterSwap })
+    await page.keyboard.press('ControlOrMeta+z')
+    await sleep(1200)
+    check('however many were tried, one undo brings the original back', (await node(sofa.id)).asset.id === 'ks-sofa-2', (await node(sofa.id)).asset.id)
+    await page.locator(`[data-replace-id="${offered[1]}"]`).click()
+    await sleep(1200)
+    await page.locator('[data-testid=replace-restore]').click()
+    await sleep(1200)
+    check('"put the original back" does', (await node(sofa.id)).asset.id === 'ks-sofa-2')
+    await page.locator('[data-testid=item-turn]').click()
+    await sleep(800)
+    check('turn is a quarter', Math.abs((await node(sofa.id)).rotation[1] - kept.rotation[1] - Math.PI / 2) < 1e-6)
+
+    // An empty project is still a room.
+    await allStarts(page, base)
+    await page.locator('[data-start=blank]').click()
+    await page.locator('dialog[open] button', { hasText: '创建' }).click()
+    await page.waitForURL(/\/project\//, { timeout: 90_000 })
+    await page.waitForSelector('[data-surface=icon-rail]', { timeout: 90_000 })
+    await sleep(3000)
+    const blank = Object.values((await savedScene(page, new URL(page.url()).pathname.split('/').pop())).graph.nodes)
+    const count = (type) => blank.filter((n) => n.type === type).length
+    check('an empty project opens on one room, no cabinets', count('zone') === 1 && count('wall') >= 4 && count('cabinet') === 0, { zones: count('zone'), walls: count('wall'), cabinets: count('cabinet') })
   },
 }
 

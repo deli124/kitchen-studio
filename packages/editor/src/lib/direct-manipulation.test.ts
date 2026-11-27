@@ -120,6 +120,22 @@ describe('canDirectMoveNode', () => {
 })
 
 describe('shouldStartDirectMoveDrag', () => {
+  test('a plain drag moves the one selected piece of furniture, not an unselected one', () => {
+    const drag = (selectedIds: string[]) =>
+      shouldStartDirectMoveDrag({
+        allowPlainDrag: false,
+        commandModifier: false,
+        dragWhenSelected: true,
+        handleOwnsPointer: false,
+        nodeId: 'item_sofa',
+        selectedIds,
+      })
+    expect(drag(['item_sofa'])).toBe(true)
+    expect(drag([])).toBe(false)
+    expect(drag(['item_chair'])).toBe(false)
+    expect(drag(['item_sofa', 'item_chair'])).toBe(false)
+  })
+
   test('arms a plain drag for a kind that opts into direct dragging', () => {
     expect(
       shouldStartDirectMoveDrag({

@@ -839,6 +839,7 @@ export const FloorplanRegistryLayer = memo(function FloorplanRegistryLayer() {
         !shouldStartDirectMoveDrag({
           allowPlainDrag,
           commandModifier,
+          dragWhenSelected: node.type === 'item',
           handleOwnsPointer: false,
           nodeId: id,
           selectedIds: currentSelectedIds,

@@ -13,6 +13,8 @@ import {
   type SceneGraph,
   type SidebarTab,
   type SnapshotCameraData,
+  setSelectionToolbar,
+  showSidebarPanel,
   useEditor,
   useInspectorExpanded,
   useSidebarStore,
@@ -46,10 +48,14 @@ import { useThumbnailAutosave } from '@/lib/use-thumbnail-autosave'
 import { BuildTab } from './build-tab'
 import { EditorNavbar } from './editor-navbar'
 import { CabinetCard, CabinetRunCard, CabinetsPanel, kindLabel } from './kitchen/cabinet-panel'
+import { EditorLoading, setEditorLoading } from './kitchen/editor-loading'
 import { HousePanel } from './kitchen/house-panel'
 import { interiorView, overviewPose } from './kitchen/interior-camera'
+import { ReplacePanel, useReplaceSession } from './kitchen/item-replace'
+import { ItemToolbar, replaceKey } from './kitchen/item-toolbar'
 import { useT } from './kitchen/lang'
 import { LiveQuoteProvider } from './kitchen/live-quote'
+import { installPlacementGuide, PlacementGuide3D, ScreenProbe } from './kitchen/placement-guide'
 import { QuotePanel } from './kitchen/quote-panel'
 import { KitchenCommands } from './kitchen-browser'
 import { useSupplierCatalog } from './market/supplier-catalog'
@@ -103,7 +109,10 @@ function EditorItemsPanel() {
           ],
     [supplied],
   )
-  const { t } = useT()
+  const { lang, t } = useT()
+  const replacing = useReplaceSession()
+  // Replacing a piece: the list becomes things of its kind.
+  if (replacing) return <ReplacePanel catalog={items ?? CATALOG_ITEMS} lang={lang} t={t} />
   return (
     <div className="flex h-full flex-col">
       <p className="shrink-0 px-3 pt-2 text-muted-foreground text-xs">{t('i_notPriced')}</p>
@@ -294,6 +303,19 @@ function SceneEditor({ initialScene, meta: initialMeta }: SceneLoaderProps) {
     })
     return () => useSimpleMode.setState({ nodeName: null })
   }, [i18n, catalogVersion, t])
+  // Furniture: wall rules while it is carried, our bar over it once it is down, Q to replace.
+  useEffect(() => {
+    const removeGuide = installPlacementGuide()
+    const removeToolbar = setSelectionToolbar((node) =>
+      node.type === 'item' ? <ItemToolbar node={node} t={t} /> : null,
+    )
+    window.addEventListener('keydown', replaceKey)
+    return () => {
+      removeGuide()
+      removeToolbar()
+      window.removeEventListener('keydown', replaceKey)
+    }
+  }, [t])
   // A tab that the other mode does not have would leave the panel empty.
   useEffect(() => {
     const { activeSidebarPanel, setActiveSidebarPanel } = useEditor.getState()
@@ -332,6 +354,12 @@ function SceneEditor({ initialScene, meta: initialMeta }: SceneLoaderProps) {
   const [saveError, setSaveError] = useState<string | null>(null)
 
   const lightPreview = isLightPreviewQuery(searchParams)
+  // A project made for one purpose (tracing a floor plan) opens on the panel for it.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only as the project opens
+  useEffect(() => {
+    const panel = searchParams.get('panel')
+    if (panel && sidebarTabs.some((tab) => tab.id === panel)) showSidebarPanel(panel)
+  }, [])
 
   // The editor opens on the site's saved view; a project without one opens on its rooms instead of
   // the whole building site.
@@ -552,6 +580,8 @@ function SceneEditor({ initialScene, meta: initialMeta }: SceneLoaderProps) {
         <Editor
           disablePostFx={lightPreview}
           layoutVersion="v2"
+          loadingSlot={<EditorLoading t={t} />}
+          onLoaderChange={setEditorLoading}
           nodePanels={simple ? SIMPLE_PANELS : undefined}
           navbarSlot={<EditorNavbar name={meta.name} onRename={handleRename} sceneId={meta.id} />}
           onLoad={handleLoad}
@@ -560,6 +590,12 @@ function SceneEditor({ initialScene, meta: initialMeta }: SceneLoaderProps) {
           projectId={meta.projectId ?? 'default'}
           projectName={meta.name}
           sidebarTabs={sidebarTabs}
+          viewerSceneSlot={
+            <>
+              <PlacementGuide3D t={t} />
+              <ScreenProbe />
+            </>
+          }
           viewerToolbarLeft={<EditorViewerToolbarLeft />}
           viewerToolbarRight={<EditorViewerToolbarRight />}
         />

@@ -67,9 +67,17 @@ export async function session(browser, name, options = {}) {
   }
 }
 
+/** The first page with every start shown: the plans are folded away under the three main ones. */
+export async function allStarts(page, base) {
+  await page.goto(base, { waitUntil: 'networkidle' })
+  await page.locator('[data-testid=more-starts]').evaluate((details) => {
+    details.open = true
+  })
+}
+
 /** A flat from one of the plans on the first page, opened in the editor. Returns the project id. */
 export async function newHome(page, base, plan = 'euro2') {
-  await page.goto(base, { waitUntil: 'networkidle' })
+  await allStarts(page, base)
   await page.locator(`[data-start=${plan}]`).click()
   await page.waitForSelector('[data-testid=plan-preview] svg')
   await page.locator('dialog[open] button', { hasText: '创建' }).click()
@@ -79,10 +87,26 @@ export async function newHome(page, base, plan = 'euro2') {
 /** A kitchen from the wizard as it stands, opened in the editor. Returns the project id. */
 export async function newKitchen(page, base) {
   await page.goto(base, { waitUntil: 'networkidle' })
-  await page.locator('[data-start=kitchen]').click()
+  await page.locator('[data-task=kitchen]').click()
   await page.waitForSelector('[data-testid=kitchen-preview]')
   await page.getByRole('button', { name: '创建' }).click()
   return opened(page)
+}
+
+/** An empty project to draw a plan into ("draw from a floor plan"), opened in the editor. Returns its id. */
+export async function newDrawing(page, base) {
+  await page.goto(base, { waitUntil: 'networkidle' })
+  await page.locator('[data-task=plan]').click()
+  await page.waitForURL(/\/project\//, { timeout: 90_000 })
+  await page.waitForSelector('[data-surface=icon-rail]', { timeout: 90_000 })
+  await sleep(6000)
+  return new URL(page.url()).pathname.split('/').pop()
+}
+
+/** The floor plan panel, open. Clicking its tab while it is open would fold it away. */
+export async function housePanel(page) {
+  if ((await page.locator('[data-testid=cad-file]').count()) > 0) return
+  await page.locator('[data-surface=icon-rail] button', { hasText: '户型' }).click()
 }
 
 async function opened(page) {

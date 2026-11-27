@@ -45,6 +45,7 @@ import { playBlockedQuickActionFeedback } from '../../lib/quick-action-feedback'
 import { collectQuickActionNodeScope } from '../../lib/quick-action-nodes'
 import { deleteSelectedSeparator } from '../../lib/room-structure-commands'
 import { captureElementActionOrigin, completeElementAction } from '../../lib/room-zone-routing'
+import { getSelectionToolbar } from '../../lib/selection-toolbar'
 import { emitDeleteSFX, sfxEmitter } from '../../lib/sfx-bus'
 import { cn } from '../../lib/utils'
 import useEditor from '../../store/use-editor'
@@ -625,6 +626,8 @@ export function FloatingActionMenu() {
     [node, reducedMotion, setSelection],
   )
 
+  const hostToolbar = node ? (getSelectionToolbar()?.(node as AnyNode) ?? null) : null
+
   if (
     !(selectedId && node && isValidType && !isFloorplanHovered && mode !== 'delete') ||
     // A footprint's floor has one control, its height handle; no pill.
@@ -651,7 +654,8 @@ export function FloatingActionMenu() {
             ref={menuScaleRef}
             style={{ transformOrigin: 'center center' }}
           >
-            {menuVisibility.actions ? (
+            {menuVisibility.actions && hostToolbar ? hostToolbar : null}
+            {menuVisibility.actions && !hostToolbar ? (
               <NodeActionMenu
                 onFind={
                   node &&

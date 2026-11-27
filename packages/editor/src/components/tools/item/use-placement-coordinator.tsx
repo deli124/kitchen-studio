@@ -51,6 +51,7 @@ import {
   publishPlacementSurface,
 } from '../../../lib/active-placement-surface'
 import { EDITOR_LAYER } from '../../../lib/constants'
+import { type FloorFootprint, getFloorPlacementAdvisor } from '../../../lib/floor-placement-advisor'
 import { isFreshPlacementMetadata } from '../../../lib/placement-metadata'
 import { createMovementSfxTick } from '../../../lib/sfx/movement-tick'
 import { sfxEmitter } from '../../../lib/sfx-bus'
@@ -66,6 +67,7 @@ import {
 } from '../../../lib/world-grid-snap'
 import useAlignmentGuides from '../../../store/use-alignment-guides'
 import useEditor, {
+  getActiveSnappingMode,
   isAlignmentGuideActive,
   isGridSnapActive,
   isMagneticSnapActive,
@@ -542,7 +544,37 @@ export function usePlacementCoordinator(config: PlacementCoordinatorConfig): Rea
     const updateSurfaceNode: typeof writeSurfaceNode = (...args) =>
       pausedDraftWrite(() => writeSurfaceNode(...args))
 
-    const validators = { canPlaceOnFloor, canPlaceOnWall, canPlaceOnCeiling }
+    // Floor furniture: the host may refuse a spot the spatial grid allows (cutting into a wall)
+    // and pull the piece onto a wall it nears. Only plain floor placement is advised.
+    const advisor = getFloorPlacementAdvisor()
+    const floorFootprint = (position: readonly number[]): FloorFootprint | null => {
+      const draft = draftNode.current
+      const levelId = useViewer.getState().selection.levelId
+      if (!(advisor && draft && levelId) || asset.attachTo) return null
+      if (placementState.current.surface !== 'floor') return null
+      const [width, , depth] = getScaledDimensions(draft)
+      const rotationY = cursorGroupRef.current?.rotation.y ?? draft.rotation[1] ?? 0
+      return {
+        itemId: draft.id,
+        levelId,
+        x: position[0]!,
+        z: position[2]!,
+        rotationY,
+        width,
+        depth,
+      }
+    }
+    let advisorBlock: string | null = null
+    const validators = {
+      canPlaceOnFloor: (...args: Parameters<typeof canPlaceOnFloor>) => {
+        const result = canPlaceOnFloor(...args)
+        const footprint = floorFootprint(args[1])
+        advisorBlock = footprint ? (advisor?.block?.(footprint) ?? null) : null
+        return advisorBlock ? { ...result, valid: false } : result
+      },
+      canPlaceOnWall,
+      canPlaceOnCeiling,
+    }
 
     // Lazily-gathered alignment candidates — the corner anchors of every
     // OTHER floor-placed node, excluding the draft. Computed on the first
@@ -731,6 +763,11 @@ export function usePlacementCoordinator(config: PlacementCoordinatorConfig): Rea
         }
       }
       const placeable = !feedback.reason && (altFreeRef.current || fits)
+      const footprint = floorFootprint(gridPosition.current.toArray())
+      advisor?.report?.(footprint, {
+        placeable,
+        reason: placeable ? null : (feedback.reason ?? advisorBlock ?? 'overlap'),
+      })
       const color = placeable ? 0x22_c5_5e : 0xef_44_44 // green-500 : red-500
       edgeMaterial.color.setHex(color)
       basePlaneMaterial.color.setHex(color)
@@ -1223,6 +1260,10 @@ export function usePlacementCoordinator(config: PlacementCoordinatorConfig): Rea
         result.gridPosition[1],
         result.gridPosition[2] + alignZ,
       ]
+      // Onto a wall it nears, in every snapping mode but Off.
+      const wallSnapFootprint = getActiveSnappingMode() !== 'off' ? floorFootprint(gridPos) : null
+      const wallSnap = wallSnapFootprint ? advisor?.snap?.(wallSnapFootprint) : null
+      if (wallSnap) gridPos = [gridPos[0] + wallSnap[0], gridPos[1], gridPos[2] + wallSnap[1]]
       frozenSupportSlabIdRef.current = undefined
       if (draft && pointed?.sourceNodeId) {
         const effectiveNode = {
@@ -2828,6 +2869,7 @@ export function usePlacementCoordinator(config: PlacementCoordinatorConfig): Rea
     return () => {
       tearingDown = true
       feedback.clear()
+      advisor?.report?.(null, null)
       if (dragMode) window.removeEventListener('pointerup', onReleaseCommit)
       window.removeEventListener('pointerup', onPointerUpCapture, true)
       window.removeEventListener('click', onClickCapture, true)
