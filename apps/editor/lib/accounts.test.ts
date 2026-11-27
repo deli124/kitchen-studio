@@ -10,18 +10,22 @@ import {
   createInvite,
   createShop,
   endAllSessions,
+  extendTrial,
   findInvite,
   INVITE_MS,
   issueSession,
   normalizeLogin,
   passwordProblem,
   readAccounts,
+  readOnly,
   readSession,
   SESSION_SECONDS,
   setAdminPassword,
   setShopSuspended,
   shopDataDir,
   signIn,
+  TRIAL_DAYS,
+  trialEnded,
   type User,
 } from './accounts'
 
@@ -224,4 +228,46 @@ test('a lock left by a dead process does not last, and changes are not lost', ()
     }),
   ).toThrow('x')
   expect(createShop('after').name).toBe('after')
+})
+
+describe('trials', () => {
+  const DAY = 24 * 60 * 60 * 1000
+  const now = Date.UTC(2026, 10, 27)
+
+  test('a new shop has thirty days; a crew or a supplier has no trial', () => {
+    const shop = createShop('A', now)
+    expect(new Date(shop.trialEndsAt!).getTime()).toBe(now + TRIAL_DAYS * DAY)
+    expect(trialEnded(shop, now + TRIAL_DAYS * DAY - 1)).toBe(false)
+    expect(trialEnded(shop, now + TRIAL_DAYS * DAY)).toBe(true)
+    expect(createShop('Crew', now, 'crew').trialEndsAt).toBeUndefined()
+  })
+
+  test('a shop from before trials never ends', () => {
+    const shop = createShop('Old', now)
+    changeAccounts((accounts) => {
+      delete accounts.shops.find((s) => s.id === shop.id)!.trialEndsAt
+    })
+    const stored = readAccounts().shops.find((s) => s.id === shop.id)!
+    expect(trialEnded(stored, now + 10_000 * DAY)).toBe(false)
+    expect(extendTrial(shop.id, now)).toBe('unlimited')
+  })
+
+  test('extending counts from the end, or from today once it has passed', () => {
+    const shop = createShop('A', now)
+    expect(extendTrial(shop.id, now)).toBe(new Date(now + 60 * DAY).toISOString())
+    const late = now + 100 * DAY
+    expect(extendTrial(shop.id, late)).toBe(new Date(late + 30 * DAY).toISOString())
+    expect(extendTrial('nosuchshop00', now)).toBe('missing')
+  })
+
+  test('only the people of a shop whose trial is over are held to looking', () => {
+    const shop = createShop('A', now - 40 * DAY)
+    const owner = join_(shop.id, 'o@a.kz')
+    const stored = readAccounts().shops.find((s) => s.id === shop.id)!
+    expect(readOnly({ user: owner, shop: stored }, now)).toBe(true)
+    expect(readOnly({ user: { ...owner, role: 'admin' }, shop: stored }, now)).toBe(false)
+    expect(readOnly({ user: owner, shop: { ...stored, kind: 'crew' } }, now)).toBe(false)
+    extendTrial(shop.id, now)
+    expect(readOnly({ user: owner, shop: readAccounts().shops[0]! }, now)).toBe(false)
+  })
 })

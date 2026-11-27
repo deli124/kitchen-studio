@@ -23,7 +23,7 @@ const PORT = 3999
 const BASE = `http://127.0.0.1:${PORT}`
 process.env.PASCAL_DATA_DIR = data
 process.env.KS_ACCOUNTS = '1'
-const { createInvite, createShop, readAccounts, setShopSuspended } = await import(
+const { changeAccounts, createInvite, createShop, readAccounts, setShopSuspended } = await import(
   '../apps/editor/lib/accounts'
 )
 
@@ -1005,6 +1005,323 @@ try {
     'and the shop sees who reset it',
     /Root/.test(await (await call(ownerC2, 'GET', '/team')).text()),
   )
+
+  // ── What broke, how far shops get, what people wrote: written by anyone allowed, read by the administrator ──
+  const diag = (shopId: string | null, name: string) =>
+    join(data, ...(shopId ? ['shops', shopId] : []), 'diagnostics', `${name}.json`)
+  const keptIn = <T>(shopId: string | null, name: string): T => {
+    try {
+      return JSON.parse(readFileSync(diag(shopId, name), 'utf8')) as T
+    } catch {
+      return [] as T
+    }
+  }
+  type Kept = { page: string; message: string; stack: string; browser: string }
+  const report = (who: Who, path: string, extra: Record<string, unknown> = {}, at = '10.3.0.1') =>
+    call(
+      who,
+      'POST',
+      '/api/diag/error',
+      { kind: 'error', message: 'TypeError: boom', path, ...extra },
+      {
+        'x-forwarded-for': at,
+        'user-agent':
+          'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1',
+      },
+    )
+  check(
+    'a customer page reports what broke, with nobody signed in',
+    (
+      await report(NOBODY, `/p/${tokenOf(two)}?utm=secret`, {
+        message: 'TypeError: phone +7 701 234 56 78 of ivan@mail.kz failed',
+        stack: `at f (${BASE}/_next/static/a.js:1:2)`,
+      })
+    ).status === 204,
+  )
+  const fromCustomer = keptIn<Kept[]>(a.id, 'errors').at(-1)
+  check(
+    'it lands with the shop the link belongs to, without the link, the query or personal details',
+    fromCustomer?.page === '/p/…' &&
+      !JSON.stringify(keptIn(a.id, 'errors')).includes(tokenOf(two)) &&
+      !/utm|701|ivan@|127\.0\.0\.1/.test(JSON.stringify(fromCustomer)) &&
+      fromCustomer.browser === 'Safari 17 · iOS',
+    fromCustomer,
+  )
+  check(
+    'a signed-in page reports too',
+    (await report(ownerA, `/project/${id}?tab=1`)).status === 204,
+  )
+  check(
+    'into its own shop, the path without its query',
+    keptIn<Kept[]>(a.id, 'errors').at(-1)?.page === `/project/${id}`,
+  )
+  check(
+    'a report lands with whoever is signed in, not with the shop a path names',
+    (await report(ownerB, `/p/${tokenOf(two)}`, { message: 'from B' })).status === 204 &&
+      keptIn<Kept[]>(b.id, 'errors').some((e) => e.message === 'from B') &&
+      !keptIn<Kept[]>(a.id, 'errors').some((e) => e.message === 'from B'),
+  )
+  check(
+    'a page nobody is signed in to and no shop owns goes to the root list',
+    (await report(NOBODY, '/login', { message: 'from login' }, '10.3.0.2')).status === 204 &&
+      keptIn<Kept[]>(null, 'errors').some((e) => e.message === 'from login'),
+  )
+  for (const [what, body, headers, status] of [
+    [
+      'from another site',
+      { kind: 'error', message: 'x', path: '/' },
+      { origin: 'https://evil.example' },
+      403,
+    ],
+    ['of an unknown kind', { kind: 'other', message: 'x', path: '/' }, {}, 400],
+    ['too large', { kind: 'error', message: 'x', path: '/', stack: 'y'.repeat(20_000) }, {}, 400],
+    ['without a body', undefined, {}, 400],
+  ] as const)
+    check(
+      `an error report ${what} is refused`,
+      (
+        await call(NOBODY, 'POST', '/api/diag/error', body, {
+          'x-forwarded-for': '10.3.0.3',
+          ...headers,
+        })
+      ).status === status,
+    )
+  const flood: number[] = []
+  for (let i = 0; i < 40; i++)
+    flood.push((await report(NOBODY, '/', { message: `loop ${i}` }, '10.3.0.9')).status)
+  check(
+    'a page failing in a loop is cut off',
+    flood.filter((code) => code === 204).length === 30 && flood.at(-1) === 429,
+    flood.join(),
+  )
+
+  type Days = Record<string, Record<string, number>>
+  const counted = (shopId: string) =>
+    Object.values(keptIn<Days>(shopId, 'steps')).reduce(
+      (sum, day) => {
+        for (const [step, n] of Object.entries(day)) sum[step] = (sum[step] ?? 0) + n
+        return sum
+      },
+      {} as Record<string, number>,
+    )
+  const stepsA = counted(a.id)
+  check(
+    'the server counts projects, plans and proposals where it does them',
+    stepsA.project! >= 1 && stepsA.plan! >= 2 && stepsA.proposal! >= 2 && !stepsA.sent,
+    stepsA,
+  )
+  check(
+    'the browser says when a link is sent',
+    (await call(staffA, 'POST', '/api/diag/step', { step: 'sent' })).status === 204 &&
+      counted(a.id).sent === 1,
+  )
+  for (const step of ['project', 'proposal', 'nonsense'])
+    check(
+      `the browser cannot claim ${step}`,
+      (await call(ownerA, 'POST', '/api/diag/step', { step })).status === 400,
+    )
+  check(
+    'a stranger counts nothing',
+    (await call(NOBODY, 'POST', '/api/diag/step', { step: 'sent' })).status === 401,
+  )
+  check(
+    'nor another site',
+    (
+      await call(
+        ownerA,
+        'POST',
+        '/api/diag/step',
+        { step: 'sent' },
+        { origin: 'https://evil.example' },
+      )
+    ).status === 403 && counted(a.id).sent === 1,
+  )
+
+  type Note = { who: string; text: string; page: string }
+  check(
+    'staff write to the administrator',
+    (
+      await call(staffA, 'POST', '/api/diag/feedback', {
+        text: 'Нужен экспорт в PDF',
+        path: `/project/${id}?x=1`,
+      })
+    ).status === 204,
+  )
+  const note = keptIn<Note[]>(a.id, 'feedback').at(-1)
+  check(
+    'kept with who wrote it and the page without its query',
+    note?.who === 'Staff A' &&
+      note.text === 'Нужен экспорт в PDF' &&
+      note.page === `/project/${id}`,
+    note,
+  )
+  for (const [what, who, body, headers, status] of [
+    ['a stranger', NOBODY, { text: 'hi' }, {}, 401],
+    ['another site', ownerA, { text: 'hi' }, { origin: 'https://evil.example' }, 403],
+    ['empty', ownerA, { text: '   ' }, {}, 400],
+    ['too long', ownerA, { text: 'x'.repeat(1001) }, {}, 400],
+  ] as const)
+    check(
+      `feedback from ${what} is refused`,
+      (await call(who, 'POST', '/api/diag/feedback', body, headers)).status === status,
+    )
+  const notes: number[] = []
+  for (let i = 0; i < 7; i++)
+    notes.push((await call(ownerB, 'POST', '/api/diag/feedback', { text: `note ${i}` })).status)
+  check(
+    'feedback is a word now and then, not a chat',
+    notes.at(-1) === 429 && notes[5] === 204,
+    notes.join(),
+  )
+
+  const adminPage = await (await call(admin, 'GET', '/admin')).text()
+  check(
+    'the administrator sees errors, steps and feedback of every shop',
+    /data-testid="errors-table"/.test(adminPage) &&
+      /data-testid="steps-table"/.test(adminPage) &&
+      adminPage.includes('Нужен экспорт в PDF') &&
+      adminPage.includes('from login') &&
+      adminPage.includes('Shop A'),
+  )
+  check(
+    'and nothing of a shop’s designs or customers there',
+    !secretsOf(adminPage) && !adminPage.includes(tokenOf(two)),
+  )
+  for (const who of [ownerA, staffA, ownerB, NOBODY]) {
+    const response = await call(who, 'GET', '/admin')
+    check(
+      'nobody else sees them',
+      response.status >= 300 && !(await response.text()).includes('Нужен экспорт'),
+      response.status,
+    )
+  }
+
+  // ── A trial that ends: the shop's people still look, nobody changes anything until it is extended ──
+  const shopCId = shopC.shopId!
+  const trialOf = (shopId: string) => readAccounts().shops.find((s) => s.id === shopId)?.trialEndsAt
+  const DAY = 24 * 60 * 60 * 1000
+  const endsIn = (shopId: string) => (new Date(trialOf(shopId) ?? 0).getTime() - Date.now()) / DAY
+  check(
+    'a new shop has thirty days',
+    endsIn(shopCId) > 29.9 && endsIn(shopCId) <= 30,
+    trialOf(shopCId),
+  )
+  const cMade = await call(ownerC2, 'POST', '/api/scenes', { name: 'Kitchen of C', graph })
+  const cId = ((await cMade.json()) as { id: string }).id
+  const cOptions = await (await call(ownerC2, 'GET', `/api/kitchen/options/${cId}`)).json()
+  changeAccounts((accounts) => {
+    accounts.shops.find((s) => s.id === shopCId)!.trialEndsAt = new Date(
+      Date.now() - DAY,
+    ).toISOString()
+  })
+  for (const [who, name] of [
+    [ownerC2, 'owner'],
+    [staffC, 'staff'],
+  ] as const) {
+    for (const path of ['/', '/projects', '/orders', `/project/${cId}`, `/quote/${cId}`])
+      check(
+        `after the trial the ${name} still opens ${path}`,
+        (await call(who, 'GET', path)).status === 200,
+      )
+    check(
+      `and reads the project (${name})`,
+      (await call(who, 'GET', `/api/scenes/${cId}`)).status === 200 &&
+        (await call(who, 'GET', `/api/kitchen/options/${cId}`)).status === 200 &&
+        (await call(who, 'GET', '/api/kitchen/prices')).status === 200,
+    )
+    check(
+      `the page says why and whom to ask (${name})`,
+      /data-testid="trial-notice"/.test(await (await call(who, 'GET', '/')).text()),
+    )
+    for (const [method, path, body] of [
+      ['POST', '/api/scenes', { name: 'New of C', graph }],
+      ['PUT', `/api/scenes/${cId}`, { name: 'Kitchen of C', graph }],
+      ['PATCH', `/api/scenes/${cId}`, { name: 'Renamed' }],
+      ['DELETE', `/api/scenes/${cId}`, undefined],
+      ['POST', `/api/scenes/${cId}/thumbnail`, new Uint8Array([1, 2, 3])],
+      ['PUT', `/api/kitchen/options/${cId}`, cOptions],
+      ['PATCH', `/api/kitchen/options/${cId}`, { status: 'measured' }],
+      ['PUT', '/api/kitchen/prices', book],
+      ['PUT', '/api/kitchen/finishes', { hidden: [] }],
+      ['POST', `/api/kitchen/proposals/${cId}`, {}],
+      ['POST', `/api/kitchen/renders/${cId}`, new Uint8Array([0xff, 0xd8, 0xff])],
+      ['POST', '/api/kitchen/plans', new Uint8Array([0xff, 0xd8, 0xff])],
+      ['POST', '/api/kitchen/assets', {}],
+      ['POST', `/api/kitchen/ar/${cId}`, glb()],
+      ['POST', '/api/team', { action: 'add', login: 'carl', role: 'staff' }],
+    ] as const) {
+      const response = await call(who, method, path, body)
+      const answer = await response.text()
+      check(
+        `after the trial the ${name} cannot ${method} ${path}`,
+        response.status === 403 &&
+          (answer.includes('trial_ended') || (name === 'staff' && path === '/api/team')),
+        `${response.status} ${answer.slice(0, 60)}`,
+      )
+    }
+    check(
+      `but may still write to the administrator (${name})`,
+      (await call(who, 'POST', '/api/diag/feedback', { text: `extend please, ${name}` })).status ===
+        204,
+    )
+  }
+  check(
+    'nothing of C changed',
+    (await (await call(ownerC2, 'GET', `/api/scenes/${cId}`)).json()).name === 'Kitchen of C' &&
+      !readAccounts().users.some((u) => u.email === 'carl'),
+  )
+  for (const [name, who, status] of [
+    ['its owner', ownerC2, 403],
+    ['its staff', staffC, 403],
+    ['another shop', ownerA, 403],
+    ['a stranger', NOBODY, 401],
+  ] as const)
+    check(
+      `${name} cannot extend the trial`,
+      (await call(who, 'POST', '/api/admin', { action: 'extend', shopId: shopCId })).status ===
+        status && endsIn(shopCId) < 0,
+    )
+  check(
+    'the administrator sees when it ended, and how to extend it',
+    /data-testid="extend-trial"/.test(await (await call(admin, 'GET', '/admin')).text()),
+  )
+  const extended = await call(admin, 'POST', '/api/admin', { action: 'extend', shopId: shopCId })
+  check(
+    'only the administrator extends it, by thirty days from today',
+    extended.status === 200 && endsIn(shopCId) > 29.9 && endsIn(shopCId) <= 30,
+    trialOf(shopCId),
+  )
+  check(
+    'and the shop works again at once',
+    (await call(ownerC2, 'PATCH', `/api/scenes/${cId}`, { name: 'Kitchen of C again' })).status ===
+      200 && !/data-testid="trial-notice"/.test(await (await call(ownerC2, 'GET', '/')).text()),
+  )
+  check(
+    'no shop to extend',
+    (await call(admin, 'POST', '/api/admin', { action: 'extend', shopId: 'nosuchshop00' }))
+      .status === 404,
+  )
+  changeAccounts((accounts) => {
+    delete accounts.shops.find((s) => s.id === b.id)!.trialEndsAt
+  })
+  check(
+    'a shop from before trials is never locked, and has nothing to extend',
+    (await call(ownerB, 'PUT', '/api/kitchen/finishes', { hidden: [] })).status === 200 &&
+      (await call(admin, 'POST', '/api/admin', { action: 'extend', shopId: b.id })).status === 400,
+  )
+  const adminShop = readAccounts().users.find((u) => u.email === 'root@x.kz')!.shopId!
+  changeAccounts((accounts) => {
+    accounts.shops.find((s) => s.id === adminShop)!.trialEndsAt = new Date(
+      Date.now() - DAY,
+    ).toISOString()
+  })
+  check(
+    'an administrator is never held to a trial',
+    (await call(admin, 'PUT', '/api/kitchen/finishes', { hidden: [] })).status === 200,
+  )
+  changeAccounts((accounts) => {
+    delete accounts.shops.find((s) => s.id === adminShop)!.trialEndsAt
+  })
 
   // Team across shops, joining twice, guessing.
   const memberA = readAccounts().users.find((u) => u.email === 'staff@a.kz')!

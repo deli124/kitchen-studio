@@ -62,6 +62,14 @@ test('public embed pages pass on a password-gated host without a session', () =>
   expect(gateRequest(request('/embed-other/abc'))?.status).toBe(307)
 })
 
+test('the terms, the privacy note and error reports need nobody signed in', () => {
+  process.env.PASCAL_ADMIN_PASSWORD = 'secret'
+  for (const path of ['/terms', '/privacy', '/api/diag/error'])
+    expect([path, gateRequest(request(path))]).toEqual([path, null])
+  for (const path of ['/api/diag/feedback', '/api/diag/step', '/terms/x'])
+    expect([path, gateRequest(request(path))?.status]).not.toEqual([path, undefined])
+})
+
 test('login, setup, health and the scene API are never gated here', () => {
   delete process.env.PASCAL_ADMIN_PASSWORD
   for (const path of ['/login', '/setup', '/api/health', '/api/scenes', '/api/artifacts/abc']) {

@@ -16,6 +16,7 @@ import {
 import { getCatalogMaterialById, getMaterialSwatch } from '@pascal-app/core'
 import { Copy, ExternalLink, Film, MessageCircle, Send, Undo2 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
+import { reportStep } from '@/lib/diag-client'
 import { recordTour } from '@/lib/tour-video'
 import { useT } from './lang'
 import { isPanorama } from './pano-viewer'
@@ -291,7 +292,13 @@ export function Proposals(props: {
             {live && (
               <div className="flex flex-wrap gap-1.5">
                 {index === 0 && (
-                  <a className={BUTTON} href={whatsapp(row)} rel="noreferrer" target="_blank">
+                  <a
+                    className={BUTTON}
+                    href={whatsapp(row)}
+                    onClick={() => reportStep('sent')}
+                    rel="noreferrer"
+                    target="_blank"
+                  >
                     <MessageCircle className="h-3.5 w-3.5" /> {t('sendWhatsapp')}
                   </a>
                 )}
@@ -299,6 +306,7 @@ export function Proposals(props: {
                   className={BUTTON}
                   onClick={() =>
                     void navigator.clipboard.writeText(row.url).then(() => {
+                      reportStep('sent')
                       setCopied(row.version)
                       setTimeout(() => setCopied(0), 2500)
                     })

@@ -1,8 +1,9 @@
 import { formatDate } from '@kitchen/quote/messages'
 import { notFound } from 'next/navigation'
 import { AdminPanel } from '@/components/kitchen/account-forms'
+import { DiagnosticsAdmin } from '@/components/kitchen/diagnostics-admin'
 import { PartnersAdmin } from '@/components/market/partners-admin'
-import { kindOf, readAccounts } from '@/lib/accounts'
+import { accountsEnabled, kindOf, readAccounts, trialEnded } from '@/lib/accounts'
 import { serverT } from '@/lib/kitchen-server-lang'
 import { listPartners, publicPartner } from '@/lib/market'
 import { currentSession } from '@/lib/shop-context'
@@ -11,6 +12,14 @@ export const dynamic = 'force-dynamic'
 
 export default async function AdminPage() {
   const [{ lang, t }, session] = await Promise.all([serverT(), currentSession()])
+  // Without accounts whoever runs the computer is the administrator; there are no shops to manage.
+  if (!accountsEnabled())
+    return (
+      <div className="mx-auto max-w-4xl">
+        <h1 className="mb-6 font-semibold text-lg">{t('b_health')}</h1>
+        <DiagnosticsAdmin accounts={false} lang={lang} />
+      </div>
+    )
   if (session?.user.role !== 'admin') notFound()
   const accounts = readAccounts()
   const partners = await listPartners()
@@ -35,6 +44,9 @@ export default async function AdminPage() {
                 login: u.email,
                 lastLogin: u.lastLoginAt ? formatDate(lang, new Date(u.lastLoginAt)) : null,
               })),
+            trial: shop.trialEndsAt
+              ? { ends: formatDate(lang, new Date(shop.trialEndsAt)), over: trialEnded(shop) }
+              : null,
           }))}
       />
       <PartnersAdmin
@@ -49,6 +61,7 @@ export default async function AdminPage() {
                 ?.email ?? null,
           }))}
       />
+      <DiagnosticsAdmin accounts lang={lang} />
     </div>
   )
 }

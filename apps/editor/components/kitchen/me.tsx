@@ -11,6 +11,10 @@ export type Me = {
   admin: boolean
   name: string
   shop: string
+  /** When the shop's trial ends; null when it has none (or for an administrator). */
+  trialEnds: string | null
+  /** The trial is over: everything can be looked at, nothing changed. */
+  readOnly: boolean
 }
 /** Without accounts the person at the computer is the owner. */
 const MeContext = createContext<Me>({
@@ -19,6 +23,8 @@ const MeContext = createContext<Me>({
   admin: false,
   name: '',
   shop: '',
+  trialEnds: null,
+  readOnly: false,
 })
 
 export function MeProvider({ me, children }: { me: Me; children: ReactNode }) {

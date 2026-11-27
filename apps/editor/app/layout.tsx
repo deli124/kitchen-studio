@@ -3,9 +3,10 @@ import type { Metadata } from 'next'
 import { Noto_Sans } from 'next/font/google'
 import localFont from 'next/font/local'
 import { headers } from 'next/headers'
+import { ErrorReports } from '@/components/error-reports'
 import { LangProvider } from '@/components/kitchen/lang'
 import { type Me, MeProvider } from '@/components/kitchen/me'
-import { accountsEnabled } from '@/lib/accounts'
+import { accountsEnabled, readOnly } from '@/lib/accounts'
 import { registerDevLocales } from '@/lib/dev-locales'
 import { editorLocale } from '@/lib/kitchen-lang'
 import { serverT } from '@/lib/kitchen-server-lang'
@@ -55,8 +56,19 @@ export default async function RootLayout({
         admin: session?.user.role === 'admin',
         name: session?.user.name ?? '',
         shop: session?.shop.name ?? '',
+        trialEnds:
+          session && session.user.role !== 'admin' ? (session.shop.trialEndsAt ?? null) : null,
+        readOnly: session ? readOnly(session) : false,
       }
-    : { accounts: false, role: 'owner', admin: false, name: '', shop: '' }
+    : {
+        accounts: false,
+        role: 'owner',
+        admin: false,
+        name: '',
+        shop: '',
+        trialEnds: null,
+        readOnly: false,
+      }
   const requested = (await headers()).get(PASCAL_LOCALE_HEADER)
   const locale = requested ? resolveUiLocale(requested) : editorLocale(lang)
 
@@ -66,6 +78,7 @@ export default async function RootLayout({
       lang={locale}
     >
       <body className="font-sans">
+        <ErrorReports />
         <LangProvider lang={lang}>
           <MeProvider me={me}>{children}</MeProvider>
         </LangProvider>

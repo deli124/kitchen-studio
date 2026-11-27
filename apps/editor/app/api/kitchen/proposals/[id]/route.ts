@@ -1,7 +1,9 @@
 import { ProposalSchema } from '@kitchen/quote/proposal'
 import type { NextRequest } from 'next/server'
 import { z } from 'zod'
+import { accountsEnabled, requestSession } from '@/lib/accounts'
 import { audit } from '@/lib/audit'
+import { countStep } from '@/lib/diagnostics'
 import { PROJECT_ID, readOptions, writeOrder } from '@/lib/kitchen-store'
 import {
   createProposal,
@@ -62,6 +64,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
     ...(status === 'new' || status === 'measured' ? { status: 'quoted' as const } : {}),
   })
   await audit('proposal_sent', `${scene.name} · v${result.version}`)
+  await countStep(accountsEnabled() ? requestSession(request) : null, 'proposal')
   return sceneApiJson(request, withLinks(request, await listProposals(id)))
 }
 

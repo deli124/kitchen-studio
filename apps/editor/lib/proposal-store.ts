@@ -253,6 +253,14 @@ async function find(token: string): Promise<Found | null> {
   return { shop: accountsEnabled() ? shop : null, dir, kitchenDir, stored, project }
 }
 
+/** Whose customer page a link is, for counting what breaks there; the link itself is not kept. */
+export async function proposalShop(token: string): Promise<string | null> {
+  if (!accountsEnabled() || !PROPOSAL_TOKEN.test(token)) return null
+  const link = LinkSchema.safeParse(await readJson(linkFile(token)))
+  if (!link.success) return null
+  return readAccounts().shops.some((s) => s.id === link.data.shop) ? link.data.shop : null
+}
+
 const expired = (stored: Stored) =>
   !stored.accepted && new Date(stored.validUntil).getTime() < Date.now()
 

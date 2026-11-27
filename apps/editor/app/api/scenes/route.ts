@@ -1,5 +1,7 @@
 import type { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
+import { accountsEnabled, requestSession } from '@/lib/accounts'
+import { countStep } from '@/lib/diagnostics'
 import { apiGraphSchema } from '@/lib/graph-schema'
 import { guardSceneApiRequest, sceneApiJson, sceneApiPreflight } from '@/lib/scene-api-security'
 import { getSceneOperations } from '@/lib/scene-store-server'
@@ -91,6 +93,7 @@ export async function POST(request: NextRequest) {
       graph: parsed.data.graph as never,
       thumbnailUrl: parsed.data.thumbnailUrl ?? null,
     })
+    await countStep(accountsEnabled() ? requestSession(request) : null, 'project')
     return sceneApiJson(request, meta, {
       status: 201,
       headers: { Location: `/project/${meta.id}` },

@@ -35,15 +35,15 @@ const PER_ADDRESS = 30
 const PER_EMAIL = 8
 const attempts = new Map<string, { count: number; until: number }>()
 
-const addressOf = (request: Request) =>
+export const addressOf = (request: Request) =>
   request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ??
   request.headers.get('x-real-ip') ??
   'local'
 
-function take(key: string, limit: number, now: number): boolean {
+function take(key: string, limit: number, now: number, windowMs = WINDOW_MS): boolean {
   const entry = attempts.get(key)
   if (!entry || entry.until <= now) {
-    attempts.set(key, { count: 1, until: now + WINDOW_MS })
+    attempts.set(key, { count: 1, until: now + windowMs })
     return true
   }
   entry.count++
@@ -89,4 +89,53 @@ export function allowAccountAttempt(request: Request, email: string, now = Date.
   const byAddress = take(`a:${addressOf(request)}`, PER_ADDRESS, now)
   const byEmail = take(`e:${email.trim().toLowerCase()}`, PER_EMAIL, now)
   return byAddress && byEmail
+}
+
+/**
+ * A page that breaks in a loop must not fill the disk: a few reports from one place, more for one
+ * shop, and the shop's own list keeps only the latest anyway.
+ */
+export function allowErrorReport(request: Request, where: string, now = Date.now()): boolean {
+  forgetOld(now)
+  const byAddress = take(`de:${addressOf(request)}`, 30, now, 10 * 60_000)
+  const byShop = take(`ds:${where}`, 100, now, 10 * 60_000)
+  return byAddress && byShop
+}
+
+/** A word to the administrator now and then, not a chat. */
+export function allowFeedback(request: Request, who: string, now = Date.now()): boolean {
+  forgetOld(now)
+  const byAddress = take(`fa:${addressOf(request)}`, 20, now, 60 * 60_000)
+  const byPerson = take(`fp:${who}`, 6, now, 60 * 60_000)
+  return byAddress && byPerson
+}
+
+/** Steps only the browser sees: a shop sends a few links an hour, not hundreds. */
+export function allowStepReport(request: Request, where: string, now = Date.now()): boolean {
+  forgetOld(now)
+  return take(`dt:${where}:${addressOf(request)}`, 120, now, 60 * 60_000)
+}
+
+/** A body read only up to `max` bytes, as JSON; null when it is larger or not JSON. */
+export async function smallJson(request: Request, max: number): Promise<unknown> {
+  if (Number(request.headers.get('content-length') ?? 0) > max) return null
+  const reader = request.body?.getReader()
+  if (!reader) return null
+  const chunks: Uint8Array[] = []
+  let size = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    size += value.byteLength
+    if (size > max) {
+      await reader.cancel().catch(() => {})
+      return null
+    }
+    chunks.push(value)
+  }
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString('utf8'))
+  } catch {
+    return null
+  }
 }

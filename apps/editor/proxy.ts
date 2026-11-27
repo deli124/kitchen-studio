@@ -1,5 +1,5 @@
 import { type NextRequest, NextResponse } from 'next/server'
-import { accountsEnabled, kindOf, requestSession } from '@/lib/accounts'
+import { accountsEnabled, kindOf, readOnly, requestSession } from '@/lib/accounts'
 import { editorLocale, LANG_COOKIE, LANG_HEADER, resolveLang } from '@/lib/kitchen-lang'
 import { resolveAuthMode, sessionPrincipal } from '@/lib/self-host-auth'
 import { PASCAL_LOCALE_HEADER } from '@/lib/ui-locale'
@@ -15,6 +15,11 @@ const OPEN_PATHS = new Set([
   '/api/health',
   '/api/auth/login',
   '/api/auth/logout',
+  // What we keep and on what terms is for anyone to read, before signing in.
+  '/terms',
+  '/privacy',
+  // A customer's page or the login page that breaks has nobody signed in to say so.
+  '/api/diag/error',
 ])
 // A customer with an AR code or a proposal is not signed in; the random token in the address is the key.
 const OPEN_PREFIXES = [
@@ -51,6 +56,9 @@ function gateAccounts(request: Request, url: URL): NextResponse | null {
     // Asking to join is for people who have no account yet; a supplier's pictures are for everyone.
     pathname === '/partners' ||
     pathname === '/api/market/apply' ||
+    pathname === '/terms' ||
+    pathname === '/privacy' ||
+    pathname === '/api/diag/error' ||
     [
       '/join/',
       '/api/auth/',
@@ -88,10 +96,18 @@ function gateAccounts(request: Request, url: URL): NextResponse | null {
     : inside('/settings', '/setup', '/import', '/embed')
       ? false
       : role !== 'staff' || !inside('/prices', '/team', '/api/team')
-  if (allowed) return null
-  if (api) return NextResponse.json({ error: 'forbidden' }, { status: 403 })
-  return NextResponse.redirect(new URL('/', request.url))
+  if (!allowed) {
+    if (api) return NextResponse.json({ error: 'forbidden' }, { status: 403 })
+    return NextResponse.redirect(new URL('/', request.url))
+  }
+  // A trial that is over leaves everything to look at and nothing to change. Saying what broke
+  // or asking for more time still has to work.
+  if (readOnly(session) && !LOOKING.has(request.method) && !inside('/api/diag'))
+    return NextResponse.json({ error: 'trial_ended' }, { status: 403 })
+  return null
 }
+
+const LOOKING = new Set(['GET', 'HEAD', 'OPTIONS'])
 
 export function gateRequest(request: Request): NextResponse | null {
   const url = new URL(request.url)

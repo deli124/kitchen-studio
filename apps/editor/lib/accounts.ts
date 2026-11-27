@@ -27,8 +27,29 @@ export type Shop = {
   suspended: boolean
   /** Left out for a shop, which is what every account was before partners could join. */
   kind?: ShopKind
+  /**
+   * After this moment the shop's people may look but not change anything. Left out it never ends:
+   * shops made before there were trials must not be locked out by an update.
+   */
+  trialEndsAt?: string
 }
 export const kindOf = (shop: Pick<Shop, 'kind'>): ShopKind => shop.kind ?? 'shop'
+
+export const TRIAL_DAYS = 30
+const DAY_MS = 24 * 60 * 60 * 1000
+
+export function trialEnded(shop: Pick<Shop, 'trialEndsAt'>, now = Date.now()): boolean {
+  return !!shop.trialEndsAt && new Date(shop.trialEndsAt).getTime() <= now
+}
+
+/** Signed in, but only to look: a shop whose trial is over. An administrator is never held to one. */
+export function readOnly(session: Session, now = Date.now()): boolean {
+  return (
+    session.user.role !== 'admin' &&
+    kindOf(session.shop) === 'shop' &&
+    trialEnded(session.shop, now)
+  )
+}
 export type User = {
   id: string
   email: string
@@ -406,10 +427,31 @@ export function createShop(name: string, now = Date.now(), kind: ShopKind = 'sho
       name: name.trim().slice(0, 120),
       createdAt: new Date(now).toISOString(),
       suspended: false,
-      ...(kind === 'shop' ? {} : { kind }),
+      ...(kind === 'shop'
+        ? { trialEndsAt: new Date(now + TRIAL_DAYS * DAY_MS).toISOString() }
+        : { kind }),
     }
     accounts.shops.push(shop)
     return shop
+  })
+}
+
+/**
+ * Thirty more days, counted from the end of the trial or from today if it is already over.
+ * A shop without a trial has nothing to extend.
+ */
+export function extendTrial(
+  shopId: string,
+  now = Date.now(),
+  days = TRIAL_DAYS,
+): string | 'missing' | 'unlimited' {
+  return changeAccounts((accounts) => {
+    const shop = accounts.shops.find((s) => s.id === shopId && kindOf(s) === 'shop')
+    if (!shop) return 'missing'
+    if (!shop.trialEndsAt) return 'unlimited'
+    const from = Math.max(now, new Date(shop.trialEndsAt).getTime())
+    shop.trialEndsAt = new Date(from + days * DAY_MS).toISOString()
+    return shop.trialEndsAt
   })
 }
 

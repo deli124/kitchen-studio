@@ -216,6 +216,8 @@ export function TourViewer({
             yaw -= 0.0011
             draw()
           }
+          // Once someone has turned it, where it points: how a check on a phone sees the turn.
+          else host.dataset.yaw = yaw.toFixed(3)
         })
       }
       const settle = () => {

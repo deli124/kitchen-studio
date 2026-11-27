@@ -19,11 +19,13 @@ import {
   useSyncExternalStore,
 } from 'react'
 import { PascalMark } from './app-shell'
+import { FeedbackButton } from './kitchen/feedback-button'
 import { useT } from './kitchen/lang'
 import { useMe } from './kitchen/me'
 import { QuoteChip } from './kitchen/quote-chip'
 import { openQuoteAt } from './kitchen/quote-panel'
 import { RenderDialog } from './kitchen/render-dialog'
+import { TrialNotice } from './kitchen/trial-notice'
 import { SharePanel } from './share-panel'
 
 interface EditorNavbarProps {
@@ -123,6 +125,8 @@ export function EditorNavbar({ sceneId, name, onRename }: EditorNavbarProps) {
 
       <div className="flex-1" />
 
+      <TrialNotice compact />
+
       <QuoteChip />
 
       {/* The two things a shop does with a finished design, where they can be seen. */}
@@ -183,6 +187,8 @@ export function EditorNavbar({ sceneId, name, onRename }: EditorNavbarProps) {
           )}
         </div>
       )}
+
+      <FeedbackButton />
     </nav>
   )
 }

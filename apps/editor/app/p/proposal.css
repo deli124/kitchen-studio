@@ -4,6 +4,8 @@ body:has(.kp) { background: #fbf9f5; }
 .kp-gone { display: flex; align-items: center; justify-content: center; text-align: center; }
 .kp-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0; }
 .kp-head strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 17px; }
+/* A long shop name gives way, the language stays readable. */
+.kp-head select { flex: none; }
 .kp-sample { margin: 0 -18px; background: #b3261e; color: #fff; text-align: center; font-weight: 600; padding: 6px 18px; font-size: 14px; }
 .kp-gallery { margin: 0 -18px; }
 .kp-gallery > img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; background: #e6e0d5; display: block; }
@@ -26,6 +28,7 @@ body:has(.kp) { background: #fbf9f5; }
 .kp-line { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: 16px; padding: 3px 0; font-size: 15px; }
 .kp-lines dd { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .kp-note { white-space: pre-wrap; margin-top: 12px; }
+[data-testid='kp-tiers'] + .kp-dim { margin-top: 12px; }
 .kp-answer { margin-top: 28px; padding: 20px; border-radius: 16px; background: #f1ebdf; }
 .kp-answer form { display: flex; flex-direction: column; gap: 12px; }
 .kp-answer label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: #4a453d; }
@@ -63,7 +66,7 @@ body:has(.kp) { background: #fbf9f5; }
 .kp-turn-view { width: 100%; aspect-ratio: 16 / 10; }
 .kp-turn > span { position: absolute; left: 18px; bottom: 10px; padding: 3px 9px; border-radius: 999px; background: rgb(0 0 0 / 0.6); color: #fff; font-size: 12px; pointer-events: none; }
 .kp-thumbs button { position: relative; }
-.kp-thumbs i { position: absolute; left: 4px; bottom: 4px; padding: 0 5px; border-radius: 6px; background: rgb(0 0 0 / 0.65); color: #fff; font-size: 10px; font-style: normal; line-height: 16px; }
+.kp-thumbs i { position: absolute; left: 4px; bottom: 4px; padding: 0 5px; border-radius: 6px; background: rgb(0 0 0 / 0.65); color: #fff; font-size: 12px; font-style: normal; line-height: 18px; }
 .kp-tour-hint { padding: 8px 18px 0; font-size: 13px; color: #6b655b; }
 .kp-gallery + .kp-gallery { margin-top: 14px; }
 @media (max-width: 640px) { .kp-gallery[data-testid='kp-tour'] .kp-turn-view { aspect-ratio: 4 / 5; } }

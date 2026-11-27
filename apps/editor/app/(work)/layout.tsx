@@ -2,6 +2,7 @@ import { AppHomeLink } from '@/components/app-home-link'
 import { AppShell, PascalLogo } from '@/components/app-shell'
 import { LangPicker } from '@/components/kitchen/lang'
 import { MeMenu } from '@/components/kitchen/me'
+import { TrialNotice } from '@/components/kitchen/trial-notice'
 import { WorkNav } from '@/components/work/nav'
 import { Preload } from '@/components/work/preload'
 
@@ -18,6 +19,7 @@ export default function WorkLayout({ children }: { children: React.ReactNode }) 
           <MeMenu />
         </div>
       </header>
+      <TrialNotice />
       <div className="flex">
         <aside className="sticky top-14 hidden h-[calc(100dvh-3.5rem)] w-56 shrink-0 overflow-y-auto border-border/50 border-r p-3 lg:block">
           <WorkNav />

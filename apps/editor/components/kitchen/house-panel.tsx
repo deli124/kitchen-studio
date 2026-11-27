@@ -26,6 +26,7 @@ import { Eye, EyeOff, FileUp, ImageUp, Ruler, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { activateBuildTool } from '@/lib/build-palette'
+import { reportStep } from '@/lib/diag-client'
 import {
   type PrintedRoom,
   placedPlan,
@@ -138,6 +139,7 @@ export function HousePanel() {
     )
     runAsSingleSceneHistoryStep(useScene, () => raise(walls, openings))
     setCad({ slanted: plan.slanted })
+    reportStep('plan')
     look(plan.width, plan.height)
     useEditor.getState().showView('3d')
   }

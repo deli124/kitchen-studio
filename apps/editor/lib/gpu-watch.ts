@@ -5,7 +5,7 @@
 
 export const GPU_LOST = 'ks-gpu-lost'
 
-type LossInfo = { reason?: string; message?: string }
+export type LossInfo = { reason?: string; message?: string }
 type Device = { lost?: Promise<LossInfo> }
 type Adapter = { requestDevice: (...args: unknown[]) => Promise<Device> }
 
@@ -24,7 +24,8 @@ export function watchGpu() {
     void device.lost?.then((info) => {
       if (info.reason === 'destroyed' || lost) return
       lost = true
-      window.dispatchEvent(new Event(GPU_LOST))
+      // The reason travels along, so the loss can be reported as well as shown.
+      window.dispatchEvent(new CustomEvent<LossInfo>(GPU_LOST, { detail: info }))
     })
     return device
   }

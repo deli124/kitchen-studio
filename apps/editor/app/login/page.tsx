@@ -39,9 +39,11 @@ export default async function LoginPage({
             {t('m_becomePartner')}
           </Link>
         </p>
+        <Legal terms={t('b_terms')} privacy={t('b_privacy')} />
       </AppCard>
     )
   }
+  const { t } = await serverT()
   return (
     <AppCard>
       <h1 className="mt-6 font-semibold text-lg">Sign in to this editor</h1>
@@ -49,6 +51,23 @@ export default async function LoginPage({
         Enter the admin password set for this instance.
       </p>
       <LoginForm next={safeNextPath(next, origin)} />
+      <Legal terms={t('b_terms')} privacy={t('b_privacy')} />
     </AppCard>
+  )
+}
+
+function Legal({ terms, privacy }: { terms: string; privacy: string }) {
+  return (
+    <p
+      className="mt-3 flex justify-center gap-4 text-muted-foreground text-xs"
+      data-testid="legal-links"
+    >
+      <Link className="underline-offset-2 hover:underline" href="/terms">
+        {terms}
+      </Link>
+      <Link className="underline-offset-2 hover:underline" href="/privacy">
+        {privacy}
+      </Link>
+    </p>
   )
 }

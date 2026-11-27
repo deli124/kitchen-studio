@@ -5,6 +5,7 @@ import {
   accountsEnabled,
   addMember,
   createShop,
+  extendTrial,
   normalizeLogin,
   readAccounts,
   renameShop,
@@ -29,6 +30,7 @@ const Body = z.discriminatedUnion('action', [
   z.object({ action: z.literal('rename'), shopId, name: z.string().trim().min(1).max(120) }),
   z.object({ action: z.literal('suspend'), shopId }),
   z.object({ action: z.literal('resume'), shopId }),
+  z.object({ action: z.literal('extend'), shopId }),
 ])
 
 /** The platform administrator opens and closes shops. Nothing here reads a shop's data. */
@@ -66,6 +68,12 @@ export async function POST(request: Request) {
     return setShopSuspended(body.shopId, body.action === 'suspend')
       ? NextResponse.json({ ok: true })
       : missing()
+  if (body.action === 'extend') {
+    const ends = extendTrial(body.shopId)
+    if (ends === 'missing') return missing()
+    if (ends === 'unlimited') return NextResponse.json({ error: 'unlimited' }, { status: 400 })
+    return NextResponse.json({ ok: true, trialEndsAt: ends })
+  }
   if (body.action === 'rename')
     return renameShop(body.shopId, body.name) ? NextResponse.json({ ok: true }) : missing()
   if (body.action === 'reset') {

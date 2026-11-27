@@ -45,7 +45,10 @@ async function post(
 
 function useProblem() {
   const { t } = useT()
-  return (error: string) => t((KNOWN.includes(error) ? `e_${error}` : 'saveFailed') as MessageKey)
+  return (error: string) =>
+    error === 'trial_ended'
+      ? t('b_trialEnded')
+      : t((KNOWN.includes(error) ? `e_${error}` : 'saveFailed') as MessageKey)
 }
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
@@ -472,6 +475,8 @@ export type ShopRow = {
   created: string
   mine: boolean
   owners: { id: string; login: string; lastLogin: string | null }[]
+  /** The end of the trial as a date to show; null for a shop without one. */
+  trial: { ends: string; over: boolean } | null
 }
 
 export function AdminPanel({ shops }: { shops: ShopRow[] }) {
@@ -562,6 +567,14 @@ export function AdminPanel({ shops }: { shops: ShopRow[] }) {
                     {shop.created} · {t('people', { n: shop.people })}{' '}
                     {shop.suspended && `· ${t('suspended')}`}
                   </div>
+                  <div
+                    className={`text-xs ${shop.trial?.over ? 'text-destructive' : 'text-muted-foreground'}`}
+                    data-testid="shop-trial"
+                  >
+                    {shop.trial
+                      ? t(shop.trial.over ? 'b_trialOver' : 'b_trialUntil', { d: shop.trial.ends })
+                      : t('b_noTrial')}
+                  </div>
                 </div>
               )}
               {renaming !== shop.id && (
@@ -571,6 +584,16 @@ export function AdminPanel({ shops }: { shops: ShopRow[] }) {
                   type="button"
                 >
                   {t('rename')}
+                </button>
+              )}
+              {!shop.mine && shop.trial && (
+                <button
+                  className={SECONDARY_PILL}
+                  data-testid="extend-trial"
+                  onClick={() => void act({ action: 'extend', shopId: shop.id })}
+                  type="button"
+                >
+                  {t('b_extend30')}
                 </button>
               )}
               {!shop.mine && (

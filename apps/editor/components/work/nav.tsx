@@ -2,6 +2,7 @@
 
 import type { MessageKey } from '@kitchen/quote/messages'
 import {
+  Activity,
   ClipboardList,
   FolderOpen,
   House,
@@ -24,6 +25,8 @@ type Entry = {
   icon: LucideIcon
   owner?: boolean
   admin?: boolean
+  /** Only without accounts. */
+  local?: boolean
   phone?: boolean
 }
 const ENTRIES: Entry[] = [
@@ -35,6 +38,8 @@ const ENTRIES: Entry[] = [
   { href: '/prices', label: 'prices', icon: Tags, owner: true, phone: true },
   { href: '/team', label: 'team', icon: Users, owner: true },
   { href: '/admin', label: 'shops', icon: Store, admin: true },
+  // Without accounts there are no shops to manage, but what broke and what was written is there.
+  { href: '/admin', label: 'b_health', icon: Activity, local: true },
 ]
 
 export function WorkNav({ phone = false }: { phone?: boolean }) {
@@ -46,6 +51,7 @@ export function WorkNav({ phone = false }: { phone?: boolean }) {
     (e) =>
       (!e.owner || me.role === 'owner') &&
       (!e.admin || me.admin) &&
+      (!e.local || !me.accounts) &&
       (e.href !== '/team' || me.accounts) &&
       (!phone || e.phone),
   )
