@@ -1,7 +1,7 @@
 {
   "version": 1,
   "created_at": "2026-11-26T01:53:58Z",
-  "updated_at": "2026-11-27T02:16:38Z",
+  "updated_at": "2026-11-27T02:43:19Z",
   "files": {
     ".claude/settings.json": {
       "role": "index",
@@ -41,9 +41,9 @@
     },
     ".gitignore": {
       "role": "index",
-      "sha256": "438ac56f6938b179477fc21bd2f41e43fd63939c2ac2782930a1b1dca443c23e",
-      "size": 1200,
-      "normalized_sha256": "438ac56f6938b179477fc21bd2f41e43fd63939c2ac2782930a1b1dca443c23e"
+      "sha256": "4651681f6a037dc3bfd405e7fd76f6f2434efdd658a76675108be511c1170320",
+      "size": 1253,
+      "normalized_sha256": "4651681f6a037dc3bfd405e7fd76f6f2434efdd658a76675108be511c1170320"
     },
     ".tools/package-lock.json": {
       "role": "observe",
@@ -131,9 +131,9 @@
     },
     "README-KITCHEN.md": {
       "role": "index",
-      "sha256": "5666fb1c4d92bf012a3d10c3b50facdfb2f7bd9e9cbf89fafaee5897bd1c0424",
-      "size": 43280,
-      "normalized_sha256": "5666fb1c4d92bf012a3d10c3b50facdfb2f7bd9e9cbf89fafaee5897bd1c0424"
+      "sha256": "b2e4732174f206196e360b920250daaaecff7ac7297c8bd5902ff045c2c385d6",
+      "size": 44014,
+      "normalized_sha256": "b2e4732174f206196e360b920250daaaecff7ac7297c8bd5902ff045c2c385d6"
     },
     "README.md": {
       "role": "index",
@@ -173,9 +173,9 @@
     },
     "aoci.code.txt": {
       "role": "index",
-      "sha256": "217401b87392a55c6682031318972f41ab15a62ba7ae1c3f969706c817650d76",
-      "size": 145332,
-      "normalized_sha256": "217401b87392a55c6682031318972f41ab15a62ba7ae1c3f969706c817650d76"
+      "sha256": "8bbb5cc0993971757ef28aac0fd6d3b54b1a6f5b65a0ca140dfab50ed800a7fd",
+      "size": 145576,
+      "normalized_sha256": "8bbb5cc0993971757ef28aac0fd6d3b54b1a6f5b65a0ca140dfab50ed800a7fd"
     },
     "aoci.meta.txt": {
       "role": "index",
@@ -1885,9 +1885,9 @@
     },
     "deploy/build.sh": {
       "role": "index",
-      "sha256": "f19d8894338a7057df1919b79d429ab51b3bc7c53b1b7431c5d0674ecece1abd",
-      "size": 3844,
-      "normalized_sha256": "f19d8894338a7057df1919b79d429ab51b3bc7c53b1b7431c5d0674ecece1abd"
+      "sha256": "96b353ae6b474b7d5099d3122c6d0466caeb87a8957a23125ce8a3d87f5dfed9",
+      "size": 5673,
+      "normalized_sha256": "96b353ae6b474b7d5099d3122c6d0466caeb87a8957a23125ce8a3d87f5dfed9"
     },
     "deploy/push.sh": {
       "role": "index",
@@ -2719,9 +2719,9 @@
     },
     "scripts/verify.sh": {
       "role": "index",
-      "sha256": "5db7c330051acdf89cd20cb753c8cbc17e10a7ffabeed6380b5b58e917838f6d",
-      "size": 1592,
-      "normalized_sha256": "5db7c330051acdf89cd20cb753c8cbc17e10a7ffabeed6380b5b58e917838f6d"
+      "sha256": "50af7974b30e9d6b1660d0f969768a7a3da98a3681e74b31028170edf8ee4a33",
+      "size": 1718,
+      "normalized_sha256": "50af7974b30e9d6b1660d0f969768a7a3da98a3681e74b31028170edf8ee4a33"
     },
     "server.json": {
       "role": "index",

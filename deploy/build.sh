@@ -2,22 +2,54 @@
 # Builds what runs on the server: no native modules, so the same files work on Intel and ARM Linux.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# One build at a time: two would empty and fill deploy/out under each other, and a deploy could
+# upload one's package under the other's name. The lock is a directory (made or refused in one step)
+# holding the builder's process id; one left by a build that died is taken over.
+LOCK="$PWD/deploy/.build-lock"
+if ! mkdir "$LOCK" 2>/dev/null; then
+  HOLDER="$(cat "$LOCK/pid" 2>/dev/null || true)"
+  if [ -n "$HOLDER" ] && kill -0 "$HOLDER" 2>/dev/null; then
+    echo "另一次打包正在进行（进程 $HOLDER），这次不打。等它结束再来。 (Another build, process $HOLDER, is running.)" >&2
+    exit 75
+  fi
+  rm -rf "$LOCK"
+  mkdir "$LOCK" || { echo "Could not take the build lock $LOCK" >&2; exit 75; }
+fi
+echo $$ > "$LOCK/pid"
+WORK=""
+trap 'rm -rf "$LOCK" ${WORK:+"$WORK"}' EXIT
 export PATH="$PWD/.tools/node_modules/.bin:$PWD/node_modules/.bin:$PATH" CI=1 NEXT_TELEMETRY_DISABLED=1 TURBO_TELEMETRY_DISABLED=1
 [ -x .tools/node_modules/.bin/bun ] || npm install --prefix .tools --no-audit --no-fund bun@1.4.4 node@24.22.1
 [ -d node_modules ] || bun install
+# What goes into the package is the last commit, whatever is being changed in this folder at the
+# time, so a deploy never ships half-done work. Only the checks before a commit build what is here
+# now, uncommitted changes and all: KS_BUILD_WORKTREE=1 (scripts/verify.sh sets it).
+WORKTREE="${KS_BUILD_WORKTREE:-0}"
+DIRTY="$([ -z "$(git status --porcelain 2>/dev/null)" ] || echo yes)"
 # Which code this is, to tell a deployed copy from the one on this computer: the commit, a mark if
-# files were changed since, and the minute. The app reports it at /api/health.
-BUILD="$(git rev-parse --short HEAD 2>/dev/null || echo none)$([ -z "$(git status --porcelain 2>/dev/null)" ] || echo +)-$(date -u +%Y%m%d%H%M)"
+# uncommitted changes are in it, and the minute. The app reports it at /api/health.
+BUILD="$(git rev-parse --short HEAD 2>/dev/null || echo none)$([ "$WORKTREE" = 1 ] && [ -n "$DIRTY" ] && echo +)-$(date -u +%Y%m%d%H%M)"
 export NEXT_PUBLIC_KS_BUILD="$BUILD"
-# A build that fails must not leave the last good package behind to be taken for this one.
+# A build that fails must not leave the last good package behind to be taken for this one. The new
+# package is put together beside it and moved in whole at the end, so deploy/out is only ever one
+# build's package and its name.
 OUT="$PWD/deploy/out"
+NEXT="$PWD/deploy/out.next"
+rm -rf "$NEXT" "$OUT.old"
 rm -f "$OUT"/kitchen-app.tar.gz "$OUT"/kitchen-tools.tar.gz "$OUT"/BUILD
 # A folder name with Chinese letters or spaces trips a build tool, so the build happens in a copy.
 WORK="$(mktemp -d /tmp/kitchen-build.XXXXXX)"
-trap 'rm -rf "$WORK"' EXIT
 echo "==> Copy"
 cp -Rc . "$WORK/src" 2>/dev/null || cp -R . "$WORK/src"
 cd "$WORK/src"
+if [ "$WORKTREE" != 1 ]; then
+  # In the copy only, never in the folder being worked in: tracked files back to the last commit,
+  # files git does not know and does not ignore taken away. Ignored ones (node_modules, .tools) stay.
+  [ "$PWD" = "$WORK/src" ] || { echo "Not in the build copy; stopping." >&2; exit 1; }
+  git reset -q --hard HEAD
+  git clean -fdq
+  [ -n "$DIRTY" ] && echo "==> 有未提交的改动，没有包含在内（Uncommitted changes are not in this package）"
+fi
 rm -rf data apps/editor/.next packages/cli/build
 echo "==> Build"
 turbo run build --ui=stream --filter='./packages/*' > "$WORK/packages.log" 2>&1 || { tail -30 "$WORK/packages.log"; exit 1; }
@@ -51,13 +83,14 @@ symlinkSync('../../apps/editor/.next/static', join(root, 'static/_next/static'))
 for (const name of ['decoders', 'fonts', 'icons', 'items', 'material', 'oidn']) symlinkSync(`../apps/editor/public/${name}`, join(root, 'static', name))
 console.log(`${(before / 1e6).toFixed(1)} MB -> ${(after / 1e6).toFixed(1)} MB`)
 JS
-mkdir -p "$OUT"
 rm -f packages/cli/build/runtime/apps/editor/.env*
-# Written beside and moved into place whole: a package is either the new one or not there.
-COPYFILE_DISABLE=1 tar --no-xattrs -czf "$WORK/app.tar.gz" -C packages/cli/build/runtime .
-COPYFILE_DISABLE=1 tar --no-xattrs -czf "$WORK/tools.tar.gz" -C "$WORK/tools" .
-mv "$WORK/app.tar.gz" "$OUT/kitchen-app.tar.gz"
-mv "$WORK/tools.tar.gz" "$OUT/kitchen-tools.tar.gz"
-echo "$BUILD" > "$OUT/BUILD"
+# Written beside and moved into place whole: deploy/out is either the new package or not there.
+mkdir -p "$NEXT"
+COPYFILE_DISABLE=1 tar --no-xattrs -czf "$NEXT/kitchen-app.tar.gz" -C packages/cli/build/runtime .
+COPYFILE_DISABLE=1 tar --no-xattrs -czf "$NEXT/kitchen-tools.tar.gz" -C "$WORK/tools" .
+echo "$BUILD" > "$NEXT/BUILD"
+[ -d "$OUT" ] && mv "$OUT" "$OUT.old"
+mv "$NEXT" "$OUT"
+rm -rf "$OUT.old"
 echo "==> Built $BUILD"
 ls -la "$OUT"

@@ -4,7 +4,7 @@
 .dockerignore[FV2T]: F:Docker 构建上下文排除依赖、构建产物、环境文件和日志 | R:code:Dockerfile | A:- | S:-
 .env.example[FC3T]: F:上游 Pascal 可选环境变量样例：端口、公开地址、管理口令、场景接口令牌 | R:code:SETUP.md | A:PORT,PASCAL_PUBLIC_URL,PASCAL_ADMIN_PASSWORD,PASCAL_SCENE_API_TOKEN | S:-
 .gitattributes[FV3T]: F:所有文本统一以 LF 检出，保证 AOCI 基线按原始字节比对时各平台一致 | R:- | A:- | S:改掉 eol=lf 会让整棵树在 Windows 上被判为过期
-.gitignore[FV3T]: F:忽略依赖、构建产物、本机数据与工具、部署输出、回归截图、演示产物、基准集的图片和跑分输出、Python 字节码缓存，以及 AOCI 宿主配置 | R:- | A:- | S:AOCI 的索引文件不能写进这里，被忽略的资产会被扫描悄悄跳过
+.gitignore[FV3T]: F:忽略依赖、构建产物、本机数据与工具、部署输出（含打包中途的 out.next 和打包锁）、回归截图、演示产物、基准集的图片和跑分输出、Python 字节码缓存，以及 AOCI 宿主配置 | R:code:deploy/build.sh | A:- | S:AOCI 的索引文件不能写进这里，被忽略的资产会被扫描悄悄跳过
 AGENTS.md[SG6S]: F:给编码助手的仓库地图：各包职责、架构文档、命令与工作约定、Kitchen Studio 的规矩（中文、不 push、图片版权、不调付费模型、验证同时只跑一个），末尾是 AOCI 区块 | R:code:DECISIONS.md,code:HANDOFF.md,code:README-KITCHEN.md | A:- | S:CLAUDE.md 等是指向本文件的软链接；aoci:begin 到 aoci:end 之间由 aoci init 管理，不要手改
 CC0_ASSETS.md[SG3S]: F:列出取自 Poly Haven 的 CC0 模型与贴图及作者，由脚本生成 | R:code:scripts/fetch-cc0-assets.py | A:- | S:-
 CHANGELOG.md[SV2M]: F:上游 Pascal 各版本的功能、修复、破坏性变更与贡献者记录 | R:- | A:- | S:-
@@ -16,7 +16,7 @@ DECISIONS.md[SG5T]: F:上游 Pascal 的既定决策：愿景与原则、交给�
 Dockerfile[OV4T]: F:两段式构建上游 Pascal 编辑器镜像：bun 构建并裁出便携运行时，在 node 镜像里以非 root 运行，数据在 /data | R:code:.dockerignore | A:PORT,PASCAL_DATA_DIR,/api/health | S:本项目上线不用它，用 deploy/build.sh 打包
 HANDOFF.md[SG7M]: F:交接记录：现在的状态和各轮做了什么、我们改过的上游文件和原因、对标说明（Coohom 完整表另见 COOHOM-PARITY.md）、AOCI 索引的范围与维护方法、用户定的方向、没验证的事、已知的坑、用户的规矩 | R:code:ROADMAP.md,code:README-KITCHEN.md,code:AGENTS.md,code:COOHOM-STUDY.md,code:COOHOM-PARITY.md,code:scripts/aoci-call.mjs | A:- | S:绝不 push 到 origin（别人的公开仓库）；部署和 SSH 由用户自己做，只给命令；全程用简体中文回复；API 密钥由用户自己建、自己写进服务器，不经手；同步上游前先看改过的上游文件表
 LICENSE[SG2T]: F:上游 Pascal 的 MIT 许可全文 | R:code:THIRD_PARTY_NOTICES.md | A:- | S:-
-README-KITCHEN.md[SB7L]: F:产品说明：运行上线、账号、试用出错反馈协议、入驻方、编辑器（摆家具）、照户型图画、导入 CAD、风格、自动设计、向导、工作台、报价、方案、图纸、电路、水电、排砖、素材、全景、漫游视频、装修报价、发布、代码位置 | R:code:HANDOFF.md,code:deploy/push.sh,code:scripts/verify.sh | A:- | S:-
+README-KITCHEN.md[SB7L]: F:产品说明：运行上线（只打已提交的代码）、账号、试用出错反馈协议、入驻方、编辑器（摆家具）、照户型图画、导入 CAD、风格、自动设计、向导、工作台、报价、方案、图纸、电路、水电、排砖、素材、全景、漫游视频、装修报价、发布、代码位置 | R:code:HANDOFF.md,code:deploy/push.sh,code:scripts/verify.sh | A:- | S:-
 README.md[SG3M]: F:上游 Pascal Editor 的说明：接入 AI 助手（MCP）、本地运行、自托管、已发布的包、从源码开发 | R:code:SETUP.md | A:- | S:-
 ROADMAP.md[SW8S]: F:自动化路线图：目标（Snaptrude 式的自动化，用“自动化率”衡量）、已有的环节、六个阶段和各自可量的验收标准、基线与每一步的实测数字、剩下的失败原因、时间与风险 | R:code:HANDOFF.md,code:benchmark/BASELINE.md,code:scripts/benchmark.sh,code:benchmark/labels.json | A:- | S:今后做什么按这里的顺序；每个阶段达到验收数字才进下一个，做完一项在这里写实测数；参数只按开发半（下标偶数）调，开发半不涨或验收半下降就撤回；进度以逐房间检验为准：2026-11-27 字改由用户浏览器里免费读出（BENCH_OCR）后，112 个房间里 79% 单独找对（开发半 78%，验收半 79%）、74% 已布置，21 套里 4 套全对；松口径的整套全自动反而从 54% 降到 50%；付费视觉模型只作后备，真实模型还没调过
 SECURITY.md[SS2T]: F:上游的漏洞报告渠道、支持版本与受理范围 | R:- | A:- | S:-
@@ -432,7 +432,7 @@ smoke-production-server.ts[TQ5M]: F:对生产构建的冒烟测试：起 next st
 
 ===/<repository>/deploy/===
 backup-download.sh[OR6T]: F:在 Mac 上运行：让服务器现做一份备份并下载到本机 | R:code:scripts/backup.mjs,code:deploy/server-setup.sh | A:- | S:备份里有客户姓名电话和所有人的密码哈希，必须私存；没下完的文件不能留下来冒充备份
-build.sh[OV8T]: F:构建部署包：在临时副本里做便携构建，打成一个包并写下构建名（提交号、是否有未提交改动、分钟） | R:code:deploy/push.sh,code:apps/editor/next.config.ts,code:apps/editor/app/api/health/route.ts,code:scripts/e2e.sh | A:- | S:开工先删旧包，失败时不能留下上一个好包被误当成这次的；带中文和空格的目录名会让构建工具出错，所以在副本里构建；新包先写在旁边再整体改名；构建名经 NEXT_PUBLIC_KS_BUILD 进应用，由 /api/health 报出
+build.sh[OV8T]: F:构建部署包：在临时副本里还原到最新提交（KS_BUILD_WORKTREE=1 时连未提交改动一起）做便携构建，打成一个包并写下构建名（提交号、带未提交改动时加 +、分钟） | R:code:deploy/push.sh,code:scripts/verify.sh,code:apps/editor/app/api/health/route.ts,code:scripts/e2e.sh | A:KS_BUILD_WORKTREE | S:还原和清理只在临时副本里做，绝不碰工作区；同一时间只许一个打包（锁 deploy/.build-lock，拿不到就退出码 75）；新包在 deploy/out.next 做好再整体换进 deploy/out；开工先删旧包；构建名经 NEXT_PUBLIC_KS_BUILD 由 /api/health 报出
 push.sh[OV8T]: F:在 Mac 上运行：检查、构建、上传并在服务器上启动或更新应用，走 HTTPS | R:code:deploy/build.sh,code:deploy/server-setup.sh,code:scripts/check.sh | A:- | S:先过 scripts/check.sh 才上传，紧急时用 SKIP_CHECK=1；传完后比对线上 /api/health 的构建名与刚构建的是否一致；只写 /etc/caddy/sites/kitchen.caddy，不动同机其他站点；由用户本人执行，助手不运行
 replace-aydana.sh[OV3T]: F:一次性脚本：把某台服务器上的旧控制台存回 Mac 并停掉，再把本应用装上去 | R:code:deploy/push.sh | A:- | S:地址不对时绝不能碰到别的机器；先停服务再拷数据库
 server-setup.sh[OV8S]: F:在服务器上运行（由 push.sh 传过去）：装运行环境、写 systemd 服务和 Caddy 站点、原子替换新版本，可重复执行 | R:code:deploy/push.sh,code:scripts/accounts.ts,code:scripts/backup.mjs | A:- | S:店主可改的设置文件只在第一次写；实时更新的长连接不会自己结束，服务要设停止超时，否则更新时站点一直等；新版本放在旧版本旁边一步换入，坏了换回；旧页面一段时间内仍会要旧的静态文件，要保留；改完静态规则要真取一个文件验证，失败就恢复旧规则
@@ -536,7 +536,7 @@ sync-agent-versions.ts[XV2T]: F:上游的发布辅助：把各智能体集成里
 synth-turn-cues.ts[XU1S]: F:上游的提示音生成脚本：用 ffmpeg 合成智能体回合结束、失败、等待输入三个提示音 | R:- | A:- | S:-
 synth-viewer-cues.ts[XU1S]: F:上游的提示音生成脚本：用 ffmpeg 合成悬停、选中、开关、开门等界面音效 | R:- | A:- | S:-
 validate-skills.ts[TQ2L]: F:上游的校验：技能包、各家智能体插件清单和 MCP 配置之间要互相一致 | R:code:scripts/claude-mcp-config-policy.ts,code:scripts/cursor-plugin-policy.ts | A:- | S:-
-verify.sh[XQ8T]: F:发布前的全套验证，按最快失败的顺序：检查、构建、越权测试、浏览器场景 | R:code:scripts/check.sh,code:deploy/build.sh,code:scripts/accounts-e2e.ts,code:scripts/e2e.sh,code:deploy/push.sh | A:- | S:第一步失败就停；通过的是 deploy/out 里按构建名标识的那个包，也就是 push.sh 要上传的包；加 --slow 多跑效果图和漫游，约多 15 分钟
+verify.sh[XQ8T]: F:发布前的全套验证，按最快失败的顺序：检查、构建（含未提交的改动）、越权测试、浏览器场景 | R:code:scripts/check.sh,code:deploy/build.sh,code:scripts/accounts-e2e.ts,code:scripts/e2e.sh,code:deploy/push.sh | A:- | S:第一步失败就停；构建带 KS_BUILD_WORKTREE=1，所以验证的包名带 +，和 push.sh 只打已提交代码的包不是同一个；加 --slow 多跑效果图和漫游，约多 15 分钟
 
 ===/<repository>/scripts/biome/===
 cross-package-src-in-tests.grit[FQ2T]: F:上游的检查规则：测试只能经包的导出引入别的包，不能直接伸进它的 src | R:code:biome.jsonc | A:- | S:-

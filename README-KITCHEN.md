@@ -25,6 +25,10 @@ SERVER=ubuntu@服务器IP KEY=~/Downloads/密钥.pem bash deploy/push.sh
 ```
 
 以后更新只要 `bash deploy/push.sh`。新版本起不来时会自动换回旧版本。
+**打包的永远是最新一次提交**（2026-11-27）：`deploy/build.sh` 把工作区拷到临时目录后，只在那份拷贝里把文件还原到 HEAD、
+删掉没提交的新文件，所以有人正在改代码时部署也不会把半成品带上去；有未提交的改动时会打印一行"有未提交的改动，没有包含在内"。
+包名（`/api/health` 的 `build`）不再带"+"。只有 `scripts/verify.sh` 用 `KS_BUILD_WORKTREE=1` 把未提交的改动也打进去（那时包名带"+"）。
+同一时间只能打一个包：已有一次在打时，另一次会说"另一次打包正在进行"并退出（锁在 `deploy/.build-lock`）；新包先在 `deploy/out.next` 做好，最后整个换进 `deploy/out`。
 服务器要开放 80、443 端口；程序空闲时约占 380 MB 内存，1 GB 的机器会自动加 2 GB 交换空间。
 网页文件由 Caddy 直接发（提前压成 brotli，浏览器长期缓存），新版本不会让已打开的页面出错。
 可以和公司网站放在同一台机器上，它只写 `/etc/caddy/sites/kitchen.caddy`。2026-11-25 第一次装在 3.65.33.24（https://kitchen.3-65-33-24.sslip.io）。

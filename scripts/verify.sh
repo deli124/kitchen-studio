@@ -21,7 +21,8 @@ say() { echo; echo "=== $1 ($((SECONDS - STARTED)) s in) ==="; }
 say "1/4 Rules, types, unit tests"
 bash scripts/check.sh
 say "2/4 Build"
-bash deploy/build.sh
+# What is being checked is what is here now, uncommitted changes included (a deploy builds only commits).
+KS_BUILD_WORKTREE=1 bash deploy/build.sh
 say "3/4 Who may read and change what"
 WORK="$(mktemp -d /tmp/kitchen-verify.XXXXXX)"
 trap 'rm -rf "$WORK"' EXIT
