@@ -1,5 +1,13 @@
 import { describe, expect, test } from 'bun:test'
-import { crossesWall, type Footprint, type PlanWall, wallGaps, wallSnap } from './wall-gaps'
+import {
+  crossesWall,
+  type Footprint,
+  outsideRooms,
+  type PlanRoom,
+  type PlanWall,
+  wallGaps,
+  wallSnap,
+} from './wall-gaps'
 
 // A 4 × 3 m room, walls 0.2 m thick drawn on their centre lines: inside faces at x = 0.1 and 3.9,
 // z = 0.1 and 2.9.
@@ -95,5 +103,47 @@ describe('crossesWall', () => {
 
   test('curved walls are not judged here', () => {
     expect(crossesWall(sofa(2, 0), [{ ...ROOM[0]!, curveOffset: 0.5 }])).toBe(false)
+  })
+})
+
+describe('outsideRooms', () => {
+  // Two rooms side by side on the walls' centre lines, the second with a hole (a shaft) in it.
+  const rooms: PlanRoom[] = [
+    {
+      polygon: [
+        [0, 0],
+        [4, 0],
+        [4, 3],
+        [0, 3],
+      ],
+    },
+    {
+      polygon: [
+        [4, 0],
+        [8, 0],
+        [8, 3],
+        [4, 3],
+      ],
+      holes: [
+        [
+          [6, 1],
+          [7, 1],
+          [7, 2],
+          [6, 2],
+        ],
+      ],
+    },
+  ]
+  test('inside a room, or across two of them, is in', () => {
+    expect(outsideRooms(sofa(2, 1.5), rooms)).toBe(false)
+    expect(outsideRooms(sofa(4, 1.5), rooms)).toBe(false)
+  })
+  test('past the outer wall, or in a hole, is out', () => {
+    expect(outsideRooms(sofa(2, -1), rooms)).toBe(true)
+    expect(outsideRooms(sofa(2, 2.9), rooms)).toBe(true)
+    expect(outsideRooms(sofa(6.5, 1.5), rooms)).toBe(true)
+  })
+  test('with no rooms yet, nothing is out', () => {
+    expect(outsideRooms(sofa(2, -5), [])).toBe(false)
   })
 })

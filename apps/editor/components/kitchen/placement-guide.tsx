@@ -1,11 +1,26 @@
 'use client'
 
-import { crossesWall, type PlanWall, type WallGap, wallGaps, wallSnap } from '@kitchen/quote'
+import {
+  crossesWall,
+  outsideRooms,
+  type PlanRoom,
+  type PlanWall,
+  type WallGap,
+  wallGaps,
+  wallSnap,
+} from '@kitchen/quote'
 import type { MessageKey } from '@kitchen/quote/messages'
 // While a piece of furniture is placed or moved: it slides onto a wall it comes close to, it may
 // not go into a wall, the distance from each of its sides to the wall that side faces is drawn on
 // the floor in millimetres, and a refused spot says why in one sentence.
-import { type AnyNode, sceneRegistry, useScene, type WallNode } from '@pascal-app/core'
+import {
+  type AnyNode,
+  type ItemNode,
+  sceneRegistry,
+  useScene,
+  type WallNode,
+  type ZoneNode,
+} from '@pascal-app/core'
 import {
   type FloorFootprint,
   type FloorPlacementVerdict,
@@ -30,6 +45,39 @@ function publish(next: Guide | null) {
   for (const listener of listeners) listener()
 }
 
+const ownLevel = (nodes: Record<string, AnyNode>, node: AnyNode) => {
+  let owner: AnyNode | undefined = node
+  for (let hops = 0; owner && owner.type !== 'level' && hops < 16; hops++)
+    owner = owner.parentId ? nodes[owner.parentId] : undefined
+  return owner?.id
+}
+
+// The rooms of a level (hidden ones too: hidden is not gone), found once per version of the scene.
+const roomsCache = new WeakMap<object, Map<string, PlanRoom[]>>()
+export function levelRooms(levelId: string): PlanRoom[] {
+  const nodes = useScene.getState().nodes as Record<string, AnyNode>
+  let byLevel = roomsCache.get(nodes)
+  if (!byLevel) {
+    byLevel = new Map()
+    roomsCache.set(nodes, byLevel)
+  }
+  const cached = byLevel.get(levelId)
+  if (cached) return cached
+  const rooms = Object.values(nodes)
+    .filter((node): node is ZoneNode => node.type === 'zone')
+    .filter((zone) => zone.polygon.length >= 3 && ownLevel(nodes, zone) === levelId)
+    .map((zone) => ({ polygon: zone.polygon, holes: zone.holes }))
+  byLevel.set(levelId, rooms)
+  return rooms
+}
+
+/** Curtains hang soft against the wall: a sofa may stand in front of them. */
+const soft = (node: AnyNode | undefined) =>
+  node?.type === 'item' &&
+  /curtain/i.test(
+    `${(node as ItemNode).asset.id} ${(node as ItemNode).asset.tags?.join(' ') ?? ''}`,
+  )
+
 // The walls of a level, found once per version of the scene.
 const wallsCache = new WeakMap<object, Map<string, PlanWall[]>>()
 export function levelWalls(levelId: string): PlanWall[] {
@@ -43,11 +91,7 @@ export function levelWalls(levelId: string): PlanWall[] {
   if (cached) return cached
   const walls: PlanWall[] = []
   for (const node of Object.values(nodes)) {
-    if (node.type !== 'wall') continue
-    let owner: AnyNode | undefined = node
-    for (let hops = 0; owner && owner.type !== 'level' && hops < 16; hops++)
-      owner = owner.parentId ? nodes[owner.parentId] : undefined
-    if (owner?.id !== levelId) continue
+    if (node.type !== 'wall' || ownLevel(nodes, node) !== levelId) continue
     const wall = node as WallNode
     walls.push({
       start: wall.start,
@@ -73,7 +117,16 @@ const plan = (f: FloorFootprint) => ({
 export function installPlacementGuide(): () => void {
   const remove = setFloorPlacementAdvisor({
     snap: (f) => wallSnap(plan(f), levelWalls(f.levelId)),
-    block: (f) => (crossesWall(plan(f), levelWalls(f.levelId)) ? 'wall' : null),
+    allow: (f, conflicts) => {
+      const nodes = useScene.getState().nodes as Record<string, AnyNode>
+      return soft(nodes[f.itemId]) || conflicts.every((id) => soft(nodes[id]))
+    },
+    block: (f) =>
+      crossesWall(plan(f), levelWalls(f.levelId))
+        ? 'wall'
+        : outsideRooms(plan(f), levelRooms(f.levelId))
+          ? 'outside'
+          : null,
     report: (footprint, verdict) =>
       publish(
         footprint && verdict
@@ -95,7 +148,11 @@ export function usePlacementGuide(): Guide | null {
   )
 }
 
-const REASON: Record<string, MessageKey> = { wall: 'pg_wall', overlap: 'pg_overlap' }
+const REASON: Record<string, MessageKey> = {
+  wall: 'pg_wall',
+  overlap: 'pg_overlap',
+  outside: 'pg_outside',
+}
 /** Below this a side is touching its wall: no number. */
 const TOUCHING = 0.005
 const FLOOR = 0.03

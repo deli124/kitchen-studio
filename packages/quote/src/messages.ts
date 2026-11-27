@@ -2171,6 +2171,12 @@ const ROWS = {
     'It overlaps another piece of furniture or a cabinet',
   ],
   pg_surface: ['Здесь не помещается', 'Мұнда сыймайды', '这里放不下', 'It does not fit here'],
+  pg_outside: [
+    'Это уже за пределами комнат — верните внутрь',
+    'Бұл бөлмелердің сыртында — ішке қайтарыңыз',
+    '放到房间外面了，挪回房间里',
+    'That is outside the rooms — move it back in',
+  ],
 
   // The bar over a selected piece of furniture
   tb_replace: ['Заменить', 'Ауыстыру', '替换', 'Replace'],

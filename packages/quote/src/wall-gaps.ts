@@ -186,3 +186,31 @@ export function crossesWall(f: Footprint, walls: readonly PlanWall[]): boolean {
     return quad !== null && convexOverlap(corners, quad)
   })
 }
+
+/** A room as the scene's zone stores it: its outline in plan, and any holes cut out of it. */
+export type PlanRoom = { polygon: readonly PlanPoint[]; holes?: readonly (readonly PlanPoint[])[] }
+
+function inPolygon([x, z]: PlanPoint, polygon: readonly PlanPoint[]): boolean {
+  let inside = false
+  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+    const [xi, zi] = polygon[i]!
+    const [xj, zj] = polygon[j]!
+    if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside
+  }
+  return inside
+}
+
+/**
+ * Whether any part of the footprint is outside every room: its centre and its corners (2 cm in, so
+ * a piece flat against a wall counts as in) must each be in some room. With no rooms on the level
+ * (an empty project, walls not yet closed) nothing is outside.
+ */
+export function outsideRooms(f: Footprint, rooms: readonly PlanRoom[]): boolean {
+  if (rooms.length === 0) return false
+  const inRoom = (p: PlanPoint) =>
+    rooms.some(
+      (room) =>
+        inPolygon(p, room.polygon) && !(room.holes ?? []).some((hole) => inPolygon(p, hole)),
+    )
+  return [[f.x, f.z] as PlanPoint, ...footprintCorners(f, 0.02)].some((p) => !inRoom(p))
+}

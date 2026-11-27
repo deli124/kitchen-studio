@@ -567,8 +567,14 @@ export function usePlacementCoordinator(config: PlacementCoordinatorConfig): Rea
     let advisorBlock: string | null = null
     const validators = {
       canPlaceOnFloor: (...args: Parameters<typeof canPlaceOnFloor>) => {
-        const result = canPlaceOnFloor(...args)
+        const grid = canPlaceOnFloor(...args)
         const footprint = floorFootprint(args[1])
+        const overlooked =
+          !grid.valid &&
+          footprint !== null &&
+          (grid.conflictIds?.length ?? 0) > 0 &&
+          advisor?.allow?.(footprint, grid.conflictIds ?? []) === true
+        const result = overlooked ? { ...grid, valid: true } : grid
         advisorBlock = footprint ? (advisor?.block?.(footprint) ?? null) : null
         return advisorBlock ? { ...result, valid: false } : result
       },

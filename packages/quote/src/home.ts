@@ -451,13 +451,20 @@ class Furnisher {
     this.room.fixed.push(this.room.against(side, at, width, depth))
   }
 
+  /**
+   * A radiator under each window where nothing stands in front of it (a sofa or a cabinet pushed to
+   * the window would go through it, and the editor would refuse to put the sofa back where it was),
+   * and curtains over each window. Called after the furniture of the room.
+   */
   windows() {
     for (const side of SIDES)
       for (const { at, width } of this.room.windowMiddles(side)) {
-        this.put('ks-radiator-100', side, at, { decor: true, gap: 0.03 })
+        const [w = 0, , d = 0] = (this.assets['ks-radiator-100']?.dimensions ?? []) as number[]
+        if (this.room.free(this.room.against(side, at, w, d, 0.03)))
+          this.put('ks-radiator-100', side, at, { decor: true, gap: 0.03 })
         const id = width > 1.7 ? 'ks-curtains-260' : 'ks-curtains-200'
-        const w = (this.assets[id]?.dimensions as number[] | undefined)?.[0] ?? 0
-        if (at - w / 2 >= 0 && at + w / 2 <= this.room.length(side))
+        const cw = (this.assets[id]?.dimensions as number[] | undefined)?.[0] ?? 0
+        if (at - cw / 2 >= 0 && at + cw / 2 <= this.room.length(side))
           this.put(id, side, at, { decor: true, gap: 0.12 })
       }
   }
@@ -614,7 +621,6 @@ class Furnisher {
           { windows: true, apron: 0.3, gap: 0.05 },
         )
         this.place(this.plant(), [tvWall, ...SIDES], { windows: true, prefer: 1, gap: 0.05 })
-        this.windows()
         this.airConditioner([seat, ...SIDES])
         return
       }
@@ -623,7 +629,6 @@ class Furnisher {
     // A picture hangs over the sofa only where there is wall behind it, not a window.
     if (sofa && this.room.clearOf(sofa.side, sofa.at - 0.45, sofa.at + 0.45, 'windows'))
       this.put('ks-art-80', sofa.side, sofa.at, { decor: true, gap: 0.005 })
-    this.windows()
   }
 
   /** The best wall for a kitchen: an L where two walls meet free, else the longest row that fits. */
@@ -1008,10 +1013,12 @@ class Furnisher {
         this.kitchen()
         this.living(5)
         this.dining()
+        this.windows()
         this.clock()
         break
       case 'living':
         this.living()
+        this.windows()
         break
       case 'bedroom':
         this.bedroom(this.room.w * this.room.d > 10 ? 'ks-bed-160' : 'ks-bed-140')
