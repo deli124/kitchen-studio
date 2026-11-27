@@ -1710,6 +1710,359 @@ try {
       `no file outside a supplier's own: ${path}`,
       (await call(NOBODY, 'GET', path)).status === 404,
     )
+
+  // ── Purchase orders: the owner makes and sends them, staff take the goods in, and a supplier
+  // sees only what was sent to it, at purchase prices, without the customer or the margin ──
+  const po = `/api/kitchen/purchases/${id}`
+  const sentLines = [
+    ...buildQuote(graph, book, DEFAULT_PROJECT_OPTIONS).lines.map(
+      ({ price: _price, ...line }) => line,
+    ),
+    {
+      id: `s_floor@library:market-${productId}`,
+      key: 'surfaceFloor',
+      group: 'works',
+      qty: 12,
+      unit: 'm2',
+      cost: 90_000,
+      name: 'Grey tile',
+    },
+  ]
+  const make = { action: 'make', lines: sentLines }
+  type PoRow = {
+    id: string
+    group: string
+    status: string
+    total: number | null
+    url: string | null
+    supplier: { id: string } | null
+  }
+  type PoList = { orders: PoRow[]; progress: { orders: number; sent: number; arrived: number } }
+  const poList = async (who: Who) => (await (await call(who, 'GET', po)).json()) as PoList
+  // Staff A was let go above. A new clerk of shop A takes the goods in.
+  const hired = (await (
+    await call(ownerA, 'POST', '/api/team', { action: 'add', login: 'clerka', role: 'staff' })
+  ).json()) as { account: { password: string } }
+  const clerkIn = await call(
+    NOBODY,
+    'POST',
+    '/api/auth/login',
+    { email: 'clerka', password: hired.account.password },
+    { 'x-forwarded-for': '10.8.0.1' },
+  )
+  check('a new clerk of shop A signs in', clerkIn.status === 204, clerkIn.status)
+  const clerkA: Who = { cookie: clerkIn.headers.get('set-cookie')?.split(';')[0] ?? '' }
+  const clerkName = readAccounts().users.find((u) => u.email === 'clerka')?.name ?? 'clerka'
+  check('staff who were let go see no orders', (await call(staffA, 'GET', po)).status === 401)
+  for (const [name, who, status] of [
+    ['a stranger', NOBODY, 401],
+    ['staff', clerkA, 403],
+    ['a supplier', tilesOne, 403],
+    ['a crew', crewOne, 403],
+  ] as const)
+    check(
+      `${name} cannot make purchase orders`,
+      (await call(who, 'POST', po, make)).status === status,
+    )
+  for (const [name, who, status] of [
+    ['a stranger', NOBODY, 401],
+    ['a supplier', tilesTwo, 403],
+  ] as const)
+    check(`${name} cannot list them`, (await call(who, 'GET', po)).status === status)
+  check(
+    'purchase orders from another site are refused',
+    (await call(ownerA, 'POST', po, make, { origin: 'https://evil.example' })).status === 403,
+  )
+  check(
+    'an order of nothing is refused',
+    (await call(ownerA, 'POST', po, { action: 'make', lines: [] })).status === 400,
+  )
+  check('the owner makes purchase orders', (await call(ownerA, 'POST', po, make)).status === 200)
+  const owned = await poList(ownerA)
+  const ownedText = JSON.stringify(owned)
+  const tileOrder = owned.orders.find((o) => o.group === `p:${partnerId('Tiles One')}`)!
+  const boardOrder = owned.orders.find((o) => o.group === 'c:boards')!
+  const fittings = owned.orders.find((o) => o.group === 'c:hardware')!
+  check(
+    'the chosen tile goes to its supplier, the rest by kind to nobody yet',
+    !!tileOrder &&
+      tileOrder.supplier?.id === partnerId('Tiles One') &&
+      !!boardOrder &&
+      boardOrder.supplier === null &&
+      !!fittings &&
+      owned.orders.length >= 4,
+    owned.orders.map((o) => o.group),
+  )
+  check(
+    'the owner sees purchase prices, and no selling price is kept',
+    owned.orders.every((o) => (o.total ?? 0) > 0) &&
+      ownedText.includes('7777') &&
+      !ownedText.includes('"price"'),
+  )
+  // Shop B made a project under the very same id earlier on: it sees its own orders, never A's.
+  const bSees = await (await call(ownerB, 'GET', po)).text()
+  check(
+    'another shop sees only its own orders, even under the same project id',
+    !owned.orders.some((o) => bSees.includes(o.id)) && !bSees.includes('7777'),
+  )
+  check(
+    "and cannot touch A's",
+    (await call(ownerB, 'POST', po, { action: 'move', order: boardOrder.id, to: 'sent' }))
+      .status === 404 &&
+      (
+        await call(ownerB, 'POST', po, {
+          action: 'assign',
+          order: boardOrder.id,
+          supplier: partnerId('Tiles Two'),
+        })
+      ).status === 404 &&
+      (await call(ownerB, 'POST', po, { action: 'discard', order: fittings.id })).status === 404,
+  )
+  const staffSees = await (await call(clerkA, 'GET', po)).text()
+  check(
+    'staff see the orders, without a purchase price or a link',
+    staffSees.includes(boardOrder.id) &&
+      !staffSees.includes('7777') &&
+      !/unitCost|"cost"|\/po\//.test(staffSees),
+    staffSees.slice(0, 200),
+  )
+  const printed = (who: Who) => call(who, 'GET', `/purchase/${id}/${boardOrder.id}`)
+  check(
+    'the printed order has the purchase price for the owner only',
+    (await (await printed(ownerA)).text()).includes('7777') &&
+      !(await (await printed(clerkA)).text()).includes('7777'),
+  )
+  check(
+    'and is nobody else’s to print',
+    (await printed(ownerB)).status === 404 &&
+      (await printed(NOBODY)).status === 307 &&
+      (await printed(tilesTwo)).status === 307,
+  )
+  check(
+    'staff cannot choose a supplier, nor send',
+    (
+      await call(clerkA, 'POST', po, {
+        action: 'assign',
+        order: boardOrder.id,
+        supplier: partnerId('Tiles Two'),
+      })
+    ).status === 403 &&
+      (await call(clerkA, 'POST', po, { action: 'move', order: boardOrder.id, to: 'sent' }))
+        .status === 403,
+  )
+  check(
+    'a crew is no supplier to send to',
+    (
+      await call(ownerA, 'POST', po, {
+        action: 'assign',
+        order: boardOrder.id,
+        supplier: partnerId('Crew One'),
+      })
+    ).status === 404,
+  )
+  check(
+    'the boards go to Tiles Two',
+    (
+      await call(ownerA, 'POST', po, {
+        action: 'assign',
+        order: boardOrder.id,
+        supplier: partnerId('Tiles Two'),
+      })
+    ).status === 200,
+  )
+  check(
+    'a draft cannot be taken in',
+    (await call(ownerA, 'POST', po, { action: 'move', order: boardOrder.id, to: 'arrived' }))
+      .status === 409,
+  )
+  for (const order of [boardOrder, tileOrder])
+    check(
+      'the owner sends an order',
+      (await call(ownerA, 'POST', po, { action: 'move', order: order.id, to: 'sent' })).status ===
+        200,
+    )
+  const outNow = await poList(ownerA)
+  const linkOf = (orderId: string) =>
+    new URL(outNow.orders.find((o) => o.id === orderId)!.url!).pathname
+  const keyOf = (path: string) => path.split('/po/')[1]!
+  const linkOf2 = (list: PoList, orderId: string) =>
+    new URL(list.orders.find((o) => o.id === orderId)!.url!).pathname
+  const boardLink = linkOf(boardOrder.id)
+  const tileLink = linkOf(tileOrder.id)
+  check('a sent order has a link', /^\/po\/[\w-]{22}$/.test(boardLink), boardLink)
+  const linkFiles = readdirSync(join(data, 'purchases'))
+  check(
+    'links are kept by a hash, never by the key',
+    linkFiles.length === 2 &&
+      ![boardLink, tileLink].some((link) =>
+        linkFiles.some(
+          (name) =>
+            name.includes(keyOf(link)) ||
+            readFileSync(join(data, 'purchases', name), 'utf8').includes(keyOf(link)),
+        ),
+      ),
+  )
+  const boardPage = await (await call(NOBODY, 'GET', boardLink)).text()
+  check(
+    "the supplier's link opens without signing in, at purchase prices",
+    boardPage.includes('7777') && boardPage.includes('Company A'),
+  )
+  check(
+    'without the customer, the project, the margin or what the customer pays',
+    !/Private Customer|Secret kitchen of A|marginPercent|"price"/.test(boardPage),
+  )
+  check(
+    'and out of search engines',
+    /<meta name="robots" content="noindex, nofollow"/.test(boardPage),
+  )
+  check(
+    'a made-up or malformed link opens nothing',
+    !(await (await call(NOBODY, 'GET', `/po/${'x'.repeat(22)}`)).text()).includes('7777') &&
+      (await call(NOBODY, 'POST', `/api/po/${'x'.repeat(22)}`, { action: 'confirm', note: '' }))
+        .status === 404 &&
+      (await call(NOBODY, 'POST', '/api/po/..%2f..%2faccounts', { action: 'confirm', note: '' }))
+        .status === 404,
+  )
+  check(
+    'confirming from another site is refused',
+    (
+      await call(
+        NOBODY,
+        'POST',
+        `/api/po/${keyOf(boardLink)}`,
+        { action: 'confirm', note: '' },
+        { origin: 'https://evil.example' },
+      )
+    ).status === 403,
+  )
+  check(
+    'a link only ever confirms',
+    (await call(NOBODY, 'POST', `/api/po/${keyOf(boardLink)}`, { action: 'arrived' })).status ===
+      400,
+  )
+  type DeskOrders = { orders: { id: string; status: string }[] }
+  const deskOf = async (who: Who) =>
+    (await (await call(who, 'GET', '/api/market/me/purchases')).json()) as DeskOrders
+  check(
+    'each supplier sees only what was sent to it',
+    (await deskOf(tilesTwo)).orders.map((o) => o.id).join() === boardOrder.id &&
+      (await deskOf(tilesOne)).orders.map((o) => o.id).join() === tileOrder.id,
+  )
+  const deskText = await (await call(tilesTwo, 'GET', '/api/market/me/purchases')).text()
+  check(
+    "a supplier's desk has no customer, project, link or margin",
+    !/Private Customer|Secret kitchen of A|marginPercent|"price"|\/po\//.test(deskText) &&
+      !deskText.includes(keyOf(boardLink)),
+  )
+  check(
+    'a crew has no orders, a shop no supplier desk, a stranger nothing',
+    (await call(crewOne, 'GET', '/api/market/me/purchases')).status === 403 &&
+      (await call(ownerA, 'GET', '/api/market/me/purchases')).status === 403 &&
+      (await call(NOBODY, 'GET', '/api/market/me/purchases')).status === 401,
+  )
+  const confirmAt = (who: Who, order: string) =>
+    call(who, 'POST', '/api/market/me/purchases', { action: 'confirm', order, note: 'Wednesday' })
+  check(
+    "one supplier cannot confirm another's order",
+    (await confirmAt(tilesOne, boardOrder.id)).status === 404 &&
+      (await confirmAt(tilesOne, fittings.id)).status === 404,
+  )
+  check(
+    'a supplier confirms at its desk',
+    (await confirmAt(tilesTwo, boardOrder.id)).status === 200,
+  )
+  check('and once is enough', (await confirmAt(tilesTwo, boardOrder.id)).status === 409)
+  check(
+    'an order is confirmed by its link alone',
+    (await call(NOBODY, 'POST', `/api/po/${keyOf(tileLink)}`, { action: 'confirm', note: '' }))
+      .status === 200,
+  )
+  check(
+    'staff take the boards in, but cannot take an order back',
+    (await call(clerkA, 'POST', po, { action: 'move', order: boardOrder.id, to: 'arrived' }))
+      .status === 200 &&
+      (await call(clerkA, 'POST', po, { action: 'move', order: tileOrder.id, to: 'draft' }))
+        .status === 403,
+  )
+  check(
+    'and so the project says how far the buying got',
+    JSON.stringify((await poList(clerkA)).progress) ===
+      JSON.stringify({ orders: owned.orders.length, sent: 2, arrived: 1 }),
+  )
+  const oldTile = keyOf(tileLink)
+  check(
+    'a new link for the tile order',
+    (await call(ownerA, 'POST', po, { action: 'relink', order: tileOrder.id })).status === 200 &&
+      (await call(clerkA, 'POST', po, { action: 'relink', order: tileOrder.id })).status === 403,
+  )
+  check(
+    'leaves the old one dead',
+    !(await (await call(NOBODY, 'GET', `/po/${oldTile}`)).text()).includes('Company A') &&
+      (await call(NOBODY, 'POST', `/api/po/${oldTile}`, { action: 'confirm', note: '' })).status ===
+        404,
+  )
+  const newTile = keyOf(
+    new URL((await poList(ownerA)).orders.find((o) => o.id === tileOrder.id)!.url!).pathname,
+  )
+  check(
+    'and taking the order back kills the link too',
+    (await call(ownerA, 'POST', po, { action: 'move', order: tileOrder.id, to: 'draft' }))
+      .status === 200 &&
+      (await call(NOBODY, 'POST', `/api/po/${newTile}`, { action: 'confirm', note: '' })).status ===
+        404 &&
+      (await deskOf(tilesOne)).orders.length === 0,
+  )
+  const audited = readFileSync(join(data, 'shops', a.id, 'audit.jsonl'), 'utf8')
+  check(
+    "the shop's log says who did what",
+    ['po_made', 'po_sent', 'po_confirmed', 'po_arrived', 'po_withdrawn'].every((action) =>
+      audited.includes(`"${action}"`),
+    ) &&
+      audited
+        .split('\n')
+        .some((line) => line.includes('"po_arrived"') && line.includes(`"who":"${clerkName}"`)),
+  )
+  check(
+    'making again keeps what went out',
+    (await call(ownerA, 'POST', po, make)).status === 200 &&
+      (await poList(ownerA)).orders.some((o) => o.id === boardOrder.id && o.status === 'arrived'),
+  )
+  /** The administrator's table of what went to each supplier, as the page shows it. */
+  const totalsOf = async (who: Who) => {
+    const page = await (await call(who, 'GET', '/admin')).text()
+    const at = page.indexOf('data-testid="purchase-totals"')
+    return at < 0 ? '' : page.slice(at, page.indexOf('</section>', at))
+  }
+  // Money is grouped with no-break spaces, as `formatMoney` writes it.
+  const grouped = (n: number) => String(n).replace(/\B(?=(\d{3})+$)/g, '\u00a0')
+  const totals = await totalsOf(admin)
+  check(
+    'the administrator sees what went to each supplier, and nothing of the customer',
+    totals.includes('Tiles Two') &&
+      totals.includes(grouped(boardOrder.total!)) &&
+      !/Private Customer|Secret kitchen of A/.test(totals),
+    totals.slice(0, 300),
+  )
+  check('and nobody else does', (await totalsOf(ownerA)) === '' && (await totalsOf(clerkA)) === '')
+  const cTrial = readAccounts().shops.find((s) => s.id === shopCId)!.trialEndsAt
+  changeAccounts((accounts) => {
+    accounts.shops.find((s) => s.id === shopCId)!.trialEndsAt = new Date(
+      Date.now() - DAY,
+    ).toISOString()
+  })
+  const cPurchase = await call(ownerC2, 'POST', `/api/kitchen/purchases/${cId}`, make)
+  check(
+    'after the trial no purchase order is made',
+    cPurchase.status === 403 && (await cPurchase.text()).includes('trial_ended'),
+  )
+  check(
+    'but they can still be looked at',
+    (await call(ownerC2, 'GET', `/api/kitchen/purchases/${cId}`)).status === 200,
+  )
+  changeAccounts((accounts) => {
+    accounts.shops.find((s) => s.id === shopCId)!.trialEndsAt = cTrial
+  })
+
   check(
     'the administrator hides a supplier',
     (
@@ -1736,6 +2089,96 @@ try {
       })
     ).status === 404,
   )
+
+  // 物品收藏和最近使用（B 线）
+  // ── A person's favourites and recent pieces: their own, kept in their own shop's data ──
+  const picksPath = '/api/kitchen/picks'
+  type Picks = { favorites?: string[]; recent?: string[] }
+  const picksOf = async (who: Who) => (await (await call(who, 'GET', picksPath)).json()) as Picks
+  check('nobody signed in reads no picks', (await call(NOBODY, 'GET', picksPath)).status === 401)
+  check(
+    'nor changes any',
+    (await call(NOBODY, 'POST', picksPath, { favorite: 'ks-sofa-2', on: true })).status === 401,
+  )
+  check(
+    'a star from another site is refused',
+    (
+      await call(
+        ownerA,
+        'POST',
+        picksPath,
+        { favorite: 'ks-sofa-2', on: true },
+        { origin: 'https://evil.example' },
+      )
+    ).status === 403,
+  )
+  for (const [what, body] of [
+    ['a path for an id', { used: '../accounts' }],
+    ['an id too long', { used: 'x'.repeat(121) }],
+    ['a field more', { used: 'ks-sofa-2', shop: b.id }],
+    ['no change at all', {}],
+  ] as const)
+    check(
+      `a change with ${what} is refused`,
+      (await call(ownerA, 'POST', picksPath, body)).status === 400,
+    )
+  const starred = await call(ownerA, 'POST', picksPath, { favorite: 'ks-sofa-2', on: true })
+  check(
+    'the owner of A stars a sofa',
+    starred.status === 200 && ((await starred.json()) as Picks).favorites?.[0] === 'ks-sofa-2',
+  )
+  for (const [who, name] of [
+    [clerkA, 'staff of the same shop'],
+    [ownerB, 'the owner of shop B'],
+    [admin, 'the administrator'],
+  ] as const)
+    check(
+      `${name} does not see that star`,
+      !((await picksOf(who)).favorites ?? []).includes('ks-sofa-2'),
+    )
+  for (const [who, name] of [
+    [crewOne, 'a crew'],
+    // Tiles One was hidden and signed out above; Tiles Two still has its desk.
+    [tilesTwo, 'a supplier'],
+  ] as const)
+    check(
+      `${name} has no item library to keep picks for`,
+      (await call(who, 'GET', picksPath)).status === 403 &&
+        (await call(who, 'POST', picksPath, { used: 'ks-sofa-2' })).status === 403,
+    )
+  const ownerAId = readAccounts().users.find((u) => u.email === 'owner@a.kz')!.id
+  check(
+    'the star is kept in shop A, in a file of the owner’s own',
+    (
+      JSON.parse(
+        readFileSync(join(data, 'shops', a.id, 'kitchen', 'picks', `${ownerAId}.json`), 'utf8'),
+      ) as Picks
+    ).favorites?.[0] === 'ks-sofa-2',
+  )
+  // Staff A was let go earlier; the clerk who joined since is staff of the same shop.
+  for (let i = 0; i < 20; i++) await call(clerkA, 'POST', picksPath, { used: `piece-${i}` })
+  const staffPicks = await picksOf(clerkA)
+  check(
+    'of what was placed, the last dozen are kept, the newest first',
+    staffPicks.recent?.length === 12 && staffPicks.recent[0] === 'piece-19',
+    staffPicks.recent,
+  )
+  check('and they are not the owner’s', ((await picksOf(ownerA)).recent ?? []).length === 0)
+  const picksTrial = readAccounts().shops.find((s) => s.id === shopCId)!.trialEndsAt
+  changeAccounts((accounts) => {
+    accounts.shops.find((s) => s.id === shopCId)!.trialEndsAt = new Date(
+      Date.now() - DAY,
+    ).toISOString()
+  })
+  const lateStar = await call(ownerC2, 'POST', picksPath, { favorite: 'ks-sofa-2', on: true })
+  check(
+    'after the trial a star is not kept',
+    lateStar.status === 403 && (await lateStar.text()).includes('trial_ended'),
+  )
+  check('but the picks are still read', (await call(ownerC2, 'GET', picksPath)).status === 200)
+  changeAccounts((accounts) => {
+    accounts.shops.find((s) => s.id === shopCId)!.trialEndsAt = picksTrial
+  })
 
   // ── A shop's own tiles and models: kept by the shop, seen by nobody else ──
   const board = {
@@ -1871,6 +2314,10 @@ try {
     'and so are its AR links',
     (await call(NOBODY, 'GET', `/api/kitchen/ar/model/${ar}`)).status === 404,
   )
+  check(
+    'and its purchase order links',
+    !(await (await call(NOBODY, 'GET', boardLink)).text()).includes('Company A'),
+  )
   setShopSuspended(a.id, false)
   check('a resumed shop is back', (await call(ownerA, 'GET', '/api/scenes')).status === 200)
   const page = await (await call(NOBODY, 'GET', `/ar/${ar}`)).text()
@@ -1878,11 +2325,83 @@ try {
     'the AR page shows the shop, not the customer or prices',
     page.includes('Company A') && !/Private Customer|7777|Secret kitchen/.test(page),
   )
+  // An order still out when the project is deleted: the fittings, sent to Tiles Two.
+  const fittingsNow = (await poList(ownerA)).orders.find((o) => o.group === 'c:hardware')!
+  await call(ownerA, 'POST', po, {
+    action: 'assign',
+    order: fittingsNow.id,
+    supplier: partnerId('Tiles Two'),
+  })
+  await call(ownerA, 'POST', po, { action: 'move', order: fittingsNow.id, to: 'sent' })
+  const fittingsLink = linkOf2(await poList(ownerA), fittingsNow.id)
   check('deleting a project', (await call(ownerA, 'DELETE', `/api/scenes/${id}`)).status === 204)
   check(
     'takes its proposals and pictures along',
     (await call(NOBODY, 'GET', `${p(two)}/0`)).status === 404 &&
       readdirSync(join(data, 'proposals')).length === 0,
+  )
+  check(
+    'and its drafts, while what went out keeps its link',
+    readdirSync(join(data, 'purchases')).length === 2 &&
+      (await call(ownerA, 'GET', po)).status === 404,
+  )
+  const offPage = await (await call(NOBODY, 'GET', fittingsLink)).text()
+  check(
+    'the supplier still opens the order that was out, and reads that the shop cancelled it',
+    /data-testid="po-cancelled"/.test(offPage) &&
+      offPage.includes('Company A') &&
+      !/data-testid="po-confirm"/.test(offPage) &&
+      !/Private Customer|Secret kitchen of A/.test(offPage),
+  )
+  const arrivedPage = await (await call(NOBODY, 'GET', boardLink)).text()
+  check(
+    'and the one that arrived as it was',
+    arrivedPage.includes('Company A') &&
+      !/data-testid="po-cancelled"/.test(arrivedPage) &&
+      !/Private Customer|Secret kitchen of A/.test(arrivedPage),
+  )
+  check(
+    'neither can be confirmed any more, by link or at the desk',
+    (
+      await call(NOBODY, 'POST', `/api/po/${keyOf(fittingsLink)}`, {
+        action: 'confirm',
+        note: '',
+      })
+    ).status === 409 &&
+      (await call(NOBODY, 'POST', `/api/po/${keyOf(boardLink)}`, { action: 'confirm', note: '' }))
+        .status === 409 &&
+      (await confirmAt(tilesTwo, fittingsNow.id)).status === 409,
+  )
+  check(
+    "the supplier's desk shows both, the one called off as such",
+    JSON.stringify((await deskOf(tilesTwo)).orders.map((o) => [o.id, o.status]).sort()) ===
+      JSON.stringify(
+        [
+          [boardOrder.id, 'arrived'],
+          [fittingsNow.id, 'cancelled'],
+        ].sort(),
+      ),
+  )
+  const archived = readFileSync(
+    join(data, 'shops', a.id, 'kitchen', 'purchase-archive.json'),
+    'utf8',
+  )
+  check(
+    'what went out stays bought, without the project or the customer',
+    (JSON.parse(archived) as { orders: { id: string }[] }).orders.length === 2 &&
+      !/Secret kitchen of A|Private Customer/.test(archived),
+  )
+  check(
+    "the shop's log says it was called off",
+    readFileSync(join(data, 'shops', a.id, 'audit.jsonl'), 'utf8').includes('"po_cancelled"'),
+  )
+  const after = await totalsOf(admin)
+  check(
+    'and the administrator counts what arrived, and what was called off apart',
+    after.includes('Tiles Two') &&
+      after.includes(grouped(boardOrder.total!)) &&
+      after.includes(`${grouped(fittingsNow.total!)}\u00a0₸ (1)`),
+    after.slice(0, 400),
   )
   check(
     'logging out clears the cookie',

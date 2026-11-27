@@ -35,6 +35,7 @@ export function PriceExcel({
   const file = useRef<HTMLInputElement>(null)
   const [result, setResult] = useState<PriceImport | null>(null)
   const [failed, setFailed] = useState(false)
+  // Builders' work comes as `w_<key>`, so its rows read `l_w_<key>` like the price form's.
   const label = (key: string) => t(SINGLE_LABELS[key] ?? (`l_${key}` as MessageKey))
 
   const save = async () => {
@@ -73,7 +74,10 @@ export function PriceExcel({
   return (
     <section className="mb-6 rounded-2xl border border-border/60 bg-background p-5">
       <h2 className="mb-1 font-medium">{t('xl_title')}</h2>
-      <p className="mb-4 text-muted-foreground text-sm">{t('xl_hint')}</p>
+      <p className="mb-1 text-muted-foreground text-sm">{t('xl_hint')}</p>
+      <p className="mb-4 text-muted-foreground text-sm" data-testid="price-excel-works">
+        {t('c3_xlWorks')}
+      </p>
       <input
         accept=".xlsx"
         className="hidden"

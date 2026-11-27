@@ -2525,6 +2525,13 @@ const ROWS = {
     'Draft, awaiting review by a local lawyer',
   ],
   b_legalUpdated: ['Редакция от {d}', '{d} редакциясы', '更新于 {d}', 'Version of {d}'],
+  // 施工单价 Excel 和 2D 贴墙（C 线）
+  c3_xlWorks: [
+    'В таблице есть и расценки на отделку, электрику и сантехнику (код works.…): работа с расходниками за единицу, без наценки.',
+    'Кестеде әрлеу, электр және сантехника бағалары да бар (works.… коды): бірлік үшін жұмыс пен шығын материалы, үстемесіз.',
+    '表里也有装修施工和水电的单价（代码 works.…）：每个单位的人工加辅料，不再加毛利。',
+    'The table also has the rates for finishing, wiring and plumbing (code works.…): labour and sundries per unit, sold without margin.',
+  ],
   // 户型 PDF 和物品收藏（B 线）
   pf_fromPlanHint: [
     'Загрузите план: фото, скриншот (JPG, PNG, WEBP) или PDF.',

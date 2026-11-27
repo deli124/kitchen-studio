@@ -52,13 +52,19 @@ import { CabinetCard, CabinetRunCard, CabinetsPanel, kindLabel } from './kitchen
 import { EditorLoading, setEditorLoading } from './kitchen/editor-loading'
 import { HousePanel } from './kitchen/house-panel'
 import { interiorView, overviewPose } from './kitchen/interior-camera'
+import { PickedItems, PickStar, type PickView, PickViews, usePicks } from './kitchen/item-picks'
 import { ReplacePanel, useReplaceSession } from './kitchen/item-replace'
 import { ItemToolbar, replaceKey } from './kitchen/item-toolbar'
 import { useT } from './kitchen/lang'
 import { LiveQuoteProvider } from './kitchen/live-quote'
 import { MepPanel } from './kitchen/mep'
 import { MepPlan2D, MepPlan3D } from './kitchen/mep-layers'
-import { installPlacementGuide, PlacementGuide3D, ScreenProbe } from './kitchen/placement-guide'
+import {
+  installPlacementGuide,
+  PlacementGuide2D,
+  PlacementGuide3D,
+  ScreenProbe,
+} from './kitchen/placement-guide'
 import { QuotePanel } from './kitchen/quote-panel'
 import { KitchenCommands } from './kitchen-browser'
 import { useSupplierCatalog } from './market/supplier-catalog'
@@ -114,13 +120,28 @@ function EditorItemsPanel() {
   )
   const { lang, t } = useT()
   const replacing = useReplaceSession()
+  // The person's favourites and what they put in a room last, beside the whole library.
+  const [view, setView] = useState<PickView>('all')
+  usePicks()
   // Replacing a piece: the list becomes things of its kind.
   if (replacing) return <ReplacePanel catalog={items ?? CATALOG_ITEMS} lang={lang} t={t} />
   return (
     <div className="flex h-full flex-col">
       <p className="shrink-0 px-3 pt-2 text-muted-foreground text-xs">{t('i_notPriced')}</p>
+      <div className="shrink-0 px-2 pt-2">
+        <PickViews onView={setView} t={t} view={view} />
+      </div>
       <div className="min-h-0 flex-1">
-        <ItemsPanel items={items} showSourceFilter={false} showTagFilters={false} />
+        {view === 'all' ? (
+          <ItemsPanel
+            items={items}
+            showSourceFilter={false}
+            showTagFilters={false}
+            tileAccessory={(item) => <PickStar id={item.id} t={t} />}
+          />
+        ) : (
+          <PickedItems catalog={items ?? CATALOG_ITEMS} lang={lang} t={t} view={view} />
+        )}
       </div>
     </div>
   )
@@ -590,7 +611,12 @@ function SceneEditor({ initialScene, meta: initialMeta }: SceneLoaderProps) {
         <SupplierSurfaces products={surfaces} />
         <Editor
           disablePostFx={lightPreview}
-          floorplanSceneSlot={<MepPlan2D />}
+          floorplanSceneSlot={
+            <>
+              <MepPlan2D />
+              <PlacementGuide2D t={t} />
+            </>
+          }
           layoutVersion="v2"
           loadingSlot={<EditorLoading t={t} />}
           onLoaderChange={setEditorLoading}

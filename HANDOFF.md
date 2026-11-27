@@ -6,51 +6,23 @@ Kitchen Studio：给哈萨克斯坦/中亚定制家具店用的设计 + 报价�
 
 ## 现在的状态
 
-### 第三批进行到哪了（2026-11-27 中断）
+### 第三批（2026-11-27，第三十八轮；中途停过一次，第二天接着做完）
 
-用户说"现在停下来，记录工作。明天再做。"第三批做到一半停下，**只有第 0 件提交了**，三条线的改动原样留在工作区，都没提交、都没跑过整套验证。
-部署只打已提交的代码（第 0 件），所以这些半成品留在工作区是安全的。
-
-- **第 0 件，已提交 `0e9c9bc`**：`deploy/build.sh` 在临时副本里还原到 HEAD、删掉未跟踪未忽略的文件再打包，有未提交改动时打印"有未提交的改动，没有包含在内"，
-  包名不再带"+"；`scripts/verify.sh` 用 `KS_BUILD_WORKTREE=1` 把未提交改动打进去。加了打包锁 `deploy/.build-lock`（第二个打包退出码 75）和 `deploy/out.next` 整体换入。
-  实测：同时起两次一个成功一个拒绝，包里嵌的构建名和 `BUILD` 一致；不带开关的包不含探针文件，带开关的含。
-  用户 07:25 那次 `push.sh` 和我的两次测试打包同时跑过（那时还没有锁）；查过：线上 `/api/health` 报 `d397ef0-202611270223`，是用户自己那次的包，里面没有两个探针文件。
-- **A 线 采购单**（子代理做，笔记 `lineA3-2026-11-27.md`）：五项的代码都写完了，没有半截的代码。
-  新文件：`packages/quote/src/purchase.ts`（+ `.test.ts`）、`apps/editor/lib/purchase-store.ts`（+ `.test.ts`）、`app/api/kitchen/purchases/`、`app/api/market/me/purchases/`、
-  `app/api/po/`、`app/po/`（供应商凭链接看单）、`app/purchase/`（门店打印页）、`app/purchase.css`、`components/kitchen/{purchases,purchase-sheet,purchase-admin}.tsx`、
-  `purchase-excel.ts`、`components/market/supplier-orders.tsx`；改了 `(work)/admin/page.tsx`、`(work)/orders/page.tsx`、`order-board.tsx`、`quote-panel.tsx`、`partner-desk.tsx`、
-  `api/scenes/[id]/route.ts`（删项目连带删采购单）、`account-http.ts`、`audit.ts`、`diagnostics.ts`（+ test）、`proxy.ts`（+ test，放行 `/po/`、`/api/po/`）、
-  `packages/quote/package.json`（`./purchase` 子路径）、`scripts/accounts-e2e.ts`（一大块新检查）、`e2e/scenarios.mjs`（`purchase` 场景）。
-  跑过：副本里单元测试 purchase 15 项、purchase-store 等 22 项过；`tsc` 0 错（在最后加限速函数、改 accounts-e2e 之前）。
-  **没过或没跑**：`purchase` 场景 4 次都在打开首页时超时（见下面开发服务的问题），一次没走到采购单；`check.sh` 没跑完；accounts-e2e 的新检查一次没跑；界面没截图看过。
-  待定的三个做法：删项目会连已发出的单一起删（以后算抽成会少）；开料费算进板材单；供应商页不显示项目名。
-- **B 线 PDF/WEBP 户型图、物品收藏和最近使用**（子代理做，笔记 `lineB3-2026-11-27.md`）：
-  依赖：`apps/editor` 加了 `pdfjs-dist` 6.5.438（固定版本，用 legacy 构建；`apps/editor/package.json`、`bun.lock`），资源放在 `apps/editor/public/decoders/pdfjs/`（4.2 MB，在已有的 `decoders/` 下，`proxy.ts` 不用改）。
-  新文件：`lib/plan-pdf.ts`（+ test）、`components/kitchen/pdf-pages.tsx`、`lib/item-picks.ts`（+ test）、`lib/item-picks-store.ts`、`app/api/kitchen/picks/`、`components/kitchen/item-picks.tsx`；
-  改了 `house-panel.tsx`、`scene-loader.tsx`（`EditorItemsPanel` 和顶部一行 import）；上游开了一个口子 `tileAccessory`：`packages/editor/src/components/ui/item-catalog/item-catalog.tsx` +12/−1、
-  `items-panel/index.tsx` +7（还没记进上游改动表）。
-  浏览器里走通的：PDF 第一次用时才加载、两页出缩略图、选第 2 页读出 2 间房、只上传一张 JPEG、坏的和带密码的 PDF 各说一句原因；收藏接口用 curl 测过。
-  **没过**：WEBP 能读出墙门窗但生成后存盘是空的（没查原因）；收藏点星后马上查询是空的；场景脚本选物品格子匹配到两个元素中断，"放进房间→进最近使用→从收藏点出来放"没跑到；
-  `plans` 场景还没插进 `e2e/scenarios.mjs`；`THIRD_PARTY_NOTICES.md` 没补 pdf.js；accounts-e2e 要补的检查清单在笔记第 7 节，没写；`check.sh` 没跑。
-- **C 线 施工单价进 Excel、2D 贴墙**（子代理做，笔记 `lineC3-2026-11-27.md`）：两项代码都写完了。
-  施工单价：`packages/quote/src/price-sheet.ts` 导出多 21 行 `works.<工种>`，老表导入不报错不动施工单价；`price-sheet.test.ts` 10 项在副本里过；`price-excel.tsx` 改了显示；价格页没在浏览器里点过。
-  2D 贴墙：上游 `packages/editor/src/index.tsx` +1（导出 `getFloorPlacementAdvisor`）、`packages/nodes/src/item/floorplan-move.ts` 约 +21/−5（2D 拖落地家具问同一个放置顾问；**已在 `packages/nodes` 里 `bun run build`**）、
-  新测试 `packages/nodes/src/item/floorplan-move-advisor.test.ts`（4 项过，`scripts/check.sh` 加了一步跑它）；`placement-guide.tsx` 新加 `PlacementGuide2D`；`scene-loader.tsx` 的 `floorplanSceneSlot` 和 import；
-  `furniture` 场景加了 9 项 2D 检查。在"过滤掉热更新重载消息"的跑法下 furniture 32 项、kitchen 9 项、mep 12 项过；原样的 `run.mjs` 没跑通；`check.sh` 没跑。2D 不判和别的家具重叠（3D 判），要一致得再改上游。
-- **开发服务的问题**：3002 的开发服务后来一连上热更新就整页重载，场景开头 30 秒超时。B、C 都怀疑和 B 线装依赖改了 `package.json` 有关，没查实。我已停掉它。
-  另外几条线同时跑场景时，场景接口的限流按地址共用，会回 429。
-- **工作区里未提交的**（54 项：29 个改过的文件、25 个新文件或目录）：A、B、C 三条线共用的有 `packages/quote/src/messages.ts`（末尾三块，各以 `// 采购单（A 线）`、`// 户型 PDF 和物品收藏（B 线）`、
-  `// 施工单价 Excel 和 2D 贴墙（C 线）` 开头）、`e2e/scenarios.mjs`（A 的 `purchase`、C 在 `furniture` 里的 2D 检查）、`apps/editor/components/scene-loader.tsx`（B、C 各一处）、`scripts/check.sh`（C）。
-  逐个文件以 `git status --short` 为准，归属见上面三段和三份笔记。
-- **AOCI 这次没维护**：维护工具一次要处理所有改过的文件，半成品不写条目，留到明天三条线做完再一起维护。
-- 三份子代理笔记在会话笔记目录 `~/Library/Application Support/Claude/side-session-notes/local_6e8829f2-6a14-461b-9595-3228b2f28669/`（`lineA3`、`lineB3`、`lineC3`）。
-  B、C 用来绕开整页重载的临时脚本在 `/private/tmp/claude-501/…/scratchpad/lineB3/`、`lineC3/`，**重启电脑就没了**，不必依赖它们。
-
-**明天接手第一步**：
-1. `bash start.sh dev` 重启开发服务，打开一个项目看页面还会不会整页重载；还会就先查是不是 `apps/editor/package.json` 加 `pdfjs-dist` 引起的（重装 `bun install`、清 `apps/editor/.next`）。
-2. `bash scripts/check.sh`，修到全绿（B 线有 1 个单元测试改过后没再跑）。
-3. 按三份笔记补完各自剩下的：A 跑通 `purchase` 场景；B 查 WEBP 存盘为空、收藏点星后为空、插入 `plans` 场景、补 `THIRD_PARTY_NOTICES.md` 和 accounts-e2e 检查；C 用原样的 `run.mjs` 跑 `furniture mep kitchen`。
-4. `bash scripts/verify.sh`（会跑新的越权检查），通过后维护 AOCI，更新 `README-KITCHEN.md`、`COOHOM-PARITY.md`、本文件的上游改动表（B 的两个、C 的两个上游文件），三条线各自提交。
+- **第 0 件 `0e9c9bc`**：打包只打最新提交（临时副本里还原到 HEAD 再打包，`KS_BUILD_WORKTREE=1` 才带未提交改动，`verify.sh` 打开它），打包锁 `deploy/.build-lock`、新包在 `deploy/out.next` 整体换入。
+- **A 线 材料采购单 `<提交A>`**（子代理做，笔记 `lineA3-2026-11-27.md`）：见 `README-KITCHEN.md`"材料采购单"。用户定的三个做法：删项目时已发出、已确认的单变"门店已取消"（供应商仍能只读打开），
+  已到货的只脱钩，草稿一起删；开料费不进采购单；供应商页只显示单号，不显示项目名和客户。管理员按月按供应商汇总里"已取消"单独一列。
+  越权测试第一次跑有 16 项不过，查下来都是检查写错（用了前面已被停用的员工、两家店碰巧用同一个项目 id、金额里的不换行空格），代码没错，没有放宽权限。
+- **B 线 PDF/WEBP 户型图、物品收藏和最近使用 `<提交B>`**（笔记 `lineB3-2026-11-27.md`）：加了依赖 `pdfjs-dist` 6.5.438（固定版本，legacy 构建；连带的可选原生依赖 `@napi-rs/canvas` 只在 Node 下用，没有进部署包）。
+  上游 `item-catalog.tsx`、`items-panel/index.tsx` 开了 `tileAccessory` 口子。修了一个真 bug：放置时跟着鼠标的预览节点被当成"放置过"。之前以为"WEBP 生成后存盘为空"，其实是场景等得不够久。
+- **C 线 施工单价进 Excel、2D 贴墙 `<提交C>`**（笔记 `lineC3-2026-11-27.md`）：价格表 Excel 多 21 行 `works.<工种>`；2D 拖落地家具问 3D 同一个放置顾问（贴墙、距离、压墙、出房间、重叠、Alt 照放），
+  上游 `floorplan-move.ts`、`editor/src/index.tsx`。
+- **"浏览器场景打开首页超时"查清了**：不是任何代码改动，也不是 pdfjs-dist（之前这段写的怀疑是错的）。是当时 3002 那个 Next 16.4.6 开发服务进程的 Turbopack 内部状态坏了：
+  每次热更新连上就下发 `restart`，页面无限整页重载。用最新提交和整个工作区各做了一份副本起开发服务对照，都不重载；重启那个服务、同一份缓存也好了。生产包没有热更新通道，不受影响。
+  `e2e/lib.mjs` 现在看到开发服务发 `restart` 就直接报"开发服务发来 restart，先重启开发服务"，不再在首页干等超时。再遇到：重启开发服务；还不好就删 `apps/editor/.next/dev`。
+- **验证**：`bash scripts/verify.sh` 通过：越权测试 1482 项 0 失败；浏览器 20 个场景 254 项（新增 `purchase` 28、`priceExcel` 9、`plans` 24，`furniture` 32 含 2D 9 项）。
+- **没验证的**：只在这台 M1 的 Chrome 上；开账号时员工看到的采购一节、供应商工作台列表只有接口层面的检查；"WhatsApp 发给供应商"没点过；采购单归档文件没有大小上限；
+  真实开发商的 PDF（扫描件、特殊编码、内嵌字体）没试过，场景里的 PDF 是代码画的；Excel 是脚本改的，没用真 Excel/WPS 打开改过；2D 分屏拖动没试；
+  B 线见过两次偶发"生成墙后没有房间"（一次 WEBP、一次 PNG），根因没查到，整套验证里没出现；俄、哈文案没请本地人看。
 
 - 代码：分支 `kitchen-studio`，工作区干净。`origin` 是别人的公开仓库，**绝不 push**，只本地提交。
 - 已做完：橱柜/衣柜/全屋设计、实时报价、冻结方案和客户在线确认、图纸、AR、效果图（选角度、白天夜晚）、多店账号、
@@ -388,6 +360,9 @@ Snaptrude 那一侧（设计时数据是活的）：实时报价 ✅、三档对
 | `editor/src/lib/selection-toolbar.ts`（新） | 选中浮动菜单的宿主替换口子 | 家具的替换、复制、转 90°、删除工具栏在宿主里做，文案走我们的四语 | 36 |
 | `editor/src/components/editor/floating-action-menu.tsx` | 有宿主工具栏时用它代替内置的一排 | 同上；更早一轮改过简洁模式下关快捷按钮 | 36（及更早） |
 | `editor/src/index.tsx` | 导出上面两个口子 | 宿主要用 | 36（及更早） |
+| `nodes/src/item/floorplan-move.ts` | 约 +35/−5：2D 拖落地家具时问放置顾问（贴墙、压墙、出房间、重叠并说原因，每次报判定）；新测试 `floorplan-move-advisor.test.ts` | 2D 和 3D 的摆放规则一致；没设顾问时行为不变 | 38 |
+| `editor/src/index.tsx` | 再导出 `getFloorPlacementAdvisor` | nodes 包里的 2D 拖动要拿到宿主的顾问 | 38 |
+| `editor/src/components/ui/item-catalog/item-catalog.tsx`、`ui/sidebar/panels/items-panel/index.tsx` | +12/−1、+7：可选参数 `tileAccessory` | 宿主在物品格子角上放收藏星标 | 38 |
 | `editor/src/hooks/use-auto-save.ts` | 撤销或重做得到的空图放行 | 撤回到空户型时原来不存盘，刷新后墙又回来 | 35 |
 | `editor/src/components/ui/sidebar/tab-bar.tsx` | 收起时仍竖排各入口图标 | 窄窗口找不到"户型"等入口，宿主换不掉这一栏 | 34 |
 | `editor/src/components/ui/item-catalog/*`（`catalog-items.tsx`、`ks-items.json`、`cc0-items.json`） | 换成我们自己的家具目录（35 件自制 + 77 件 CC0），带俄哈中名称 | 上游目录从它自己的云存储加载、没有署名 | 早期 |

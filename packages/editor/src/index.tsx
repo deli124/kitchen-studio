@@ -606,6 +606,7 @@ export {
   type FloorFootprint,
   type FloorPlacementAdvisor,
   type FloorPlacementVerdict,
+  getFloorPlacementAdvisor,
   setFloorPlacementAdvisor,
 } from './lib/floor-placement-advisor'
 export {

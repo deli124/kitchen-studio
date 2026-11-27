@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { translate } from './messages'
 import { SAMPLE_PRICE_BOOK } from './price-book'
 import { importPrices, parsePrice, priceRows } from './price-sheet'
+import { WORK_KEYS, WORK_UNITS } from './work-keys'
 import { readXlsx } from './xlsx-read'
 
 const book = SAMPLE_PRICE_BOOK
@@ -24,6 +25,7 @@ describe('price table', () => {
     for (const key of Object.keys(book.hardware)) expect(rows).toContain(`hardware.${key}`)
     for (const key of Object.keys(book.accessories)) expect(rows).toContain(`accessories.${key}`)
     for (const key of Object.keys(book.services)) expect(rows).toContain(`services.${key}`)
+    for (const key of Object.keys(book.works)) expect(rows).toContain(`works.${key}`)
   })
 
   test('changed prices, brands, names and new materials come in', () => {
@@ -77,6 +79,62 @@ describe('price table', () => {
         'ru',
       ).changes,
     ).toEqual([])
+  })
+
+  test("the builders' rates go out with their units and come back by code", () => {
+    const rows = priceRows(book, (key) => key, 'ru')
+    for (const key of WORK_KEYS)
+      expect(rows.find((r) => r.code === `works.${key}`)).toEqual({
+        code: `works.${key}`,
+        name: `w_${key}`,
+        unit: WORK_UNITS[key],
+        price: book.works[key],
+        brand: '',
+      })
+    expect(rows.find((r) => r.code === 'works.floorTile')!.unit).toBe('m2')
+    expect(rows.find((r) => r.code === 'works.cable25')!.unit).toBe('m')
+    expect(rows.find((r) => r.code === 'works.breaker')!.unit).toBe('pcs')
+    const cells = table(rows)
+    cells.find((row) => row[0] === 'works.pipeHot')![3] = '3 150'
+    cells.find((row) => row[0] === 'works.doorInstall')![1] = 'Дверь под ключ'
+    cells.find((row) => row[0] === 'works.doorInstall')![3] = '21000'
+    const { book: next, changes, problems } = importPrices(book, cells, 'ru')
+    expect(problems).toEqual([])
+    expect(next.works).toEqual({ ...book.works, pipeHot: 3150, doorInstall: 21_000 })
+    expect(changes).toEqual([
+      { name: 'w_pipeHot', before: String(book.works.pipeHot), after: '3150' },
+      { name: 'Дверь под ключ', before: String(book.works.doorInstall), after: '21000' },
+    ])
+    // Out and back in again: nothing more changes.
+    const again = importPrices(next, table(priceRows(next, (key) => key, 'ru')), 'ru')
+    expect(again.changes).toEqual([])
+    expect(again.book).toEqual(next)
+    // A rate that is not one: named, and the rest still comes in.
+    const bad = importPrices(
+      book,
+      [
+        ['code', 'price'],
+        ['works.nothing', '5'],
+        ['works.__proto__', '5'],
+        ['works.ceiling', '6000'],
+      ],
+      'ru',
+    )
+    expect(bad.problems.map((p) => p.text)).toEqual(['works.nothing', 'works.__proto__'])
+    expect(bad.book.works.ceiling).toBe(6000)
+  })
+
+  test('a table saved before the rates were in it leaves them as they are', () => {
+    const shop = { ...book, works: { ...book.works, wallPaint: 5_200, panel: 52_000 } }
+    const old = table(
+      priceRows(shop, (key) => key, 'ru').filter((r) => !r.code.startsWith('works.')),
+    )
+    old.find((row) => row[0] === 'hardware.hinge')![3] = '650'
+    const { book: next, changes, problems } = importPrices(shop, old, 'ru')
+    expect(problems).toEqual([])
+    expect(changes).toHaveLength(1)
+    expect(next.hardware.hinge).toBe(650)
+    expect(next.works).toEqual(shop.works)
   })
 
   test('reads numbers the way people write them', () => {

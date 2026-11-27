@@ -17,6 +17,7 @@ import {
   nodeRegistry,
   resolveSupportSlabPatch,
   resolveSurfacePlacement,
+  spatialGridManager,
   surfaceRegionContainsPoint,
   useLiveNodeOverrides,
   useScene,
@@ -30,8 +31,11 @@ import {
 } from '@pascal-app/core/procedural-items'
 import {
   applyFloorplanAlignment,
+  getActiveSnappingMode,
+  getFloorPlacementAdvisor,
   isGridSnapActive,
   isMagneticSnapActive,
+  snapUpToGridStep,
   surfaceAttachmentId,
   surfaceFramePose,
   updateSurfaceNode,
@@ -243,6 +247,9 @@ function buildFloorItemSession(
   }
   if (host?.type === 'block' && node.blockFaceId) levelRotation.splice(0, 3, 0, rotationY, 0)
   const resolvePlanPoint = createPlanarMovePointResolver(planTransform.point, node)
+  // Plain floor furniture asks the host's placement advisor, as the 3D placement coordinator does.
+  const advisor =
+    !hosted && !node.asset.attachTo && startLevelId ? getFloorPlacementAdvisor() : null
   // Alignment candidates gathered once — scene is stable during the drag.
   const candidates = collectAlignmentAnchors(nodes, node.id)
   const scene = createSceneApi(useScene)
@@ -467,11 +474,34 @@ function buildFloorItemSession(
           return
         }
       }
-      const nextPosition: [number, number, number] = [
-        snapped[0],
-        hosted ? 0 : node.position[1],
-        snapped[1],
-      ]
+      let [x, z] = snapped
+      if (advisor) {
+        const [width, height, depth] = getScaledDimensions(node)
+        const turn = levelRotation[1]
+        const at = { itemId: node.id, levelId: startLevelId!, x, z, rotationY: turn, width, depth }
+        const slide = getActiveSnappingMode() !== 'off' ? advisor.snap?.(at) : null
+        if (slide) {
+          at.x = x += slide[0]
+          at.z = z += slide[1]
+        }
+        // Other furniture in the way, checked as the 3D floor placement does; the host may
+        // overlook some of it.
+        const { valid, conflictIds } = spatialGridManager.canPlaceOnFloor(
+          at.levelId,
+          [x, node.position[1], z],
+          [snapUpToGridStep(width), height, snapUpToGridStep(depth)],
+          levelRotation,
+          [node.id],
+        )
+        const overlap = !(valid || (conflictIds.length > 0 && advisor.allow?.(at, conflictIds)))
+        // Alt places anyway, as in 3D. A refused spot is shown but not committed.
+        const reason = input.modifiers.altKey
+          ? null
+          : (advisor.block?.(at) ?? (overlap ? 'overlap' : null))
+        commitBlocked = reason !== null
+        advisor.report?.(at, { placeable: !commitBlocked, reason })
+      }
+      const nextPosition: [number, number, number] = [x, hosted ? 0 : node.position[1], z]
 
       lastPatch = {
         ...(node.blockFaceId ? clearFaceHostItemFields(host) : {}),

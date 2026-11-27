@@ -1,5 +1,6 @@
 import { type PriceBook, PriceBookSchema } from './price-book'
 import type { Lang } from './types'
+import { WORK_KEYS, WORK_UNITS } from './work-keys'
 
 /** A price list as a table: one row a price, found again by its code. */
 export type PriceRow = { code: string; name: string; unit: string; price: number; brand: string }
@@ -47,6 +48,11 @@ export function priceRows(book: PriceBook, label: (key: string) => string, lang:
         row(`${group}.${key}`, key, UNITS[key] ?? 'pcs', price),
       ),
     ),
+    // Builders' work, by its own unit and named `l_w_<key>`; a rate, so no brand.
+    ...WORK_KEYS.map((key) => ({
+      ...row(`works.${key}`, `w_${key}`, WORK_UNITS[key], book.works[key]),
+      brand: '',
+    })),
     {
       code: 'marginPercent',
       name: label('margin'),
@@ -189,7 +195,12 @@ export function importPrices(book: PriceBook, cells: string[][], lang: Lang): Pr
       set(next.marginPercent, () => {
         next.marginPercent = price
       })
-    else if (
+    else if (group === 'works' && (WORK_KEYS as readonly string[]).includes(key)) {
+      const work = key as (typeof WORK_KEYS)[number]
+      set(next.works[work], () => {
+        next.works[work] = price
+      })
+    } else if (
       (GROUPS as readonly string[]).includes(group) &&
       Object.hasOwn(next[group as (typeof GROUPS)[number]], key)
     ) {

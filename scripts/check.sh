@@ -47,6 +47,8 @@ step "Unit tests: app" bash -c 'cd apps/editor && bun test lib proxy.test.ts'
 # Upstream editor code changed here runs its own tests: the autosave guard (an undo back to the empty
 # plan is saved) and direct dragging (the one selected piece of furniture drags without a modifier).
 step "Unit tests: editor (what we changed)" bash -c 'cd packages/editor && bun test src/hooks/use-auto-save.test.ts src/lib/direct-manipulation.test.ts'
+# The plan's furniture move asks our placement advisor (snap to a wall, refuse a spot, report it).
+step "Unit tests: nodes (what we changed)" bash -c 'cd packages/nodes && bun test src/item/floorplan-move-advisor.test.ts'
 if [ "${1:-}" != "quick" ]; then
   step "Unit tests: viewer" bash -c 'cd packages/viewer && bun test'
 fi

@@ -41,6 +41,15 @@ export async function session(browser, name, options = {}) {
   const failures = []
   const errors = []
   page.on('pageerror', (error) => errors.push(String(error).slice(0, 300)))
+  // A development server whose Turbopack state has gone bad answers every hot-reload connection
+  // with "restart", and the page reloads for ever; say so instead of timing out on the first page.
+  page.on('websocket', (socket) => {
+    if (!socket.url().includes('/_next/hmr')) return
+    socket.on('framereceived', ({ payload }) => {
+      if (typeof payload === 'string' && payload.includes('"type":"restart"'))
+        errors.push('the development server sent "restart" and the page reloads: restart the server')
+    })
+  })
   page.on(
     'console',
     (message) =>

@@ -2,6 +2,7 @@
 
 import {
   crossesWall,
+  footprintCorners,
   outsideRooms,
   type PlanRoom,
   type PlanWall,
@@ -10,9 +11,9 @@ import {
   wallSnap,
 } from '@kitchen/quote'
 import type { MessageKey } from '@kitchen/quote/messages'
-// While a piece of furniture is placed or moved: it slides onto a wall it comes close to, it may
-// not go into a wall, the distance from each of its sides to the wall that side faces is drawn on
-// the floor in millimetres, and a refused spot says why in one sentence.
+// While a piece of furniture is placed or moved, in 3D or on the plan: it slides onto a wall it
+// comes close to, it may not go into a wall, the distance from each of its sides to the wall that
+// side faces is drawn on the floor in millimetres, and a refused spot says why in one sentence.
 import {
   type AnyNode,
   type ItemNode,
@@ -25,8 +26,12 @@ import {
   type FloorFootprint,
   type FloorPlacementVerdict,
   LocalizedHtml,
+  movingNodeOf,
   setFloorPlacementAdvisor,
+  useFloorplanRender,
+  useInteractionScope,
 } from '@pascal-app/editor'
+import { useViewer } from '@pascal-app/viewer'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import { Box3, BufferGeometry, Float32BufferAttribute, type Group, Vector3 } from 'three'
@@ -134,8 +139,24 @@ export function installPlacementGuide(): () => void {
           : null,
       ),
   })
+  // A move on the plan ends without a word to the advisor (dropped, refused or Esc): the carry is
+  // over when the editor lets go of the node it was moving.
+  const unwatch = useInteractionScope.subscribe((state, before) => {
+    if (movingNodeOf(before.scope) && !movingNodeOf(state.scope)) publish(null)
+  })
+  // Only in a browser driven by a test: the scene and the guide, whichever view is open.
+  const probe = navigator.webdriver ? (window as unknown as Record<string, unknown>) : null
+  if (probe) {
+    probe.__ksNodes = () => useScene.getState().nodes
+    probe.__ksGuide = () => guide
+  }
   return () => {
     remove()
+    unwatch()
+    if (probe) {
+      delete probe.__ksNodes
+      delete probe.__ksGuide
+    }
     publish(null)
   }
 }
@@ -241,9 +262,115 @@ export function PlacementGuide3D({ t }: { t: (key: MessageKey) => string }) {
   )
 }
 
+/** About how wide a label is: CJK letters are square, the rest a little over half the size. */
+const textWidth = (text: string, size: number) =>
+  [...text].reduce((sum, c) => sum + (c.charCodeAt(0) > 0x2e80 ? 1 : 0.6), 0) * size
+
 /**
- * Only in a browser driven by a test (navigator.webdriver): where a node is on the screen, and the
- * scene and selection, so the browser scenarios can point at a piece of furniture in the 3D view.
+ * On the plan (the editor's floor-plan slot: the level's metres, y down is +z): the same distances
+ * and reason as in 3D, and the outline of a refused spot. Sizes are in screen pixels times
+ * `unitsPerPixel`; labels turn back against the plan's rotation so they read upright.
+ */
+export function PlacementGuide2D({ t }: { t: (key: MessageKey) => string }) {
+  const current = usePlacementGuide()
+  const levelId = useViewer((s) => s.selection.levelId)
+  const render = useFloorplanRender()
+  const root = useRef<SVGGElement>(null)
+  useEffect(() => {
+    if (!navigator.webdriver) return
+    const probe = window as unknown as Record<string, unknown>
+    // Where a point of the level's plan is on the screen, for the browser scenarios.
+    probe.__ksPlanScreen = (x: number, z: number) => {
+      const matrix = root.current?.getScreenCTM()
+      if (!matrix) return null
+      const p = new DOMPoint(x, z).matrixTransform(matrix)
+      return [p.x, p.y]
+    }
+    return () => {
+      delete probe.__ksPlanScreen
+    }
+  }, [])
+  const px = render?.unitsPerPixel ?? 0.01
+  const upright = -(render?.sceneRotationDeg ?? 0)
+  const shown = current && current.footprint.levelId === levelId ? current : null
+  const pill = (key: string, at: [number, number], text: string, red = false) => {
+    const size = (red ? 12 : 11) * px
+    const width = textWidth(text, size) + (red ? 20 : 12) * px
+    const height = size + (red ? 12 : 8) * px
+    return (
+      <g key={key} transform={`rotate(${upright} ${at[0]} ${at[1]})`}>
+        <rect
+          fill={red ? 'rgba(185, 28, 28, 0.92)' : 'rgba(15, 23, 42, 0.88)'}
+          height={height}
+          rx={height / 2}
+          width={width}
+          x={at[0] - width / 2}
+          y={at[1] - height / 2}
+        />
+        <text
+          data-testid={red ? 'plan-reason' : 'plan-gap'}
+          fill="#f8fafc"
+          fontFamily="-apple-system, system-ui, sans-serif"
+          fontSize={size}
+          fontWeight={600}
+          textAnchor="middle"
+          x={at[0]}
+          y={at[1] + size * 0.36}
+        >
+          {text}
+        </text>
+      </g>
+    )
+  }
+  const footprint = shown?.footprint
+  const reason =
+    shown && !shown.verdict.placeable
+      ? t(REASON[shown.verdict.reason ?? ''] ?? ('pg_surface' satisfies MessageKey))
+      : null
+  return (
+    <g data-testid="placement-guide-2d" pointerEvents="none" ref={root}>
+      {shown?.gaps
+        .filter((g) => g.gap >= TOUCHING)
+        .map((g) => (
+          <g key={g.side}>
+            <line
+              stroke="#0284c7"
+              strokeDasharray="5 3"
+              strokeWidth={1.5}
+              vectorEffect="non-scaling-stroke"
+              x1={g.from[0]}
+              x2={g.to[0]}
+              y1={g.from[1]}
+              y2={g.to[1]}
+            />
+            {pill(
+              g.side,
+              [(g.from[0] + g.to[0]) / 2, (g.from[1] + g.to[1]) / 2],
+              String(Math.round(g.gap * 1000)),
+            )}
+          </g>
+        ))}
+      {footprint && reason && (
+        <>
+          <polygon
+            fill="rgba(239, 68, 68, 0.18)"
+            points={footprintCorners(footprint)
+              .map(([x, z]) => `${x},${z}`)
+              .join(' ')}
+            stroke="#ef4444"
+            strokeWidth={2}
+            vectorEffect="non-scaling-stroke"
+          />
+          {pill('reason', [footprint.x, footprint.z], reason, true)}
+        </>
+      )}
+    </g>
+  )
+}
+
+/**
+ * Only in a browser driven by a test (navigator.webdriver): where a node is on the screen, so the
+ * browser scenarios can point at a piece of furniture in the 3D view.
  */
 export function ScreenProbe() {
   const { camera, gl } = useThree()
@@ -262,12 +389,8 @@ export function ScreenProbe() {
         rect.top + ((1 - centre.y) / 2) * rect.height,
       ]
     }
-    probe.__ksNodes = () => useScene.getState().nodes
-    probe.__ksGuide = () => guide
     return () => {
       delete probe.__ksScreen
-      delete probe.__ksNodes
-      delete probe.__ksGuide
     }
   }, [camera, gl])
   return null

@@ -1093,6 +1093,61 @@ export const scenarios = {
     await sleep(800)
     check('turn is a quarter', Math.abs((await node(sofa.id)).rotation[1] - kept.rotation[1] - Math.PI / 2) < 1e-6)
 
+    // On the plan the same rules: it settles against a wall, the distances are drawn, a wall or the
+    // outside refuses it with the reason, and a refused drop leaves it where it was.
+    await page.keyboard.press('ControlOrMeta+z')
+    await sleep(800)
+    await page.locator('button', { hasText: /^2D$/ }).first().click()
+    await page.waitForFunction(() => typeof window.__ksPlanScreen === 'function', null, { timeout: 15_000 })
+    await sleep(2000)
+    const planAt = (x, z) => page.evaluate(([x, z]) => window.__ksPlanScreen(x, z), [x, z])
+    const plan = () =>
+      page.evaluate(() => {
+        const g = window.__ksGuide()
+        return g && { x: g.footprint.x, z: g.footprint.z, ok: g.verdict.placeable, why: g.verdict.reason, gaps: Object.fromEntries(g.gaps.map((gap) => [gap.side, { gap: gap.gap, dir: gap.dir }])) }
+      })
+    // Presses the sofa where it is on the plan and carries it, a step at a time, towards `to(i)`.
+    const drag2d = async (to, until) => {
+      const from = (await node(sofa.id)).position
+      const start = await planAt(from[0], from[2])
+      await page.mouse.click(start[0], start[1])
+      await sleep(600)
+      await page.mouse.move(start[0], start[1])
+      await page.mouse.down()
+      let found = null
+      let labels = 0
+      for (let i = 1; i <= 120 && !found; i++) {
+        const [x, z] = to(from, i)
+        const at = await planAt(x, z)
+        await page.mouse.move(at[0], at[1])
+        await sleep(40)
+        labels = Math.max(labels, await page.locator('[data-testid=plan-gap]').count())
+        const g = await plan()
+        if (g && until(g)) found = { ...g, labels, reason: await page.locator('[data-testid=plan-reason]').textContent().catch(() => '') }
+      }
+      await page.mouse.up()
+      await sleep(1200)
+      return { found, from, to: (await node(sofa.id)).position }
+    }
+    const before2d = await node(sofa.id)
+    check('back on the plan the turn is undone', Math.abs(before2d.rotation[1] - kept.rotation[1]) < 1e-6, before2d.rotation)
+    check('nothing is drawn on the plan before a drag', (await plan()) === null && (await page.locator('[data-testid=plan-gap]').count()) === 0)
+    // Its back towards the wall behind it, a centimetre a step: within reach it settles flat against it.
+    const behind = [Math.sin(before2d.rotation[1]), -Math.cos(before2d.rotation[1])]
+    const settle = await drag2d(([x, , z], i) => [x + behind[0] * 0.01 * i, z + behind[1] * 0.01 * i], (g) => g.ok && Math.abs(g.gaps.back?.gap ?? 1) < 0.001)
+    check('on the plan, near a wall it settles flat against it and the distances are drawn', settle.found !== null && settle.found.labels >= 2, settle.found)
+    check('dropped there, it stays against the wall', settle.found && Math.hypot(settle.to[0] - settle.found.x, settle.to[2] - settle.found.z) < 1e-6, { found: settle.found, to: settle.to })
+    check('the drawing goes when it is dropped', (await plan()) === null && (await page.locator('[data-testid=plan-gap]').count()) === 0)
+    // Sideways into the next wall: refused with the reason, and dropped there it goes back.
+    const side = [-behind[1], behind[0]]
+    const wall = await drag2d(([x, , z], i) => [x + side[0] * 0.03 * i, z + side[1] * 0.03 * i], (g) => g.why === 'wall')
+    check('on the plan, pushed into a wall it is refused and says why', wall.found?.reason.includes('墙'), wall.found)
+    check('dropped in the wall, it goes back where it was', Math.hypot(wall.to[0] - wall.from[0], wall.to[2] - wall.from[2]) < 1e-6, { from: wall.from, to: wall.to })
+    // Out through the wall behind it, out of the flat: refused too.
+    const out = await drag2d(([x, , z], i) => [x + behind[0] * 0.03 * i, z + behind[1] * 0.03 * i], (g) => g.why === 'outside')
+    check('on the plan, dragged out of the flat it is refused and says why', out.found?.reason.includes('房间外面'), out.found)
+    check('dropped outside, it goes back where it was', Math.hypot(out.to[0] - out.from[0], out.to[2] - out.from[2]) < 1e-6, { from: out.from, to: out.to })
+
     // An empty project is still a room.
     await allStarts(page, base)
     await page.locator('[data-start=blank]').click()
@@ -1256,6 +1311,410 @@ export const scenarios = {
     await viewer.screenshot({ path: join(OUT, 'phone-turned.png') })
     check('the phone page reports nothing', problems.length === 0, problems)
     await phone.close()
+  },
+
+  /** Buying the materials in: orders by supplier, one printed, sent, confirmed by its link, taken in. */
+  async purchase({ page, context, check, browser }, base) {
+    const id = await newHome(page, base)
+    await quotePanel(page, 'customer')
+    const make = page.locator('[data-testid=po-make]')
+    await make.scrollIntoViewIfNeeded()
+    await page.waitForFunction(() => !document.querySelector('[data-testid=po-make]')?.disabled, null, { timeout: 20_000 })
+    await make.click()
+    await page.waitForSelector('[data-testid=po-order]', { timeout: 20_000 })
+    const orders = page.locator('[data-testid=po-order]')
+    const kinds = await orders.evaluateAll((all) => all.map((order) => order.dataset.category))
+    check('the materials are split into at least two orders', kinds.length >= 2 && new Set(kinds).size === kinds.length, kinds)
+    check('every order starts as a draft', (await orders.evaluateAll((all) => all.every((order) => order.dataset.status === 'draft'))))
+    const sold = number(await page.locator('[data-testid=quote-total]').innerText())
+    const made = await page.evaluate((id) => fetch(`/api/kitchen/purchases/${id}`).then((r) => r.json()), id)
+    const bought = made.orders.reduce((sum, order) => sum + order.total, 0)
+    check('the orders are at purchase prices, below what the customer pays', bought > 0 && bought < sold, [bought, sold])
+    check('no order carries what the customer pays', !JSON.stringify(made.orders).includes('"price"'))
+    const first = orders.first()
+
+    // The shop's copy, to print or keep as a PDF, and as a spreadsheet.
+    const [sheet] = await Promise.all([context.waitForEvent('page'), first.locator('[data-testid=po-print]').click()])
+    await sheet.waitForSelector('[data-testid=po-sheet]', { timeout: 30_000 })
+    const printed = number(await sheet.locator('[data-testid=po-total]').innerText())
+    check('the printed order has its lines and its sum', (await sheet.locator('[data-testid=po-line]').count()) === made.orders[0].lines.length && printed === made.orders[0].total, [printed, made.orders[0].total])
+    // The spreadsheet writer is loaded on the first click; a busy development server takes a while.
+    const [file] = await Promise.all([sheet.waitForEvent('download', { timeout: 60_000 }), sheet.locator('[data-testid=po-excel]').click()])
+    check('and it comes as an Excel file', file.suggestedFilename() === `${made.orders[0].number}.xlsx`, file.suggestedFilename())
+    await sheet.close()
+
+    // Sent: a link for the supplier, who has no account and signs in nowhere.
+    await first.locator('[data-move=sent]').click()
+    await page.waitForSelector('[data-testid=po-order] [data-testid=po-copy]', { timeout: 20_000 })
+    check('a sent order says so', (await first.getAttribute('data-status')) === 'sent')
+    const link = await first.locator('[data-testid=po-copy]').getAttribute('data-url')
+    check('and gives a link to send', /\/po\/[\w-]{22}$/.test(link ?? ''), link)
+    const stranger = await browser.newContext({ locale: 'zh-CN', viewport: { width: 390, height: 844 } })
+    const view = await stranger.newPage()
+    const problems = []
+    view.on('pageerror', (error) => problems.push(String(error).slice(0, 200)))
+    await view.goto(`${base}${new URL(link).pathname}`, { waitUntil: 'networkidle' })
+    await view.waitForSelector('[data-testid=po-sheet]', { timeout: 30_000 })
+    const scene = await savedScene(page, id)
+    // Money is grouped with no-break spaces; read with plain ones so the comparison cannot miss.
+    const seen = (await view.locator('body').innerText()).replace(/ /g, ' ')
+    check('the supplier sees the order without signing in', (await view.locator('[data-testid=po-number]').innerText()) === made.orders[0].number)
+    check('the page shows money as the shop writes it', seen.includes(String(made.orders[0].total).replace(/\B(?=(\d{3})+$)/g, ' ')))
+    check("the supplier's page has no project name, no customer and no selling price", !seen.includes(scene.name) && !seen.includes(String(sold).replace(/\B(?=(\d{3})+$)/g, ' ')), scene.name)
+    check('the page is kept out of search engines', (await view.locator('meta[name=robots]').getAttribute('content'))?.includes('noindex'))
+    await view.locator('[data-testid=po-answer] input').fill('周三送到')
+    await view.locator('[data-testid=po-confirm]').click()
+    await view.waitForSelector('[data-testid=po-answered]', { timeout: 20_000 })
+    check('the supplier confirms', (await view.locator('[data-testid=po-status]').innerText()) === '供应商已确认')
+    await view.goto(`${base}/po/${'x'.repeat(22)}`, { waitUntil: 'networkidle' })
+    check('a made-up link leads nowhere', (await view.locator('[data-testid=po-gone]').count()) === 1)
+    check("the supplier's page reports nothing", problems.length === 0, problems)
+    await stranger.close()
+
+    // Back at the shop: the answer shows, the goods come in, the project says how far it got.
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+    await page.waitForFunction(() => document.querySelector('[data-testid=po-order]')?.dataset.status === 'confirmed', null, { timeout: 20_000 }).catch(() => {})
+    check('the shop sees it confirmed', (await first.getAttribute('data-status')) === 'confirmed')
+    check("with the supplier's note", (await first.innerText()).includes('周三送到'))
+    await first.locator('[data-move=arrived]').click()
+    await page.waitForFunction(() => document.querySelector('[data-testid=po-order]')?.dataset.status === 'arrived', null, { timeout: 20_000 }).catch(() => {})
+    check('and takes the goods in', (await first.getAttribute('data-status')) === 'arrived')
+    const progress = `采购 1/${kinds.length} 已到货`
+    check('the quote panel says how far the buying got', (await page.locator('[data-testid=po-progress]').innerText()) === progress, await page.locator('[data-testid=po-progress]').innerText())
+    // A second order goes out, and is still out when the project is deleted.
+    const second = orders.nth(1)
+    await second.locator('[data-move=sent]').click()
+    await second.locator('[data-testid=po-copy]').waitFor({ timeout: 20_000 })
+    const secondLink = new URL(await second.locator('[data-testid=po-copy]').getAttribute('data-url')).pathname
+    await page.goto(`${base}/orders`, { waitUntil: 'networkidle' })
+    const card = page.locator('article', { has: page.locator(`a[href="/project/${id}"]`) })
+    check('so does the project on the order board', (await card.locator('[data-testid=purchase-progress]').innerText()) === progress)
+
+    // The project is deleted: the supplier still opens what was sent, and learns it is off.
+    const deleted = await page.evaluate((id) => fetch(`/api/scenes/${id}`, { method: 'DELETE' }).then((r) => r.status), id)
+    check('the project is deleted', deleted === 204, deleted)
+    const later = await browser.newContext({ locale: 'zh-CN' })
+    const look = await later.newPage()
+    await look.goto(`${base}${secondLink}`, { waitUntil: 'networkidle' })
+    check('the supplier still opens the order of a deleted project', (await look.locator('[data-testid=po-sheet]').count()) === 1)
+    const banner = (await look.locator('[data-testid=po-cancelled]').count()) === 1 ? await look.locator('[data-testid=po-cancelled]').innerText() : ''
+    check('it says at the top that the shop cancelled it, and when', /^门店已取消这张采购单（\d{4}-\d\d-\d\d \d\d:\d\d）/.test(banner), banner)
+    check('and nobody can confirm it any more', (await look.locator('[data-testid=po-confirm]').count()) === 0 && (await look.locator('[data-testid=po-status]').innerText()) === '门店已取消')
+    const refused = await look.evaluate((key) => fetch(`/api/po/${key}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'confirm', note: '' }) }).then((r) => r.status), secondLink.split('/po/')[1])
+    check('not even by its address', refused === 409, refused)
+    await look.goto(`${base}${new URL(link).pathname}`, { waitUntil: 'networkidle' })
+    check('what arrived stays as it was', (await look.locator('[data-testid=po-status]').innerText()) === '已到货' && (await look.locator('[data-testid=po-cancelled]').count()) === 0)
+    await later.close()
+
+    await page.goto(`${base}/admin`, { waitUntil: 'networkidle' })
+    check('the administrator sees what was bought, by month and supplier', (await page.locator('[data-testid=purchase-totals] tbody tr').count()) >= 1)
+    const called = await page.locator('[data-testid=po-cancelled-amount]').evaluateAll((cells) => cells.map((cell) => Number(cell.dataset.value)))
+    check('and what was called off in a column of its own', called.some((value) => value >= made.orders[1].total), called)
+  },
+
+  /**
+   * The price list's Excel carries the builders' rates: out with their units, one changed in the
+   * file comes back and is listed, and once saved the quote prices the work at it. The shop's
+   * prices are put back as they were at the end.
+   */
+  async priceExcel({ page, context, check }, base) {
+    await newHome(page, base)
+    await quotePanel(page, 'price')
+    await page.locator('label', { hasText: '含装修施工' }).click()
+    await sleep(1500)
+    const doors = async () => {
+      const line = (await page.locator('[data-fold=price] li').allInnerTexts()).find((text) => text.startsWith('室内门安装')) ?? ''
+      const [, count, amount] = line.split('\n')
+      return { count: number(count), amount: number(amount) }
+    }
+    const before = await doors()
+    const sheet = await context.newPage()
+    const book = () => sheet.evaluate(() => fetch('/api/kitchen/prices', { cache: 'no-store' }).then((response) => response.json()))
+    await sheet.goto(`${base}/prices`, { waitUntil: 'networkidle' })
+    const kept = await book()
+    try {
+      check('the Excel part says the builders rates are in the table', (await sheet.locator('[data-testid=price-excel-works]').innerText()).includes('works.'))
+      const [download] = await Promise.all([sheet.waitForEvent('download'), sheet.getByRole('button', { name: '下载表格' }).click()])
+      const original = join(OUT, 'prices-original.xlsx')
+      await download.saveAs(original)
+      const { unzipSync, zipSync, strFromU8, strToU8 } = await import('fflate')
+      const files = unzipSync(new Uint8Array(readFileSync(original)))
+      const strings = [...strFromU8(files['xl/sharedStrings.xml']).matchAll(/<si>(.*?)<\/si>/gs)].map((m) => m[1].replace(/<[^>]+>/g, ''))
+      const xml = strFromU8(files['xl/worksheets/sheet1.xml'])
+      const row = (code) => xml.match(new RegExp(`<c r="A(\\d+)"[^>]*t="s"[^>]*><v>${strings.indexOf(code)}</v>`))?.[1]
+      const cell = (code, column) => xml.match(new RegExp(`<c r="${column}${row(code)}"[^>]*><v>([^<]*)</v>`))?.[1]
+      const text = (code, column) => strings[Number(cell(code, column))]
+      const rows = { 'works.floorTile': 'm²', 'works.cable25': 'm', 'works.doorInstall': '个' }
+      check('the table has the builders rates with their units', Object.entries(rows).every(([code, unit]) => text(code, 'C') === unit) && text('works.doorInstall', 'B') === '室内门安装', Object.keys(rows).map((code) => [text(code, 'B'), text(code, 'C'), cell(code, 'D')]))
+      const rate = Number(cell('works.doorInstall', 'D'))
+      check('at the rate the quote uses', rate === kept.works.doorInstall && before.amount === before.count * rate && before.count > 0, { rate, before })
+      const raised = rate + 3000
+      files['xl/worksheets/sheet1.xml'] = strToU8(xml.replace(new RegExp(`(<c r="D${row('works.doorInstall')}"[^>]*><v>)[^<]*`), `$1${raised}`))
+      const edited = join(OUT, 'prices-edited.xlsx')
+      writeFileSync(edited, zipSync(files))
+      // Back in: listed before anything changes, applied, then saved.
+      const upload = async (file) => {
+        await sheet.locator('[data-testid=price-file]').setInputFiles(file)
+        await sheet.waitForSelector('[data-testid=price-import]', { timeout: 15_000 })
+        return sheet.locator('[data-testid=price-import] tr').allInnerTexts()
+      }
+      const listed = await upload(edited)
+      check('the page lists the one rate the file changes, before and after', listed.length === 1 && listed[0].includes('室内门安装') && listed[0].includes(String(rate)) && listed[0].includes(String(raised)), listed)
+      check('nothing is saved yet', (await book()).works.doorInstall === rate)
+      await sheet.locator('[data-testid=price-import] button', { hasText: '套用 1 处改动' }).click()
+      await sheet.getByRole('button', { name: '保存', exact: true }).click()
+      await sheet.getByText('已保存').waitFor({ timeout: 10_000 })
+      check('saved, the shop has the new rate', (await book()).works.doorInstall === raised)
+      // The quote takes it up once the project is opened again.
+      // The editor page's load event can take longer than a reload waits; the price chip says it is up.
+      await page.reload({ waitUntil: 'commit' })
+      await page.waitForSelector('[data-testid=quote-chip]', { timeout: 90_000 })
+      await sleep(7000)
+      await quotePanel(page, 'price')
+      const works = page.locator('label', { hasText: '含装修施工' }).locator('input')
+      if (!(await works.isChecked())) await page.locator('label', { hasText: '含装修施工' }).click()
+      await sleep(1500)
+      const after = await doors()
+      check('and the quote prices the doors at it', after.count === before.count && after.amount === after.count * raised, { before, after, raised })
+      // The file as it was downloaded puts the rate back.
+      const back = await upload(original)
+      check('the table as it was downloaded lists the rate going back', back.length === 1 && back[0].includes(String(raised)) && back[0].includes(String(rate)), back)
+      await sheet.locator('[data-testid=price-import] button', { hasText: '套用 1 处改动' }).click()
+      await sheet.getByRole('button', { name: '保存', exact: true }).click()
+      await sheet.getByText('已保存').waitFor({ timeout: 10_000 })
+      check('saved again, the rate is back', (await book()).works.doorInstall === rate)
+    } finally {
+      // Whatever happened above, the shop's prices are left as they were.
+      await sheet.evaluate((book) => fetch('/api/kitchen/prices', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(book) }), kept)
+      await sheet.close()
+    }
+  },
+
+  /**
+   * Plans that come as a PDF or as a WEBP picture, and the item library's favourites and recent
+   * pieces. The PDF is written here: a cover sheet, then the flat of `ocr` (its walls drawn as
+   * shapes, the rooms' names and areas as a picture on the page). A PDF that asks for a password or
+   * cannot be read says so; page 2 of the good one is chosen, read and built, and only a picture of
+   * it reaches the server. The WEBP is the flat of `picture`. In the library a piece is starred,
+   * another placed and found among the recent ones, and the starred one placed from the favourites.
+   */
+  async plans({ page, check }, base) {
+    /** A PDF written by hand: pages of drawing operators and JPEG pictures; or one that asks for a password. */
+    const pdfFile = (pages, { password = false } = {}) => {
+      const objects = ['<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>', null]
+      const stream = (head, bytes) => Buffer.concat([Buffer.from(`<< ${head}/Length ${bytes.length} >>\nstream\n`), bytes, Buffer.from('\nendstream')])
+      const kids = []
+      for (const sheet of pages) {
+        const named = (sheet.images ?? []).map((image) => {
+          objects.push(stream(`/Type /XObject /Subtype /Image /Width ${image.width} /Height ${image.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode `, image.jpeg))
+          return `/${image.name} ${objects.length} 0 R`
+        })
+        objects.push(stream('', Buffer.from(sheet.content)))
+        objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${sheet.width} ${sheet.height}] /Resources << /Font << /F1 1 0 R >> /XObject << ${named.join(' ')} >> >> /Contents ${objects.length} 0 R >>`)
+        kids.push(objects.length)
+      }
+      objects[1] = `<< /Type /Pages /Kids [${kids.map((kid) => `${kid} 0 R`).join(' ')}] /Count ${kids.length} >>`
+      objects.push('<< /Type /Catalog /Pages 2 0 R >>')
+      const root = objects.length
+      // Any key that is not the empty password's: the document opens for nobody without one.
+      if (password) objects.push(`<< /Filter /Standard /V 1 /R 2 /O <${'5a'.repeat(32)}> /U <${'c3'.repeat(32)}> /P -44 >>`)
+      const parts = [Buffer.from('%PDF-1.4\n%\xe2\xe3\xcf\xd3\n', 'latin1')]
+      const offsets = []
+      let at = parts[0].length
+      objects.forEach((body, i) => {
+        const part = Buffer.concat([Buffer.from(`${i + 1} 0 obj\n`), Buffer.isBuffer(body) ? body : Buffer.from(body), Buffer.from('\nendobj\n')])
+        offsets.push(at)
+        at += part.length
+        parts.push(part)
+      })
+      const id = '0e2e'.repeat(8)
+      const xref = offsets.map((offset) => `${String(offset).padStart(10, '0')} 00000 n \n`).join('')
+      parts.push(Buffer.from(`xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${xref}trailer\n<< /Size ${objects.length + 1} /Root ${root} 0 R${password ? ` /Encrypt ${objects.length} 0 R /ID [<${id}> <${id}>]` : ''} >>\nstartxref\n${at}\n%%EOF\n`))
+      return Buffer.concat(parts)
+    }
+    // The flat of `ocr` and `picture`, 10 mm a dot: 7 by 4 metres outside, walls 200 thick.
+    const outer = [
+      [150, 200, 250, 220], [410, 200, 600, 220], [740, 200, 850, 220],
+      [150, 580, 300, 600], [390, 580, 650, 600], [740, 580, 850, 600],
+      [150, 200, 170, 600], [830, 200, 850, 600],
+    ]
+    /** The flat drawn on a canvas in the page, as the bytes of a picture of the given type. */
+    const drawn = (type, { walls, words }) =>
+      page.evaluate(
+        async ({ type, walls, words }) => {
+          const canvas = document.createElement('canvas')
+          canvas.width = 1000
+          canvas.height = 800
+          const context = canvas.getContext('2d')
+          context.fillStyle = '#fff'
+          context.fillRect(0, 0, 1000, 800)
+          context.fillStyle = '#111'
+          for (const [x0, y0, x1, y1] of walls) context.fillRect(x0, y0, x1 - x0, y1 - y0)
+          context.font = '600 26px Arial, Helvetica, sans-serif'
+          context.textAlign = 'center'
+          for (const [text, x, y] of words) context.fillText(text, x, y)
+          const blob = await new Promise((done) => canvas.toBlob(done, type, 0.95))
+          return [...new Uint8Array(await blob.arrayBuffer())]
+        },
+        { type, walls, words },
+      )
+    const read = () =>
+      page.waitForFunction(() => /\d/.test(document.querySelector('[data-testid=plan-found]')?.textContent ?? '') && !/正在读/.test(document.querySelector('[data-testid=plan-status]')?.textContent ?? ''), null, { timeout: 90_000 })
+    const length = (wall) => Math.hypot(wall.end[0] - wall.start[0], wall.end[1] - wall.start[1])
+    /** Asks again until the answer is as wanted, or the time is up; the last answer either way. */
+    const until = async (ask, wanted, seconds = 30) => {
+      let answer = await ask()
+      for (let i = 0; i < seconds * 2 && !wanted(answer); i++) {
+        await sleep(500)
+        answer = await ask()
+      }
+      return answer
+    }
+    /** "Generate walls", again if the click came as the print's reading changed the dialog under it. */
+    const build = async () => {
+      for (let i = 0; i < 3 && (await page.locator('[data-testid=plan-picture]').count()) > 0; i++) {
+        await page.locator('button', { hasText: '生成墙' }).click()
+        await page.waitForSelector('[data-testid=plan-picture]', { state: 'detached', timeout: 15_000 }).catch(() => {})
+      }
+    }
+    const stored = async (id) => Object.values((await savedScene(page, id)).graph?.nodes ?? {})
+    const picks = () => page.evaluate(() => fetch('/api/kitchen/picks', { cache: 'no-store' }).then((response) => response.json()))
+
+    const id = await newDrawing(page, base)
+    const sent = []
+    page.on('request', (request) => {
+      if (request.method() !== 'POST') return
+      const body = request.postDataBuffer()
+      sent.push({ url: request.url(), type: request.headers()['content-type'] ?? '', pdf: body?.subarray(0, 5).toString('latin1') === '%PDF-', bytes: body?.length ?? 0 })
+    })
+    const fetched = []
+    page.on('request', (request) => fetched.push(request.url()))
+    check('the PDF reader is not loaded with the editor', (await page.evaluate(() => typeof window.pdfjsLib)) === 'undefined' && !fetched.some((url) => url.includes('/decoders/pdfjs/')))
+    await housePanel(page)
+    const problem = async (name, buffer) => {
+      await page.locator('[data-testid=plan-file]').setInputFiles({ name, mimeType: 'application/pdf', buffer })
+      await page.waitForSelector('[data-testid=plan-pdf-problem]', { timeout: 60_000 })
+      return page.locator('[data-testid=plan-pdf-problem]').innerText()
+    }
+    const broken = await problem('broken.pdf', Buffer.from(`%PDF-1.7\n${'1 0 obj << /Type /Catalog '.repeat(20)}`))
+    check('a PDF that cannot be read says so in a sentence', broken.includes('打不开'), broken)
+    const locked = await problem('locked.pdf', pdfFile([{ width: 595, height: 842, content: '0 0 m 100 100 l S' }], { password: true }))
+    check('a PDF that asks for a password says so', locked.includes('密码'), locked)
+
+    const labels = await drawn('image/jpeg', { walls: [], words: [['Кухня', 335, 385], ['11,9', 335, 422], ['Спальня', 665, 385], ['11,8', 665, 422]] })
+    const shapes = outer.map(([x0, y0, x1, y1]) => `${x0} ${800 - y1} ${x1 - x0} ${y1 - y0} re`).join('\n')
+    const two = pdfFile([
+      { width: 595, height: 842, content: 'BT /F1 24 Tf 60 770 Td (Residential complex: floor plans) Tj ET\n1 w 40 40 515 762 re S' },
+      { width: 1000, height: 800, content: `q 1000 0 0 800 0 0 cm /Im1 Do Q\n0.07 g\n${shapes}\nf`, images: [{ name: 'Im1', width: 1000, height: 800, jpeg: Buffer.from(labels) }] },
+    ])
+    await page.locator('[data-testid=plan-file]').setInputFiles({ name: 'flat.pdf', mimeType: 'application/pdf', buffer: two })
+    await page.waitForSelector('[data-pdf-page="2"] img', { timeout: 60_000 })
+    check('the problem of the last PDF is gone', (await page.locator('[data-testid=plan-pdf-problem]').count()) === 0)
+    const status = await page.locator('[data-testid=pdf-status]').innerText()
+    check('a PDF of two pages asks which, with a picture of each', status.includes('2 页') && (await page.locator('[data-pdf-page]').count()) === 2, status)
+    check('pdf.js and its worker come from the app itself', fetched.some((url) => url.startsWith(`${base}/decoders/pdfjs/pdf.worker.min.mjs`)) && !fetched.some((url) => /pdf\.worker/.test(url) && !url.startsWith(base)))
+    await page.screenshot({ path: join(OUT, 'plans-pages.png') })
+    await page.locator('[data-pdf-page="2"]').click()
+    await page.waitForSelector('[data-testid=plan-picture]', { timeout: 30_000 })
+    await read()
+    const printed = await page.locator('[data-testid=plan-status]').innerText()
+    check('page 2 is read like a picture: two rooms by their print, the size from their areas', printed.includes('2 个房间'), printed)
+    const found = await page.locator('[data-testid=plan-found]').innerText()
+    check('with four walls, two doors, two windows, and a wall added', (found.match(/\d+/g) ?? []).join() === '4,2,2,1', found)
+    await page.screenshot({ path: join(OUT, 'plans-pdf-read.png') })
+    await build()
+    const nodes = await until(() => stored(id), (all) => all.filter((node) => node.type === 'zone').length >= 2)
+    const walls = nodes.filter((node) => node.type === 'wall')
+    const long = Math.max(...walls.map(length))
+    check('the walls stand at the size the printed areas give', walls.length === 5 && Math.abs(long / 6.8 - 1) < 0.1, [walls.length, long])
+    const rooms = nodes.filter((node) => node.type === 'zone').map((zone) => zone.name).sort()
+    check('and the rooms are called what the print says', rooms.join() === ['卧室', '厨房'].sort().join(), rooms)
+    const guide = nodes.find((node) => node.type === 'guide')
+    check('the plan under them is named after the file and its page', guide?.name === 'flat.pdf · 2', guide?.name)
+    const uploads = sent.filter((request) => request.url.includes('/api/kitchen/plans'))
+    check('only a JPEG of the page went to the server, never the PDF', uploads.length === 1 && uploads[0].type === 'image/jpeg' && !sent.some((request) => request.pdf), sent)
+
+    // A WEBP picture, scaled by a known length.
+    const webpId = await newDrawing(page, base)
+    const webp = Buffer.from(await drawn('image/webp', { walls: [...outer, [500, 220, 503, 580]], words: [] }))
+    check('the browser made a WEBP', webp.subarray(0, 4).toString() === 'RIFF' && webp.subarray(8, 12).toString() === 'WEBP')
+    await housePanel(page)
+    await page.locator('[data-testid=plan-file]').setInputFiles({ name: 'flat.webp', mimeType: 'image/webp', buffer: webp })
+    await page.waitForSelector('[data-testid=plan-picture]', { timeout: 20_000 })
+    const box = await page.locator('[data-testid=plan-picture]').boundingBox()
+    const on = (x, y) => [box.x + (x / 1000) * box.width, box.y + (y / 800) * box.height]
+    await page.mouse.click(...on(150, 640))
+    await page.mouse.click(...on(850, 640))
+    await page.locator('[data-testid=plan-length]').fill('7000')
+    await read()
+    const webpFound = await page.locator('[data-testid=plan-found]').innerText()
+    check('a WEBP is read like any picture: five walls, two doors, two windows', (webpFound.match(/\d+/g) ?? []).join() === '5,2,2', webpFound)
+    await build()
+    const flat = await until(() => stored(webpId), (all) => all.filter((node) => node.type === 'zone').length >= 2)
+    check('and built: five walls and the two rooms', flat.filter((node) => node.type === 'wall').length === 5 && flat.filter((node) => node.type === 'zone').length === 2, flat.map((node) => node.type))
+
+    // The library: a star, the recent ones, and a favourite placed like any piece.
+    const favourite = 'ks-armchair'
+    const other = 'ks-coffee-table'
+    await page.evaluate((id) => fetch('/api/kitchen/picks', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ favorite: id, on: false }) }), favourite)
+    await page.locator('[data-surface=icon-rail] button', { hasText: '物品' }).click()
+    await page.waitForSelector(`[data-pick-star="${other}"]`, { timeout: 20_000 })
+    check('every piece in the library has a star', (await page.locator('[data-pick-star]').count()) >= 20)
+    await page.locator(`[data-pick-star="${favourite}"]`).click()
+    check('a click stars it', (await page.locator(`[data-pick-star="${favourite}"]`).getAttribute('aria-pressed')) === 'true')
+    const kept = await until(picks, (answer) => answer.favorites?.[0] === favourite, 10)
+    check('and the server keeps it for this person', kept.favorites?.[0] === favourite, kept)
+    await page.waitForFunction(() => typeof window.__ksNodes === 'function', null, { timeout: 30_000 })
+    const pieces = (asset) => page.evaluate((asset) => Object.values(window.__ksNodes()).filter((node) => node.type === 'item' && node.asset?.id === asset && !node.metadata?.isTransient).length, asset)
+    /** On the screen, the middle of the left room: halfway between its outer wall and the thin one. */
+    const leftRoom = () =>
+      page.evaluate(() => {
+        const walls = Object.values(window.__ksNodes()).filter((node) => node.type === 'wall')
+        const upright = walls.filter((wall) => Math.abs(wall.start[0] - wall.end[0]) < 1e-6)
+        const outer = upright.filter((wall) => wall.thickness > 0.15).sort((a, b) => a.start[0] - b.start[0])[0]
+        const thin = upright.find((wall) => wall.thickness < 0.15)
+        const [a, b] = [window.__ksScreen(outer.id), window.__ksScreen(thin.id)]
+        return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
+      })
+    /** Arms a tile and puts the piece down in the left room, where the guide says it may go. */
+    const place = async (tile) => {
+      await tile.click()
+      await sleep(500)
+      const [x, y] = await leftRoom()
+      let at = [x, y]
+      for (const dy of [0, 30, 60, 90, -30]) {
+        at = [x, y + dy]
+        for (let i = 5; i >= 0; i--) {
+          await page.mouse.move(at[0] + i * 6, at[1] + i * 3)
+          await sleep(80)
+        }
+        await sleep(250)
+        const verdict = await page.evaluate(() => window.__ksGuide()?.verdict?.placeable)
+        if (verdict !== false) break
+      }
+      await page.mouse.click(...at)
+      await sleep(1200)
+      await page.keyboard.press('Escape')
+      await sleep(500)
+    }
+    // The tile is the button beside its star.
+    await place(page.locator(`div:has(> [data-pick-star="${other}"]) > button:first-child`))
+    check('a piece from the library is put in the room', (await pieces(other)) === 1, await pieces(other))
+    await page.locator('[data-testid=pick-view-recent]').click()
+    await page.waitForSelector(`[data-pick-tile="${other}"]`, { timeout: 10_000 }).catch(() => {})
+    const recent = await page.locator('[data-pick-tile]').evaluateAll((tiles) => tiles.map((tile) => tile.dataset.pickTile))
+    check('and is first among the recent ones', recent[0] === other, recent)
+    await page.locator('[data-testid=pick-view-favorites]').click()
+    await page.waitForSelector(`[data-pick-tile="${favourite}"]`, { timeout: 10_000 }).catch(() => {})
+    check('the starred piece is among the favourites', (await page.locator(`[data-pick-tile="${favourite}"]`).count()) === 1)
+    await page.screenshot({ path: join(OUT, 'plans-favourites.png') })
+    await place(page.locator(`[data-pick-tile="${favourite}"]`))
+    check('and a click there arms it to be put in the room like any piece', (await pieces(favourite)) === 1, await pieces(favourite))
+    const after = await until(picks, (answer) => answer.recent?.[0] === favourite, 10)
+    check('both are now the recent ones, the last placed first', after.recent?.[0] === favourite && after.recent?.[1] === other, after.recent)
+    await page.locator(`[data-pick-star="${favourite}"]`).click()
+    await page.waitForSelector('[data-testid=picks-empty]', { timeout: 5000 }).catch(() => {})
+    check('unstarred, it leaves the favourites', (await page.locator('[data-testid=picks-empty]').count()) === 1)
   },
 }
 
