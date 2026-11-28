@@ -12,17 +12,29 @@ import {
   type WebGLRenderTarget,
 } from 'three'
 import {
-  joinViews,
+  type GraphicsLimits,
+  joinRows,
+  PANORAMA_SIZES,
   PANORAMA_VIEW_ANGLE,
   PANORAMA_VIEWS,
   type PanoramaView,
+  sharpen,
   viewBasis,
+  viewSide,
 } from '@/lib/panorama'
 import { finishOf } from '@/lib/render-finish'
 import { denoise as denoisePicture } from './denoise'
 import { interiorView, ledStrips, roomChoices } from './interior-camera'
 
 export type Daylight = 'day' | 'night'
+
+/** Where the camera is and which way it looks, to stand there again in another studio. */
+export type Pose = { position: [number, number, number]; yaw: number; pitch: number; fov: number }
+
+/** What a panorama fails with when the graphics card or the memory cannot hold it. */
+const TOO_LARGE = 'panorama-too-large'
+export const isTooLarge = (error: unknown) =>
+  error instanceof RangeError || (error instanceof Error && error.message === TOO_LARGE)
 
 export type RenderStudio = {
   /** Good places to stand in the room. */
@@ -34,6 +46,13 @@ export type RenderStudio = {
   centre: () => void
   /** Where the camera is on the plan, in metres, and its turn about the vertical in radians. */
   where: () => { x: number; z: number; heading: number }
+  pose: () => Pose
+  /** Stands and looks as `pose` says. */
+  put: (pose: Pose) => void
+  /** How large a panorama this machine allows. */
+  limits: GraphicsLimits
+  /** The graphics card let go of the picture: nothing more can be traced here. */
+  broken: () => boolean
   /** Turns the head, in radians. */
   look: (yaw: number, pitch: number) => void
   /** Walks: metres to the right, up and forward. */
@@ -46,13 +65,15 @@ export type RenderStudio = {
   /**
    * The whole room from where the camera stands, all the way round and from floor to ceiling, as a
    * picture `width` wide and half as high. Its middle is where the camera was looking. Six views
-   * are traced and cleaned one after another, `samples` passes each, then joined; `onSample` counts
-   * passes over all six. Null when it was stopped before the last one was done.
+   * are traced, cleaned and (with `crisp`) sharpened one after another, `samples` passes each, then
+   * joined; `onSample` counts passes over all six. Null when it was stopped before the last one was
+   * done. Fails so that `isTooLarge` says so when the card or the memory cannot hold it.
    */
   panorama: (
     width: number,
     samples: number,
     onSample: (sample: number) => void,
+    crisp?: boolean,
   ) => Promise<HTMLCanvasElement | null>
   /** Ends after the current pass; the picture stays. */
   stop: () => void
@@ -110,6 +131,30 @@ const SKY_HEIGHT = 32
 /** Ceiling lights are set about this far apart, in metres. */
 const LAMP_SPACING = 1.5
 
+/**
+ * The widest panorama a 2D canvas here still draws: a browser can hand out a canvas too large to
+ * hold and then draw nothing on it, so a pixel is drawn in its far corner and read back.
+ */
+function widestCanvas(): number {
+  for (const { width } of [...PANORAMA_SIZES].reverse()) {
+    const probe = document.createElement('canvas')
+    probe.width = width
+    probe.height = width / 2
+    try {
+      const pen = probe.getContext('2d', { willReadFrequently: true })
+      if (!pen) continue
+      pen.fillStyle = '#fff'
+      pen.fillRect(width - 1, width / 2 - 1, 1, 1)
+      if (pen.getImageData(width - 1, width / 2 - 1, 1, 1).data[0] === 255) return width
+    } catch {
+      // Too large to make: the next one down.
+    } finally {
+      probe.width = probe.height = 0
+    }
+  }
+  return PANORAMA_SIZES[0].width
+}
+
 function readFloats(renderer: WebGLRenderer, target: WebGLRenderTarget): Float32Array {
   const pixels = new Float32Array(target.width * target.height * 4)
   if (target.texture.type === FloatType) {
@@ -155,6 +200,20 @@ export async function openRenderStudio(options: Options): Promise<RenderStudio> 
   try {
     renderer.setSize(options.width, options.height, false)
     renderer.toneMapping = THREE.ACESFilmicToneMapping
+    const gl = renderer.getContext()
+    const viewport = gl.getParameter(gl.MAX_VIEWPORT_DIMS) as Int32Array
+    const memory = (navigator as { deviceMemory?: number }).deviceMemory
+    const limits: GraphicsLimits = {
+      texture: Math.min(
+        renderer.capabilities.maxTextureSize,
+        gl.getParameter(gl.MAX_RENDERBUFFER_SIZE) as number,
+        viewport[0]!,
+        viewport[1]!,
+      ),
+      canvas: widestCanvas(),
+      // Chrome says how much memory the machine has (8 GB at most); a panorama may take a sixth or so.
+      ...(memory ? { bytes: memory * 2 ** 30 * 0.15 } : {}),
+    }
     const { scene: model } = await new GLTFLoader().loadAsync(url)
     const scene = new THREE.Scene()
     scene.add(model)
@@ -534,6 +593,14 @@ export async function openRenderStudio(options: Options): Promise<RenderStudio> 
     tracer.renderDelay = 0
     tracer.fadeDuration = 0
     tracer.minSamples = 1
+    /**
+     * How hard each tile's picture is filtered on its way to the canvas. A panorama's views are not
+     * looked at while they are traced, so they are only copied: the full filter over a large view,
+     * every frame, slows the tracing. The canvas must still be drawn every frame: drawn only once a
+     * pass, views of 2048 pixels a side and more made this M1's Chrome restart its graphics process
+     * within seconds (measured; at 1568 it held).
+     */
+    let filter = 3
     // While it runs every pass is shown through a quick edge-preserving filter.
     const denoise = new DenoiseMaterial({ sigma: 3, kSigma: 1, threshold: 0.06 })
     const quad = new FullScreenQuad(denoise)
@@ -546,7 +613,7 @@ export async function openRenderStudio(options: Options): Promise<RenderStudio> 
       to.autoClear = autoClear
     }
     tracer.renderToCanvasCallback = (target: { texture: Texture }, to: WebGLRenderer) =>
-      draw(target, to)
+      draw(target, to, filter)
     cleanups.push(() => {
       quad.dispose()
       denoise.dispose()
@@ -610,19 +677,24 @@ export async function openRenderStudio(options: Options): Promise<RenderStudio> 
       through: PerspectiveCamera,
       samples: number,
       onSample: (sample: number) => void,
+      again = false,
     ) => {
       stopped = false
       cancelAnimationFrame(queued)
       queued = 0
-      scene.environment = sky
-      // Out of the window: the sky itself, lighter towards the horizon.
-      scene.background = sky
-      scene.remove(...windows)
-      scene.add(...outdoors())
-      // The tracer reads the sun's direction from where it and its target were last placed.
-      scene.updateMatrixWorld(true)
       through.updateMatrixWorld()
-      tracer.setScene(scene, through)
+      // The next view of a panorama: the same scene and lights, only the camera turned.
+      if (again) tracer.setCamera(through)
+      else {
+        scene.environment = sky
+        // Out of the window: the sky itself, lighter towards the horizon.
+        scene.background = sky
+        scene.remove(...windows)
+        scene.add(...outdoors())
+        // The tracer reads the sun's direction from where it and its target were last placed.
+        scene.updateMatrixWorld(true)
+        tracer.setScene(scene, through)
+      }
       tracer.reset()
       tracing = new Promise<void>((resolve, reject) => {
         const tick = () => {
@@ -674,40 +746,84 @@ export async function openRenderStudio(options: Options): Promise<RenderStudio> 
       return true
     }
     /** Front, right, back, left, up, down: how far each view is turned and tilted from the camera. */
-    const panorama = async (width: number, samples: number, onSample: (sample: number) => void) => {
+    /** Throws when the card has dropped the picture or run out of memory for it. */
+    const holding = () => {
+      if (gl.isContextLost() || gl.getError() === gl.OUT_OF_MEMORY) throw new Error(TOO_LARGE)
+    }
+    const panorama = async (
+      width: number,
+      samples: number,
+      onSample: (sample: number) => void,
+      crisp = false,
+    ) => {
       // Each view is 100 degrees wide: a quarter turn and five degrees more on every side, where
-      // it is mixed with its neighbour. Enough pixels to stay sharp in the middle of a view, where
-      // a flat picture is at its coarsest.
-      const side = Math.min(Math.round((width * 0.36) / 16) * 16, 2048)
+      // it is mixed with its neighbour; and as sharp in its middle as the joined picture.
+      const side = viewSide(width)
+      const height = width / 2
+      if (side > limits.texture || width > limits.canvas) throw new Error(TOO_LARGE)
       const eye = new THREE.PerspectiveCamera(PANORAMA_VIEW_ANGLE, 1, 0.05, 60)
       const flat = document.createElement('canvas')
       flat.width = flat.height = side
       const brush = flat.getContext('2d', { willReadFrequently: true })!
       const faces: PanoramaView[] = []
-      renderer.setSize(side, side, false)
-      tracer.tiles.set(2, 2)
-      for (const [index, [turn, tilt]] of PANORAMA_VIEWS.entries()) {
-        eye.position.copy(camera.position)
-        eye.rotation.set(tilt, camera.rotation.y + turn, 0, 'YXZ')
-        eye.updateMatrixWorld(true)
-        await run(eye, samples, (sample) => onSample(index * samples + Math.min(sample, samples)))
-        if (stopped || disposed) return null
-        // Where the denoiser cannot run the view keeps its quick filter.
-        await clean(eye, side, side).catch((error) => console.error('[denoise]', error))
-        if (stopped || disposed) return null
-        brush.drawImage(options.canvas, 0, 0, side, side)
-        faces.push({
-          data: brush.getImageData(0, 0, side, side).data,
-          ...viewBasis(camera.rotation.y + turn, tilt),
-        })
+      // Each frame traces one tile of at most about 600 × 600 pixels, half a second of work on an
+      // M1: a card asked for seconds at a time can give up, and the page and the quick look
+      // beside it stand still meanwhile. Smaller tiles still were a quarter slower in all.
+      const tiles = Math.max(2, Math.ceil(side / 600))
+      try {
+        renderer.setSize(side, side, false)
+        tracer.tiles.set(tiles, tiles)
+        filter = 0.05
+        for (const [index, [turn, tilt]] of PANORAMA_VIEWS.entries()) {
+          eye.position.copy(camera.position)
+          eye.rotation.set(tilt, camera.rotation.y + turn, 0, 'YXZ')
+          eye.updateMatrixWorld(true)
+          await run(
+            eye,
+            samples,
+            (sample) => onSample(index * samples + Math.min(sample, samples)),
+            index > 0,
+          )
+          if (stopped || disposed) return null
+          holding()
+          // Where the denoiser cannot run the view keeps its quick filter.
+          await clean(eye, side, side).catch((error) => {
+            if (isTooLarge(error)) throw error
+            console.error('[denoise]', error)
+          })
+          if (stopped || disposed) return null
+          holding()
+          brush.drawImage(options.canvas, 0, 0, side, side)
+          const data = brush.getImageData(0, 0, side, side).data
+          if (crisp) sharpen(data, side, side)
+          faces.push({ data, ...viewBasis(camera.rotation.y + turn, tilt) })
+        }
+        stopped = true
+        const whole = document.createElement('canvas')
+        whole.width = width
+        whole.height = height
+        const pixels = new Uint8ClampedArray(width * height * 4)
+        const reach = Math.tan((PANORAMA_VIEW_ANGLE * Math.PI) / 360)
+        // A band at a time, so the page still answers while a large picture is joined.
+        const band = Math.max(16, Math.round(2_000_000 / width))
+        for (let y = 0; y < height; y += band) {
+          joinRows(faces, side, width, reach, pixels, y, y + band)
+          await new Promise((resolve) => setTimeout(resolve, 0))
+          if (disposed) return null
+        }
+        const pen = whole.getContext('2d')
+        if (!pen) throw new Error(TOO_LARGE)
+        pen.putImageData(new ImageData(pixels, width, height), 0, 0)
+        return whole
+      } catch (error) {
+        if (!(error instanceof RangeError)) throw error
+        console.error('[panorama]', error)
+        throw new Error(TOO_LARGE)
+      } finally {
+        stopped = true
+        filter = 3
+        tracer.tiles.set(2, 2)
       }
-      stopped = true
-      const whole = document.createElement('canvas')
-      whole.width = width
-      whole.height = width / 2
-      const pixels = joinViews(faces, side, width, Math.tan((PANORAMA_VIEW_ANGLE * Math.PI) / 360))
-      whole.getContext('2d')!.putImageData(new ImageData(pixels, width, width / 2), 0, 0)
-      return whole
     }
     const moved = () => {
       camera.position.x = inside(camera.position.x, room.minX + reach, room.maxX - reach)
@@ -747,6 +863,21 @@ export async function openRenderStudio(options: Options): Promise<RenderStudio> 
         z: camera.position.z,
         heading: camera.rotation.y,
       }),
+      pose: () => ({
+        position: camera.position.toArray() as [number, number, number],
+        yaw: camera.rotation.y,
+        pitch: camera.rotation.x,
+        fov: camera.fov,
+      }),
+      put: (pose) => {
+        camera.position.set(...pose.position)
+        camera.rotation.set(pose.pitch, pose.yaw, 0, 'YXZ')
+        camera.fov = pose.fov
+        camera.updateProjectionMatrix()
+        preview()
+      },
+      limits,
+      broken: () => gl.isContextLost(),
       look: (yaw, pitch) => {
         camera.rotation.y += yaw
         camera.rotation.x = inside(camera.rotation.x + pitch, -1.2, 1.2)

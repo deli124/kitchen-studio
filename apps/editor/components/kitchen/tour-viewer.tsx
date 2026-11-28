@@ -3,6 +3,8 @@
 import { type TourPlan, tourLinks } from '@kitchen/quote/tour'
 import { Compass, LayoutGrid, Maximize2, Minimize2 } from 'lucide-react'
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react'
+import type { Texture } from 'three'
+import { lookAngle, zoomRange } from '@/lib/panorama'
 
 /** A picture twice as wide as it is high is a full turn of a room, not a flat view of it. */
 export const isPanorama = (width: number, height: number) =>
@@ -44,7 +46,8 @@ const DOOR = 1.05
 /**
  * Rooms seen from one spot each, in every direction: drag to look round, pinch or scroll to zoom,
  * tap a doorway's label to walk through it, or pick a room below or on the small plan. With one
- * picture and no plan it is simply that picture to look round in.
+ * picture and no plan it is simply that picture to look round in. A stop given a new picture
+ * (the finished one after a quick first look) changes in place, where one is looking.
  */
 export function TourViewer({
   stops,
@@ -72,12 +75,19 @@ export function TourViewer({
   const go = useRef<(index: number) => void>(() => {})
   const tilt = useRef<() => void>(() => {})
   const redraw = useRef<() => void>(() => {})
+  /** Shows a stop's picture afresh: it has been given a new one. */
+  const renew = useRef<(index: number) => void>(() => {})
+  const latest = useRef(stops)
+  latest.current = stops
+  const shown = useRef<string[]>([])
   const here = Math.min(at, stops.length - 1)
   const walk = stops.length > 1
   const scenes = useMemo(
     () => stops.map(({ name, x, z, heading }) => ({ name, x, z, heading })),
     [stops],
   )
+  /** The rooms and where each was taken, without their pictures: the viewer is built once for these. */
+  const layout = scenes.map(({ name, x, z, heading }) => `${name}|${x}|${z}|${heading}`).join('\n')
   const links = useMemo(
     () => (plan && walk ? tourLinks(plan, scenes, here) : []),
     [plan, scenes, here, walk],
@@ -104,9 +114,19 @@ export function TourViewer({
   // biome-ignore lint/correctness/useExhaustiveDependencies: these are what moves the labels
   useEffect(() => redraw.current(), [links, full, strip])
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: built once for a set of pictures; the current one is switched from inside
+  // A stop whose picture changed is shown afresh, without starting over.
+  useEffect(() => {
+    stops.forEach((stop, index) => {
+      if (shown.current[index] !== undefined && shown.current[index] !== stop.src)
+        renew.current(index)
+    })
+    shown.current = stops.map((stop) => stop.src)
+  }, [stops])
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: built once for a set of rooms; the current one is switched, and a picture swapped, from inside
   useEffect(() => {
     const host = holder.current
+    const stops = latest.current
     if (!host || stops.length === 0) return
     let gone = false
     let stop = () => {}
@@ -120,7 +140,7 @@ export function TourViewer({
       const renderer = new THREE.WebGLRenderer({ canvas, antialias: true })
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
       const scene = new THREE.Scene()
-      const camera = new THREE.PerspectiveCamera(72, 1, 0.1, 100)
+      const camera = new THREE.PerspectiveCamera(lookAngle(1), 1, 0.1, 100)
       camera.rotation.order = 'YXZ'
       const geometry = new THREE.SphereGeometry(10, 96, 64)
       // Seen from inside, with the middle of the picture straight ahead.
@@ -130,18 +150,39 @@ export function TourViewer({
       ball.rotation.y = -Math.PI / 2
       scene.add(ball)
 
-      const textures = new Map<number, Promise<import('three').Texture>>()
+      type Loaded = { src: string; made: Promise<Texture>; texture?: Texture; dropped?: boolean }
+      /**
+       * The pictures on the card: the one shown and those a doorway away. A panorama of 6K or 8K is
+       * a hundred megabytes or more there, too much for a phone to keep one of every room.
+       */
+      const textures = new Map<number, Loaded>()
+      const drop = (index: number) => {
+        const loaded = textures.get(index)
+        if (!loaded) return
+        textures.delete(index)
+        loaded.dropped = true
+        if (loaded.texture && loaded.texture !== material.map) loaded.texture.dispose()
+      }
       const picture = (index: number) => {
-        let made = textures.get(index)
-        if (!made) {
-          made = new THREE.TextureLoader().loadAsync(stops[index]!.src).then((texture) => {
+        const src = latest.current[index]!.src
+        const known = textures.get(index)
+        if (known && known.src === src) return known.made
+        drop(index)
+        const loaded: Loaded = {
+          src,
+          made: new THREE.TextureLoader().loadAsync(src).then((texture) => {
             texture.colorSpace = THREE.SRGBColorSpace
             texture.anisotropy = renderer.capabilities.getMaxAnisotropy()
+            if (loaded.dropped) texture.dispose()
+            else loaded.texture = texture
             return texture
-          })
-          textures.set(index, made)
+          }),
         }
-        return made
+        loaded.made.catch(() => {
+          if (textures.get(index) === loaded) textures.delete(index)
+        })
+        textures.set(index, loaded)
+        return loaded.made
       }
 
       let current = 0
@@ -150,6 +191,14 @@ export function TourViewer({
       let pitch = -1.35
       camera.fov = 118
       let opening: number | null = performance.now()
+      /** How far one has zoomed, as a share of the angle the view opens at. */
+      let zoomed = 1
+      /** The angle the frame's shape calls for, times the zoom, within the range it allows. */
+      const fit = () => {
+        const [closest, widest] = zoomRange(camera.aspect)
+        camera.fov = Math.min(widest, Math.max(closest, lookAngle(camera.aspect) * zoomed))
+        camera.updateProjectionMatrix()
+      }
       let touched = false
       let frame = 0
       const aim = new THREE.Vector3()
@@ -196,17 +245,24 @@ export function TourViewer({
           ) {
             renderer.setSize(width, height, false)
             camera.aspect = width / height
-            camera.updateProjectionMatrix()
+            if (opening === null) fit()
           }
           if (opening !== null) {
             const part = Math.min(1, (now - opening) / 1900)
             const eased = 1 - (1 - part) ** 3
+            const rest = lookAngle(camera.aspect)
+            const start = Math.min(118, rest + 46)
             pitch = -1.35 * (1 - eased)
-            camera.fov = 118 - 46 * eased
+            camera.fov = start - (start - rest) * eased
             yaw -= 0.006 * (1 - eased)
             camera.updateProjectionMatrix()
-            if (part >= 1) opening = null
+            if (part >= 1) {
+              opening = null
+              fit()
+            }
           }
+          // How wide it looks, for a check to read.
+          if (opening === null) host.dataset.fov = camera.fov.toFixed(1)
           camera.rotation.set(pitch, yaw, 0)
           camera.updateMatrixWorld()
           renderer.render(scene, camera)
@@ -225,23 +281,43 @@ export function TourViewer({
         if (opening !== null) {
           opening = null
           pitch = Math.max(pitch, -0.2)
-          camera.fov = 72
-          camera.updateProjectionMatrix()
+          fit()
         }
       }
       const show = async (index: number, keepHeading: boolean) => {
+        const src = latest.current[index]!.src
         const texture = await picture(index).catch(() => null)
-        if (gone || !texture) return
+        // Given another picture while this one loaded: that one is on its way.
+        if (gone || !texture || latest.current[index]!.src !== src) return
         if (keepHeading) yaw += stops[current]!.heading - stops[index]!.heading
         current = index
+        const before = material.map
         material.map = texture
         material.color.set(0xffffff)
         material.needsUpdate = true
+        if (
+          before &&
+          before !== texture &&
+          ![...textures.values()].some((t) => t.texture === before)
+        )
+          before.dispose()
+        host.dataset.src = src
         setAt(index)
         draw()
-        // The rooms one doorway away are fetched ahead, so stepping through is instant.
-        if (plan)
-          for (const link of tourLinks(plan, scenes, index)) void picture(link.to).catch(() => {})
+        // The rooms one doorway away are fetched ahead, so stepping through is instant; the rest
+        // are let go of.
+        const near = new Set([
+          index,
+          ...(plan ? tourLinks(plan, scenes, index).map((l) => l.to) : []),
+        ])
+        for (const other of [...textures.keys()]) if (!near.has(other)) drop(other)
+        for (const other of near) if (other !== index) void picture(other).catch(() => {})
+      }
+      renew.current = (index) => {
+        if (index === current) return void show(index, false)
+        if (!textures.has(index)) return
+        drop(index)
+        void picture(index).catch(() => {})
       }
       go.current = (index) => {
         if (index === current || index < 0 || index >= stops.length) return
@@ -262,8 +338,10 @@ export function TourViewer({
         return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0
       }
       const zoom = (factor: number) => {
-        camera.fov = Math.min(95, Math.max(30, camera.fov * factor))
-        camera.updateProjectionMatrix()
+        const [closest, widest] = zoomRange(camera.aspect)
+        const rest = lookAngle(camera.aspect)
+        zoomed = Math.min(widest, Math.max(closest, camera.fov * factor)) / rest
+        fit()
         draw()
       }
       const down = (event: PointerEvent) => {
@@ -351,6 +429,7 @@ export function TourViewer({
       const sized = new ResizeObserver(draw)
       sized.observe(host)
       stop = () => {
+        renew.current = () => {}
         cancelAnimationFrame(frame)
         sized.disconnect()
         host.removeEventListener('keydown', key)
@@ -358,11 +437,8 @@ export function TourViewer({
         canvas.remove()
         geometry.dispose()
         material.dispose()
-        for (const made of textures.values())
-          void made.then(
-            (texture) => texture.dispose(),
-            () => {},
-          )
+        for (const index of [...textures.keys()]) drop(index)
+        material.map?.dispose()
         renderer.dispose()
         renderer.forceContextLoss()
       }
@@ -371,7 +447,7 @@ export function TourViewer({
       gone = true
       stop()
     }
-  }, [stops])
+  }, [layout])
 
   return (
     <div

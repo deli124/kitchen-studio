@@ -2893,6 +2893,60 @@ const ROWS = {
     '采购单已取消（项目已删除）',
     'Purchase order cancelled: the project was deleted',
   ],
+  // 全景清晰度
+  px_quick: ['Сначала быстрый вид', 'Алдымен жылдам көрініс', '先出快速版', 'Quick look first'],
+  px_final: ['Чётко, {size}', 'Анық, {size}', '高清 {size}', 'Full detail, {size}'],
+  px_rooms: ['готово {n} из {m}', '{m} ішінен {n} дайын', '已完成 {n}/{m} 间', '{n} of {m} done'],
+  px_left: [
+    'осталось около {m} мин',
+    'шамамен {m} мин қалды',
+    '约剩 {m} 分钟',
+    'about {m} min left',
+  ],
+  px_leftLong: [
+    'осталось около {h} ч {m} мин',
+    'шамамен {h} сағ {m} мин қалды',
+    '约剩 {h} 小时 {m} 分钟',
+    'about {h} h {m} min left',
+  ],
+  px_soon: ['меньше минуты', 'бір минуттан аз', '不到 1 分钟', 'under a minute left'],
+  px_lowered: [
+    'Видеокарте или памяти этого компьютера не хватает на {from}, поэтому сделано в {to}.',
+    'Бұл компьютердің бейнекартасына не жадына {from} ауыр, сондықтан {to} жасалды.',
+    '这台电脑的显卡或内存撑不住 {from}，已改用 {to}。',
+    'This computer’s graphics card or memory cannot hold {from}, so it was made at {to}.',
+  ],
+  px_blocked: [
+    'Видеокарта не справилась с {from}, и браузер отключил 3D на этой странице. Перезагрузите страницу: следующая панорама будет в {to}.',
+    'Бейнекарта {from} көтере алмады, браузер бұл беттегі 3D-ны өшірді. Бетті қайта жүктеңіз: келесі панорама {to} болады.',
+    '显卡撑不住 {from}，浏览器暂时停用了这一页的 3D。请重新加载页面，再渲时会自动改用 {to}。',
+    'The graphics card could not hold {from} and the browser has turned 3D off for this page. Reload the page: the next panorama will be made at {to}.',
+  ],
+  px_quickOnly: [
+    'Остановлено на быстром виде: он ещё нечёткий и в проект не сохранён.',
+    'Жылдам көріністе тоқтатылды: ол әлі анық емес, жобаға сақталмады.',
+    '停在了快速版：画面还不够清楚，没有存进项目。',
+    'Stopped at the quick look: it is not sharp yet and was not saved to the project.',
+  ],
+  px_partly: [
+    'Чётких сохранено в проект: {n}. Остальные ({m}) только в быстром виде и не сохранены.',
+    'Жобаға анық сақталды: {n}. Қалғандары ({m}) тек жылдам көріністе, сақталмады.',
+    '已有 {n} 间高清存进项目；其余 {m} 间只有快速版，没存。',
+    '{n} rooms are saved to the project in full detail; the other {m} have only the quick look and were not saved.',
+  ],
+  px_featured: [
+    'Главная комната — в {size}, остальные — в выбранном размере',
+    'Басты бөлме — {size}, қалғандары — таңдалған өлшемде',
+    '主打房间用 {size}，其余房间用左边选的大小',
+    'The main room in {size}, the others at the size chosen',
+  ],
+  px_featuredNone: ['Без главной комнаты', 'Басты бөлмесіз', '不设主打房间', 'No main room'],
+  px_featuredRoom: [
+    'Главная: {name} · {size}',
+    'Басты: {name} · {size}',
+    '主打：{name} · {size}',
+    'Main room: {name} · {size}',
+  ],
 } satisfies Record<string, Row>
 
 export type MessageKey = keyof typeof ROWS
