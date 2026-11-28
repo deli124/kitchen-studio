@@ -218,7 +218,7 @@
 .lp-stats {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  margin: clamp(64px, 9vw, 112px) 0 0;
+  margin: clamp(40px, 6vw, 72px) 0 0;
   border-top: 1px solid var(--lp-line);
   border-bottom: 1px solid var(--lp-line);
 }
@@ -257,7 +257,8 @@
   grid-template-columns: minmax(0, 7fr) minmax(0, 4fr);
   align-items: center;
   gap: clamp(28px, 5vw, 72px);
-  padding: clamp(64px, 10vw, 120px) 0;
+  /* A screen to each thing, but no more air than it needs (about 0.6 of the first cut). */
+  padding: clamp(40px, 6vw, 72px) 0;
   border-bottom: 1px solid var(--lp-line);
 }
 
@@ -290,7 +291,7 @@
 /* ── Doors ───────────────────────────────────────────────── */
 
 .lp-section {
-  padding-top: clamp(72px, 11vw, 128px);
+  padding-top: clamp(48px, 7vw, 88px);
 }
 
 .lp-section h2 {
@@ -413,6 +414,12 @@
   .lp-feature,
   .lp-feature:nth-of-type(even) {
     grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+    padding: 28px 0;
+  }
+
+  .lp-feature-num {
+    margin-bottom: 8px;
   }
 
   .lp-feature:nth-of-type(even) .lp-feature-text {

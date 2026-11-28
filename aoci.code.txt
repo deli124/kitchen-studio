@@ -14,7 +14,7 @@ COOHOM-PARITY.md[SW7S]: F:Coohom 功能的完整对标表和补齐计划：按�
 COOHOM-STUDY.md[SU6M]: F:Coohom 登录后界面的交互走查笔记：整体结构、放家具和选中替换等关键交互、提示方式、渲染和 AI 布局入口、归纳出的原则、对照我们的差距和优先级（带完成状态）、没看过的部分 | R:code:HANDOFF.md,code:AGENTS.md,code:COOHOM-PARITY.md | A:- | S:只学做法，不抄它的界面、图标、文案、素材，不放它的截图；做交互或界面任务前先读第 9、10 节；第 11 节列的部分没看过，不能当看过的引用
 DECISIONS.md[SG5T]: F:上游 Pascal 的既定决策：愿景与原则、交给模型自行决定的事、带编号的工程规则 | R:code:AGENTS.md | A:- | S:-
 Dockerfile[OV4T]: F:两段式构建上游 Pascal 编辑器镜像：bun 构建并裁出便携运行时，在 node 镜像里以非 root 运行，数据在 /data | R:code:.dockerignore | A:PORT,PASCAL_DATA_DIR,/api/health | S:本项目上线不用它，用 deploy/build.sh 打包
-HANDOFF.md[SG7L]: F:交接记录：现在的状态（落地页改版；天花板装修和现代款素材；窗帘不穿柜子；照着户型图画的五个问题；推广前收尾三项；推广前两天的五项）和各轮做了什么、改过的上游文件、AOCI 维护、没验证的事、已知的坑 | R:code:ROADMAP.md,code:README-KITCHEN.md,code:AGENTS.md,code:COOHOM-STUDY.md,code:COOHOM-PARITY.md,code:scripts/aoci-call.mjs | A:- | S:绝不 push 到 origin（别人的公开仓库）；部署和 SSH 由用户做，只给命令；全程简体中文；API 密钥由用户自己建、自己写进服务器；同步上游前先看改过的上游文件表；以前建的门店带旧到期日，要管理员逐家取消
+HANDOFF.md[SG7L]: F:交接记录：现在的状态（落地页第二轮；落地页改版；天花板装修和现代款素材；窗帘不穿柜子；照着户型图画的五个问题；推广前收尾三项；推广前两天的五项）和各轮做了什么、改过的上游文件、AOCI 维护、没验证的事、已知的坑 | R:code:ROADMAP.md,code:README-KITCHEN.md,code:AGENTS.md,code:COOHOM-STUDY.md,code:COOHOM-PARITY.md,code:scripts/aoci-call.mjs | A:- | S:绝不 push 到 origin（别人的公开仓库）；部署和 SSH 由用户做，只给命令；全程简体中文；API 密钥由用户自己建、自己写进服务器；同步上游前先看改过的上游文件表；以前建的门店带旧到期日，要管理员逐家取消
 LICENSE[SG2T]: F:上游 Pascal 的 MIT 许可全文 | R:code:THIRD_PARTY_NOTICES.md | A:- | S:-
 README-KITCHEN.md[SB7L]: F:产品说明：运行上线、账号、落地页（配色和版式）、入驻方、编辑器（户型页签、天花板饰面和跌级灯槽）、照户型图画、导入 CAD、自动设计、现代款家具、100 种材质、报价、图纸、全景、发布 | R:code:HANDOFF.md,code:deploy/push.sh,code:scripts/verify.sh | A:- | S:-
 README.md[SG3M]: F:上游 Pascal Editor 的说明：接入 AI 助手（MCP）、本地运行、自托管、已发布的包、从源码开发 | R:code:SETUP.md | A:- | S:-
@@ -618,7 +618,7 @@ route.ts[EI6T]: F:平台管理员处理试用申请：列出申请；开店并�
 route.ts[EB5T]: F:落地页的申请试用表单提交，不用登录，存进申请列表等管理员处理 | R:code:apps/editor/lib/trials.ts,code:apps/editor/lib/account-http.ts | A:POST /api/trial | S:同源校验、4 KB 上限、每地址每小时 5 次；隐藏字段 website 有值当机器人，回成功但不保存
 
 ===/<repository>/apps/editor/app/welcome/===
-landing.css[EU5L]: F:落地页的样式：深蓝到石墨的底和淡光晕、香槟金强调色、大标题首屏、满宽产品图、关键数字、左右交替的截图、毛玻璃入口卡和申请表、手机排版、轻淡入 | R:code:apps/editor/app/welcome/page.tsx,code:apps/editor/components/landing/trial-form.tsx | A:- | S:香槟金只用在主按钮、关键数字和细线；容器左右内边距在 lp-wrap 上，区块只能设上下内边距，写成 padding 简写会让手机上贴边；动画只在 prefers-reduced-motion: no-preference 下有
+landing.css[EU5L]: F:落地页的样式：深蓝到石墨的底和淡光晕、香槟金强调色、大标题首屏、满宽产品图、关键数字、左右交替的截图（每段上下留白 40–72 px）、毛玻璃入口卡和申请表、手机排版、轻淡入 | R:code:apps/editor/app/welcome/page.tsx,code:apps/editor/components/landing/trial-form.tsx | A:- | S:香槟金只用在主按钮、关键数字和细线；容器左右内边距在 lp-wrap 上，区块只能设上下内边距，写成 padding 简写会让手机上贴边；动画只在 prefers-reduced-motion: no-preference 下有
 page.tsx[EU6M]: F:公开落地页：一句话介绍、门店和设计师免费使用什么、满宽产品图、三个关键数字、一屏一张的四张截图、门店/设计师/供应商和施工队三个入口、申请开通表单、协议链接、语言切换、title 和分享图 | R:code:apps/editor/app/welcome/landing.css,code:apps/editor/proxy.ts,code:apps/editor/components/landing/trial-form.tsx,code:apps/editor/lib/trials.ts | A:/welcome | S:开账号时未登录访问 / 由 proxy 内部转到这里，地址不变；只写免费的是设计、报价、发方案、采购单，不写永久或所有功能，也不写试用天数；配了 KS_WHATSAPP 才有 WhatsApp 按钮；截图在 public/landing，由 e2e 的 shots 场景生成；设计师入口带 ?kind=designer
 
 ===/<repository>/apps/editor/components/landing/===
