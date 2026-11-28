@@ -1,4 +1,5 @@
 import type { RoomKind } from '@kitchen/quote/home-plans'
+import { drawingBounds, type PlacedText } from '@kitchen/quote/plan-dimensions'
 import {
   areaScale,
   labelUse,
@@ -100,12 +101,17 @@ function localReader(): Promise<PlanOcr> {
   return reader
 }
 
-/** The rooms printed on the picture, read in the browser: nothing leaves the page, nothing is paid. */
-async function readHere(picture: Blob): Promise<PlanPrint['labels']> {
+/**
+ * What is printed on the picture, read in the browser: nothing leaves the page, nothing is paid.
+ * The rooms' names and areas, and every line of text with where it stands, for the lengths
+ * written on dimension lines.
+ */
+async function readHere(picture: Blob): Promise<PlanReading> {
   const ocr = await localReader()
   const { canvas, context } = await draw(picture, within(READ_SIDE))
   const pixels = context.getImageData(0, 0, canvas.width, canvas.height)
-  return printWords(await readPlanWords(ocr, pixels))
+  const words = await readPlanWords(ocr, pixels)
+  return { labels: printWords(words), words }
 }
 
 /** The same from the paid reading model, where the server has one set up; none otherwise. */
@@ -131,20 +137,55 @@ const indoors = (labels: PlanPrint['labels']) =>
  * paid model set up, is the picture sent there. None when neither reads anything: the plan is then
  * read by its lines alone, as it always could be.
  */
-export async function planPrint(picture: Blob): Promise<PlanPrint['labels']> {
-  let here: PlanPrint['labels'] = []
+export type PlanReading = { labels: PlanPrint['labels']; words: PlacedText[] }
+export async function planPrint(picture: Blob): Promise<PlanReading> {
+  let here: PlanReading = { labels: [], words: [] }
   try {
     here = await readHere(picture)
-    if (indoors(here) >= 2) return here
+    if (indoors(here.labels) >= 2) return here
   } catch (error) {
     console.error('[plan-print] local', error)
   }
   try {
     const paid = await readOnServer(picture)
-    return indoors(paid) > indoors(here) ? paid : here
+    return indoors(paid) > indoors(here.labels) ? { labels: paid, words: here.words } : here
   } catch (error) {
     console.error('[plan-print]', error)
     return here
+  }
+}
+
+/**
+ * The picture cut down to the drawing on it, when a good part of it is something else: the status
+ * bar, the file's name and the grey margins of a screenshot taken on a phone. The same picture
+ * back when it is framed tight already, or cannot be read.
+ */
+export async function cropToDrawing(picture: Blob): Promise<Blob> {
+  try {
+    const { canvas, context } = await draw(picture, within(TRACED_SIDE))
+    const { data } = context.getImageData(0, 0, canvas.width, canvas.height)
+    const gray = new Uint8Array(canvas.width * canvas.height)
+    for (let i = 0; i < gray.length; i++)
+      gray[i] = data[i * 4]! * 0.299 + data[i * 4 + 1]! * 0.587 + data[i * 4 + 2]! * 0.114
+    const bounds = drawingBounds(gray, canvas.width, canvas.height)
+    if (!bounds) return picture
+    const bitmap = await createImageBitmap(picture)
+    const k = bitmap.width / canvas.width
+    const [x, y] = [Math.round(bounds.x0 * k), Math.round(bounds.y0 * k)]
+    const out = document.createElement('canvas')
+    out.width = Math.round((bounds.x1 - bounds.x0) * k)
+    out.height = Math.round((bounds.y1 - bounds.y0) * k)
+    const pen = out.getContext('2d')!
+    pen.fillStyle = '#fff'
+    pen.fillRect(0, 0, out.width, out.height)
+    pen.drawImage(bitmap, x, y, out.width, out.height, 0, 0, out.width, out.height)
+    bitmap.close()
+    return await new Promise<Blob>((resolve, reject) =>
+      out.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('No picture'))), 'image/png'),
+    )
+  } catch (error) {
+    console.error('[plan] crop', error)
+    return picture
   }
 }
 

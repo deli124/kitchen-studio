@@ -20,6 +20,7 @@
     "./xlsx-read": "./src/xlsx-read.ts",
     "./contract": "./src/contract.ts",
     "./plan-trace": "./src/plan-trace.ts",
+    "./plan-dimensions": "./src/plan-dimensions.ts",
     "./plan-read": "./src/plan-read.ts",
     "./plan-labels": "./src/plan-labels.ts",
     "./print-words": "./src/print-words.ts",

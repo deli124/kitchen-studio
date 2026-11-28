@@ -1,7 +1,7 @@
 {
   "version": 1,
   "created_at": "2026-11-26T01:53:58Z",
-  "updated_at": "2026-11-28T11:34:32Z",
+  "updated_at": "2026-11-28T12:14:21Z",
   "files": {
     ".claude/settings.json": {
       "role": "index",
@@ -119,9 +119,9 @@
     },
     "HANDOFF.md": {
       "role": "index",
-      "sha256": "8fd4c213be4c1abaa229ebedd04277099ffd81a7c093fea7e8d2a0b2204475a3",
-      "size": 96006,
-      "normalized_sha256": "8fd4c213be4c1abaa229ebedd04277099ffd81a7c093fea7e8d2a0b2204475a3"
+      "sha256": "3761ffa3750d65d886d61761cc095862a1b4122def04f59e3711ce0ef3c34929",
+      "size": 98871,
+      "normalized_sha256": "3761ffa3750d65d886d61761cc095862a1b4122def04f59e3711ce0ef3c34929"
     },
     "LICENSE": {
       "role": "index",
@@ -131,9 +131,9 @@
     },
     "README-KITCHEN.md": {
       "role": "index",
-      "sha256": "d60ef1a55d6f03a3c3a649ff5d20dec2100aa962079771a6cdb0b9f7ac69ae7a",
-      "size": 58901,
-      "normalized_sha256": "d60ef1a55d6f03a3c3a649ff5d20dec2100aa962079771a6cdb0b9f7ac69ae7a"
+      "sha256": "1f7a5904aee2c423d0c2eb5759d42a757a8c3a82390d0c5f35505cd789f63951",
+      "size": 60319,
+      "normalized_sha256": "1f7a5904aee2c423d0c2eb5759d42a757a8c3a82390d0c5f35505cd789f63951"
     },
     "README.md": {
       "role": "index",
@@ -173,9 +173,9 @@
     },
     "aoci.code.txt": {
       "role": "index",
-      "sha256": "06b956f96a849edffb4903c426c9f8d20944511f4aa41e0dac06eb90efdaf5d1",
-      "size": 172142,
-      "normalized_sha256": "06b956f96a849edffb4903c426c9f8d20944511f4aa41e0dac06eb90efdaf5d1"
+      "sha256": "6ef71ac2d485cc8e29bf9e217024a7be0b7d016abc153bd86c84858ac405d2b3",
+      "size": 173230,
+      "normalized_sha256": "6ef71ac2d485cc8e29bf9e217024a7be0b7d016abc153bd86c84858ac405d2b3"
     },
     "aoci.meta.txt": {
       "role": "index",
@@ -950,9 +950,9 @@
     },
     "apps/editor/components/kitchen/house-panel.tsx": {
       "role": "index",
-      "sha256": "0dc426a4f635f74a1d224f939173b3fcb2ecac877cd3a0286197963928044468",
-      "size": 18435,
-      "normalized_sha256": "0dc426a4f635f74a1d224f939173b3fcb2ecac877cd3a0286197963928044468"
+      "sha256": "7a15916a2ba6423e61d952ea7e1fff229713ec45c516789269511af798b8fb7e",
+      "size": 18550,
+      "normalized_sha256": "7a15916a2ba6423e61d952ea7e1fff229713ec45c516789269511af798b8fb7e"
     },
     "apps/editor/components/kitchen/inbox.tsx": {
       "role": "index",
@@ -1070,9 +1070,9 @@
     },
     "apps/editor/components/kitchen/plan-dialog.tsx": {
       "role": "index",
-      "sha256": "e80ff60835c0efc46145c105795db6566263df40182518bcb3d2ee1f4fa29d01",
-      "size": 15561,
-      "normalized_sha256": "e80ff60835c0efc46145c105795db6566263df40182518bcb3d2ee1f4fa29d01"
+      "sha256": "113b679611ddfe7f4fbdf7aadd5657d21fe42caad102ee1b72c0e638f09b0c09",
+      "size": 18660,
+      "normalized_sha256": "113b679611ddfe7f4fbdf7aadd5657d21fe42caad102ee1b72c0e638f09b0c09"
     },
     "apps/editor/components/kitchen/price-excel.tsx": {
       "role": "index",
@@ -1700,9 +1700,9 @@
     },
     "apps/editor/lib/plan-image.ts": {
       "role": "index",
-      "sha256": "9eb688a3b5f4fe039c45638b9447a16d08d5b722434ef4fc7c205a0dd6462825",
-      "size": 12091,
-      "normalized_sha256": "9eb688a3b5f4fe039c45638b9447a16d08d5b722434ef4fc7c205a0dd6462825"
+      "sha256": "a0d31d22f0b3e9a02d629e3219d72e625c5278d389c6271e007246874dcd1bec",
+      "size": 14035,
+      "normalized_sha256": "a0d31d22f0b3e9a02d629e3219d72e625c5278d389c6271e007246874dcd1bec"
     },
     "apps/editor/lib/plan-level.test.ts": {
       "role": "observe",
@@ -2167,9 +2167,9 @@
     },
     "e2e/scenarios.mjs": {
       "role": "index",
-      "sha256": "409439a7b48d3b432e7b66f283bf94083b81e09b7a8b4b27f219201aa02ef2c3",
-      "size": 173132,
-      "normalized_sha256": "409439a7b48d3b432e7b66f283bf94083b81e09b7a8b4b27f219201aa02ef2c3"
+      "sha256": "f680d6334c44f3bfbaf6c40727085043d2d67686440974002236e65a4613eb6c",
+      "size": 177142,
+      "normalized_sha256": "f680d6334c44f3bfbaf6c40727085043d2d67686440974002236e65a4613eb6c"
     },
     "gemini-extension.json": {
       "role": "index",
@@ -2221,9 +2221,9 @@
     },
     "packages/quote/package.json": {
       "role": "index",
-      "sha256": "e079e27f4fc8c7bf7e6a3d458fd459315b9faca9d0b070b5fe36194533d1ee13",
-      "size": 1372,
-      "normalized_sha256": "e079e27f4fc8c7bf7e6a3d458fd459315b9faca9d0b070b5fe36194533d1ee13"
+      "sha256": "ff9a450671170434e16b9e47a29092c22adc2c0eb2466df5f0a492161477314f",
+      "size": 1425,
+      "normalized_sha256": "ff9a450671170434e16b9e47a29092c22adc2c0eb2466df5f0a492161477314f"
     },
     "packages/quote/src/auto-design.test.ts": {
       "role": "observe",
@@ -2383,9 +2383,9 @@
     },
     "packages/quote/src/messages.ts": {
       "role": "index",
-      "sha256": "35162af33915ef01bed8c3b29e35d84e3b82aec2eade963ddd20385edebec1ee",
-      "size": 214166,
-      "normalized_sha256": "35162af33915ef01bed8c3b29e35d84e3b82aec2eade963ddd20385edebec1ee"
+      "sha256": "8b24ec42861691ae4b791e5b51f59a71849198c41af9961d6d3ba23c24deb7b7",
+      "size": 215019,
+      "normalized_sha256": "8b24ec42861691ae4b791e5b51f59a71849198c41af9961d6d3ba23c24deb7b7"
     },
     "packages/quote/src/nesting.test.ts": {
       "role": "observe",
@@ -2398,6 +2398,18 @@
       "sha256": "121b89ebb3957dae9b8be1c15c8e68569bd84fb7c1c11fbf58cc2352d58a6ee3",
       "size": 5522,
       "normalized_sha256": "121b89ebb3957dae9b8be1c15c8e68569bd84fb7c1c11fbf58cc2352d58a6ee3"
+    },
+    "packages/quote/src/plan-dimensions.test.ts": {
+      "role": "observe",
+      "sha256": "4b9fbf3175ca4f6b883086a693f9a6e0d26a68b630bd6bc041f3f7839e4f8a7b",
+      "size": 3923,
+      "normalized_sha256": "4b9fbf3175ca4f6b883086a693f9a6e0d26a68b630bd6bc041f3f7839e4f8a7b"
+    },
+    "packages/quote/src/plan-dimensions.ts": {
+      "role": "index",
+      "sha256": "3e05f029ce2096efb317cbb6d7f26c3f8aab541824bbc1c4c68edee731834102",
+      "size": 8913,
+      "normalized_sha256": "3e05f029ce2096efb317cbb6d7f26c3f8aab541824bbc1c4c68edee731834102"
     },
     "packages/quote/src/plan-labels.test.ts": {
       "role": "observe",

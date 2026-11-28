@@ -122,6 +122,122 @@ async function proposalLink(page, id) {
   return page.evaluate(async (id) => (await fetch(`/api/kitchen/proposals/${id}`).then((r) => r.json())).proposals?.[0]?.url ?? null, id)
 }
 
+/**
+ * A 13 by 13 m house drawn as a designer exports it: every wall two thin lines, doors as gaps with
+ * their swing, windows as lines in the gap, dimension lines outside with their lengths, room names
+ * (and with `areas` their areas), a worktop and beds, a terrace against the front. `phone` puts it
+ * on a screenshot of a phone's PDF viewer: the clock, the file's name, grey margins round the page.
+ */
+async function drawHouse({ phone, areas }) {
+  const PX = 80
+  const M = 2.4
+  const W = 13
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.round((W + 2 * M) * PX)
+  canvas.height = Math.round((W + 2 * M + 2.6) * PX)
+  const c = canvas.getContext('2d')
+  c.fillStyle = '#fff'
+  c.fillRect(0, 0, canvas.width, canvas.height)
+  c.strokeStyle = '#000'
+  c.fillStyle = '#000'
+  const P = (x, y) => [(x + M) * PX, (y + M) * PX]
+  const line = (a, b, width = 1.4) => {
+    c.lineWidth = width
+    c.beginPath()
+    c.moveTo(...P(...a))
+    c.lineTo(...P(...b))
+    c.stroke()
+  }
+  const walls = [
+    [[0, 0], [W, 0], 0.4, [[1.2, 2.7, 'w'], [5.4, 7, 'w'], [9.8, 11.3, 'w']]],
+    [[0, W], [W, W], 0.4, [[1.2, 2.7, 'w'], [5.6, 6.6, 'd'], [9.8, 11.6, 'w']]],
+    [[0, 0], [0, W], 0.4, [[1.5, 3, 'w'], [7.5, 9.5, 'w']]],
+    [[W, 0], [W, W], 0.4, [[2, 3.5, 'w'], [8.5, 10, 'w']]],
+    [[4.3, 0], [4.3, W], 0.2, [[3.6, 4.5, 'd'], [9, 9.9, 'd']]],
+    [[8.7, 0], [8.7, W], 0.2, [[2.4, 3.3, 'd'], [10.6, 11.5, 'd']]],
+    [[0, 5], [4.3, 5], 0.2, [[1.6, 2.5, 'd']]],
+    [[4.3, 8], [8.7, 8], 0.2, [[1.7, 2.6, 'd']]],
+    [[8.7, 6.5], [W, 6.5], 0.2, []],
+  ]
+  for (const [a, b, t, holes] of walls) {
+    const flat = a[1] === b[1]
+    const length = flat ? b[0] - a[0] : b[1] - a[1]
+    const at = (s, k) => (flat ? [a[0] + s, a[1] + k] : [a[0] + k, a[1] + s])
+    let from = -t / 2
+    const stretches = []
+    for (const [h0, h1] of holes) {
+      stretches.push([from, h0])
+      from = h1
+    }
+    stretches.push([from, length + t / 2])
+    const width = t > 0.3 ? 2.2 : 1.6
+    for (const [s0, s1] of stretches) {
+      line(at(s0, -t / 2), at(s1, -t / 2), width)
+      line(at(s0, t / 2), at(s1, t / 2), width)
+      line(at(s0, -t / 2), at(s0, t / 2), width)
+      line(at(s1, -t / 2), at(s1, t / 2), width)
+    }
+    for (const [h0, h1, kind] of holes) {
+      if (kind === 'w') for (const k of [-t / 2, 0, t / 2]) line(at(h0, k), at(h1, k), 1)
+      else {
+        const [x, y] = P(...at(h0, 0))
+        c.lineWidth = 1
+        c.beginPath()
+        c.arc(x, y, (h1 - h0) * PX, 0, Math.PI / 2)
+        c.stroke()
+      }
+    }
+  }
+  // Dimension lines with their ticks and numbers, outside the walls.
+  c.font = `${0.26 * PX}px Helvetica, Arial`
+  c.textAlign = 'center'
+  for (const [x0, x1, y, text] of [[0, W, -1.6, '13000'], [0, 4.3, -0.8, '4300'], [4.3, 8.7, -0.8, '4400'], [8.7, W, -0.8, '4300']]) {
+    line([x0, y], [x1, y], 0.8)
+    for (const x of [x0, x1]) {
+      line([x - 0.12, y + 0.12], [x + 0.12, y - 0.12], 1)
+      line([x, y + 0.15], [x, y + 0.45], 0.6)
+    }
+    c.fillText(text, ...P((x0 + x1) / 2, y - 0.12))
+  }
+  // Room names and areas, a worktop, beds, a terrace against the front wall.
+  c.font = `${0.3 * PX}px Helvetica, Arial`
+  for (const [name, area, x, y] of [['Спальня', '18,8', 2.15, 2.6], ['Гостиная', '30,8', 2.15, 9], ['Кухня', '32,3', 6.5, 4.2], ['Санузел', '19,7', 6.5, 10.5], ['Спальня', '24,8', 10.85, 3.4], ['Детская', '24,8', 10.85, 9.8]]) c.fillText(areas ? `${name} ${area} м²` : name, ...P(x, y))
+  const rect = (x0, y0, x1, y1) => {
+    for (const [a, b] of [[[x0, y0], [x1, y0]], [[x1, y0], [x1, y1]], [[x1, y1], [x0, y1]], [[x0, y1], [x0, y0]]]) line(a, b, 0.8)
+  }
+  rect(4.6, 0.5, 8.4, 1.1)
+  rect(0.5, 0.5, 2.1, 2.5)
+  rect(9.2, 0.5, 10.8, 2.5)
+  rect(2.5, W + 0.25, 10.5, W + 2.4)
+  c.fillText('Терраса', ...P(6.5, W + 1.3))
+  let out = canvas
+  if (phone) {
+    out = document.createElement('canvas')
+    out.width = 1170
+    out.height = 2532
+    const p = out.getContext('2d')
+    p.fillStyle = '#f2f2f7'
+    p.fillRect(0, 0, out.width, out.height)
+    p.fillStyle = '#000'
+    p.font = '44px Helvetica, Arial'
+    p.fillText('14:27', 60, 80)
+    p.fillRect(1010, 52, 80, 34)
+    p.textAlign = 'center'
+    p.fillText('дом_13x13_1.pdf', 585, 210)
+    p.fillStyle = '#c8c8cd'
+    p.fillRect(0, 259, 1170, 2)
+    const w = 1090
+    const h = Math.round((canvas.height * w) / canvas.width)
+    p.fillStyle = '#d7d7dc'
+    p.fillRect(37, 597, w + 6, h + 6)
+    p.drawImage(canvas, 40, 600, w, h)
+    p.fillStyle = '#78787f'
+    p.fillText('1 / 1', 120, 2440)
+  }
+  const blob = await new Promise((done) => out.toBlob(done, 'image/png'))
+  return { bytes: [...new Uint8Array(await blob.arrayBuffer())], width: out.width, height: out.height, left: (M - 0.2) * PX, right: (M + W + 0.2) * PX, y: (M + 4) * PX }
+    }
+
 export const scenarios = {
   /** From the first page to a priced kitchen, and one change that moves the price. */
   async kitchen({ page, check }, base) {
@@ -331,7 +447,9 @@ export const scenarios = {
     check('with nothing measured the dialog reads four walls, two doors, two windows, and adds a wall', (found.match(/\d+/g) ?? []).join() === '4,2,2,1', found)
     check('the added wall is shown dashed', (await page.locator('[data-testid=plan-added]').count()) === 1)
     await page.screenshot({ path: join(OUT, 'print-read.png') })
-    await page.locator('button', { hasText: '生成墙' }).click()
+    // Sized by the print, the dialog builds the walls itself after a moment; sooner by hand.
+    await page.locator('button', { hasText: '生成墙' }).click({ timeout: 3_000 }).catch(() => {})
+    await page.waitForSelector('[data-testid=plan-picture]', { state: 'detached', timeout: 15_000 }).catch(() => {})
     await sleep(8000)
     const nodes = Object.values((await savedScene(page, id)).graph.nodes)
     const walls = nodes.filter((node) => node.type === 'wall')
@@ -380,91 +498,7 @@ export const scenarios = {
    */
   async doubleWalls({ page, check }, base) {
     const id = await newDrawing(page, base)
-    const png = await page.evaluate(async () => {
-      const PX = 80
-      const M = 2.4
-      const W = 13
-      const canvas = document.createElement('canvas')
-      canvas.width = Math.round((W + 2 * M) * PX)
-      canvas.height = Math.round((W + 2 * M + 2.6) * PX)
-      const c = canvas.getContext('2d')
-      c.fillStyle = '#fff'
-      c.fillRect(0, 0, canvas.width, canvas.height)
-      c.strokeStyle = '#000'
-      c.fillStyle = '#000'
-      const P = (x, y) => [(x + M) * PX, (y + M) * PX]
-      const line = (a, b, width = 1.4) => {
-        c.lineWidth = width
-        c.beginPath()
-        c.moveTo(...P(...a))
-        c.lineTo(...P(...b))
-        c.stroke()
-      }
-      const walls = [
-        [[0, 0], [W, 0], 0.4, [[1.2, 2.7, 'w'], [5.4, 7, 'w'], [9.8, 11.3, 'w']]],
-        [[0, W], [W, W], 0.4, [[1.2, 2.7, 'w'], [5.6, 6.6, 'd'], [9.8, 11.6, 'w']]],
-        [[0, 0], [0, W], 0.4, [[1.5, 3, 'w'], [7.5, 9.5, 'w']]],
-        [[W, 0], [W, W], 0.4, [[2, 3.5, 'w'], [8.5, 10, 'w']]],
-        [[4.3, 0], [4.3, W], 0.2, [[3.6, 4.5, 'd'], [9, 9.9, 'd']]],
-        [[8.7, 0], [8.7, W], 0.2, [[2.4, 3.3, 'd'], [10.6, 11.5, 'd']]],
-        [[0, 5], [4.3, 5], 0.2, [[1.6, 2.5, 'd']]],
-        [[4.3, 8], [8.7, 8], 0.2, [[1.7, 2.6, 'd']]],
-        [[8.7, 6.5], [W, 6.5], 0.2, []],
-      ]
-      for (const [a, b, t, holes] of walls) {
-        const flat = a[1] === b[1]
-        const length = flat ? b[0] - a[0] : b[1] - a[1]
-        const at = (s, k) => (flat ? [a[0] + s, a[1] + k] : [a[0] + k, a[1] + s])
-        let from = -t / 2
-        const stretches = []
-        for (const [h0, h1] of holes) {
-          stretches.push([from, h0])
-          from = h1
-        }
-        stretches.push([from, length + t / 2])
-        const width = t > 0.3 ? 2.2 : 1.6
-        for (const [s0, s1] of stretches) {
-          line(at(s0, -t / 2), at(s1, -t / 2), width)
-          line(at(s0, t / 2), at(s1, t / 2), width)
-          line(at(s0, -t / 2), at(s0, t / 2), width)
-          line(at(s1, -t / 2), at(s1, t / 2), width)
-        }
-        for (const [h0, h1, kind] of holes) {
-          if (kind === 'w') for (const k of [-t / 2, 0, t / 2]) line(at(h0, k), at(h1, k), 1)
-          else {
-            const [x, y] = P(...at(h0, 0))
-            c.lineWidth = 1
-            c.beginPath()
-            c.arc(x, y, (h1 - h0) * PX, 0, Math.PI / 2)
-            c.stroke()
-          }
-        }
-      }
-      // Dimension lines with their ticks and numbers, outside the walls.
-      c.font = `${0.26 * PX}px Helvetica, Arial`
-      c.textAlign = 'center'
-      for (const [x0, x1, y, text] of [[0, W, -1.6, '13000'], [0, 4.3, -0.8, '4300'], [4.3, 8.7, -0.8, '4400'], [8.7, W, -0.8, '4300']]) {
-        line([x0, y], [x1, y], 0.8)
-        for (const x of [x0, x1]) {
-          line([x - 0.12, y + 0.12], [x + 0.12, y - 0.12], 1)
-          line([x, y + 0.15], [x, y + 0.45], 0.6)
-        }
-        c.fillText(text, ...P((x0 + x1) / 2, y - 0.12))
-      }
-      // Room names and areas, a worktop, beds, a terrace against the front wall.
-      c.font = `${0.3 * PX}px Helvetica, Arial`
-      for (const [name, x, y] of [['Спальня 18,8 м²', 2.15, 2.6], ['Гостиная 30,8 м²', 2.15, 9], ['Кухня 32,3 м²', 6.5, 4.2], ['Санузел 19,7 м²', 6.5, 10.5], ['Спальня 24,8 м²', 10.85, 3.4], ['Детская 24,8 м²', 10.85, 9.8]]) c.fillText(name, ...P(x, y))
-      const rect = (x0, y0, x1, y1) => {
-        for (const [a, b] of [[[x0, y0], [x1, y0]], [[x1, y0], [x1, y1]], [[x1, y1], [x0, y1]], [[x0, y1], [x0, y0]]]) line(a, b, 0.8)
-      }
-      rect(4.6, 0.5, 8.4, 1.1)
-      rect(0.5, 0.5, 2.1, 2.5)
-      rect(9.2, 0.5, 10.8, 2.5)
-      rect(2.5, W + 0.25, 10.5, W + 2.4)
-      c.fillText('Терраса', ...P(6.5, W + 1.3))
-      const blob = await new Promise((done) => canvas.toBlob(done, 'image/png'))
-      return { bytes: [...new Uint8Array(await blob.arrayBuffer())], width: canvas.width, height: canvas.height, left: (M - 0.2) * PX, right: (M + W + 0.2) * PX, y: (M + 4) * PX }
-    })
+    const png = await page.evaluate(drawHouse, { phone: false, areas: true })
     await housePanel(page)
     await page.locator('[data-testid=plan-file]').setInputFiles({ name: 'house.png', mimeType: 'image/png', buffer: Buffer.from(png.bytes) })
     await page.waitForSelector('[data-testid=plan-picture]', { timeout: 20_000 })
@@ -486,6 +520,37 @@ export const scenarios = {
     check('each wall once: no face, dimension line or terrace edge stands as a wall of its own', walls.length >= 9 && walls.length <= 14, walls.length)
     check('and the six rooms close', rooms.length >= 6 && rooms.length <= 7, rooms.length)
     await page.screenshot({ path: join(OUT, 'double-walls.png') })
+  },
+
+  /**
+   * A phone's screenshot of the same house as a PDF, its rooms named but no areas printed, as a
+   * house's plan often is: nothing marked, nothing clicked. The bars and margins are cut away, the
+   * dimension lines give the size, and the walls go up on their own.
+   */
+  async screenshot({ page, check }, base) {
+    const id = await newDrawing(page, base)
+    const png = await page.evaluate(drawHouse, { phone: true, areas: false })
+    await housePanel(page)
+    await page.locator('[data-testid=plan-file]').setInputFiles({ name: 'дом_13x13_1.png', mimeType: 'image/png', buffer: Buffer.from(png.bytes) })
+    await page.waitForSelector('[data-testid=plan-picture]', { timeout: 20_000 })
+    const ratio = await page.locator('[data-testid=plan-picture]').evaluate((svg) => svg.viewBox.baseVal.width / svg.viewBox.baseVal.height)
+    check('the status bar, the file name and the grey margins are cut away', ratio > 0.75 && ratio < 1.25, ratio)
+    // The reader's models are fetched the first time: give it its time.
+    await page.waitForSelector('[data-testid=plan-auto]', { timeout: 120_000 }).catch(() => {})
+    const status = await page.locator('[data-testid=plan-status]').innerText().catch(() => '')
+    check('the size comes from the dimension lines, and nobody is asked for a length', status.includes('比例按图上的尺寸'), status)
+    await page.screenshot({ path: join(OUT, 'screenshot-dialog.png') })
+    await page.waitForSelector('[data-testid=plan-picture]', { state: 'detached', timeout: 20_000 }).catch(() => {})
+    check('the walls go up on their own', (await page.locator('[data-testid=plan-picture]').count()) === 0)
+    await page.waitForFunction(async (id) => Object.values((await (await fetch(`/api/scenes/${id}`)).json()).graph.nodes).some((n) => n.type === 'zone'), id, { timeout: 30_000 }).catch(() => {})
+    await sleep(2000)
+    const nodes = Object.values((await savedScene(page, id)).graph.nodes)
+    const walls = nodes.filter((node) => node.type === 'wall')
+    const rooms = nodes.filter((node) => node.type === 'zone')
+    const long = walls.map((wall) => Math.hypot(wall.end[0] - wall.start[0], wall.end[1] - wall.start[1])).sort((a, b) => b - a)[0] ?? 0
+    check('at the size the dimensions give: the house 13 m across, within 3 %', Math.abs(long / 13 - 1) < 0.03, long)
+    check('its rooms close, with no wall end for the editor to mark', rooms.length >= 6 && rooms.length <= 7 && (await page.locator('[data-open-wall-end]').count()) === 0, [rooms.length, walls.length])
+    await page.screenshot({ path: join(OUT, 'screenshot-built.png') })
   },
 
   /**
@@ -568,7 +633,9 @@ export const scenarios = {
     const found = await page.locator('[data-testid=plan-found]').innerText()
     check('with nothing measured it reads four walls, two doors, two windows, and adds a wall', (found.match(/\d+/g) ?? []).join() === '4,2,2,1', found)
     await page.screenshot({ path: join(OUT, 'ocr-read.png') })
-    await page.locator('button', { hasText: '生成墙' }).click()
+    // Sized by the print, the dialog builds the walls itself after a moment; sooner by hand.
+    await page.locator('button', { hasText: '生成墙' }).click({ timeout: 3_000 }).catch(() => {})
+    await page.waitForSelector('[data-testid=plan-picture]', { state: 'detached', timeout: 15_000 }).catch(() => {})
     await sleep(8000)
     const nodes = Object.values((await savedScene(page, id)).graph.nodes)
     const walls = nodes.filter((node) => node.type === 'wall')

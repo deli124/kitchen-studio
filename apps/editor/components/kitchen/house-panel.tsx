@@ -32,6 +32,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { activateBuildTool } from '@/lib/build-palette'
 import { reportError, reportStep } from '@/lib/diag-client'
 import {
+  cropToDrawing,
   type PrintedRoom,
   placedPlan,
   planJpeg,
@@ -291,7 +292,9 @@ export function HousePanel() {
           if (!picked) return
           // By its bytes: a PDF saved without its ending, or named .jpg, is still one.
           void isPdf(picked).then((pdf) =>
-            pdf ? setPdf(picked) : setSource({ blob: picked, name: picked.name }),
+            pdf
+              ? setPdf(picked)
+              : void cropToDrawing(picked).then((blob) => setSource({ blob, name: picked.name })),
           )
         }}
         ref={file}
@@ -333,7 +336,7 @@ export function HousePanel() {
           onClose={() => setPdf(null)}
           onPicture={(picture, name) => {
             setPdf(null)
-            setSource({ blob: picture, name })
+            void cropToDrawing(picture).then((blob) => setSource({ blob, name }))
           }}
           onProblem={(why) => {
             setPdf(null)

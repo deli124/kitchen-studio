@@ -1,11 +1,13 @@
 'use client'
 
+import { dimensionScale } from '@kitchen/quote/plan-dimensions'
 import type { TracedWall } from '@kitchen/quote/plan-trace'
 import { X } from 'lucide-react'
 import { type PointerEvent, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
   type GrayPlan,
+  type PlanReading,
   type PrintedRoom,
   type PrintedWalls,
   pictureWalls,
@@ -18,6 +20,8 @@ import { useT } from './lang'
 
 const BUTTON =
   'inline-flex min-h-9 items-center justify-center rounded-lg border border-border px-3 text-sm font-medium transition-colors hover:bg-accent disabled:opacity-40'
+/** How long a sure reading waits before the walls are built, for the person to look and stop it. */
+const AUTO_SECONDS = 3
 const FIELD =
   'h-9 w-28 rounded-lg border border-border bg-background px-2.5 text-sm tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
 
@@ -63,6 +67,9 @@ export function PlanDialog({
   const [shade, setShade] = useState(0)
   /** What is printed on the plan; null while it is being read. */
   const [print, setPrint] = useState<PlanPrint['labels'] | null>(null)
+  const [words, setWords] = useState<PlanReading['words']>([])
+  /** The person did something here: nothing is built without their word then. */
+  const [touched, setTouched] = useState(false)
   const url = useMemo(() => URL.createObjectURL(source), [source])
   useEffect(() => () => URL.revokeObjectURL(url), [url])
   useEffect(() => {
@@ -73,7 +80,11 @@ export function PlanDialog({
         console.error('[plan]', error)
         if (live) setFailed(true)
       })
-    void planPrint(source).then((labels) => live && setPrint(labels))
+    void planPrint(source).then((reading) => {
+      if (!live) return
+      setWords(reading.words)
+      setPrint(reading.labels)
+    })
     return () => {
       live = false
     }
@@ -83,7 +94,16 @@ export function PlanDialog({
   const pixels =
     mark.length === 2 ? Math.hypot(mark[0]!.x - mark[1]!.x, mark[0]!.y - mark[1]!.y) : 0
   const metersPerPixel = pixels > 5 && length >= 0.1 && length <= 100 ? length / pixels : null
-  const asked = useDeferredValue(metersPerPixel)
+  // The lengths written on the dimension lines give the size when nobody marked one: better than
+  // the printed areas, which only give it through the walls found around them.
+  // Only where no rooms' areas are printed: a developer's catalogue picture is not always drawn
+  // to the lengths written on it (a window's 1800 can be a tenth off), while its areas are right.
+  const dimensions = useMemo(() => {
+    if (!plan || words.length === 0) return null
+    const printed = (print ?? []).filter((label) => label.kind !== 'outside').length
+    return printed < 2 ? dimensionScale(words, plan.gray, plan.width, plan.height) : null
+  }, [plan, words, print])
+  const asked = useDeferredValue(metersPerPixel ?? dimensions?.metersPerPixel ?? null)
   const askedShade = useDeferredValue(shade)
   const askedPrint = useDeferredValue(print)
   const read = useMemo((): PrintedWalls | null => {
@@ -98,7 +118,10 @@ export function PlanDialog({
     }
   }, [plan, asked, askedShade, askedPrint])
   /** Nothing is built from a reading the answers have already moved on from. */
-  const settled = asked === metersPerPixel && askedShade === shade && askedPrint === print
+  const settled =
+    asked === (metersPerPixel ?? dimensions?.metersPerPixel ?? null) &&
+    askedShade === shade &&
+    askedPrint === print
   const walls = read?.walls ?? []
   const scale = read?.metersPerPixel ?? 1
 
@@ -112,7 +135,7 @@ export function PlanDialog({
     }
   }
   const finish = async (withWalls: boolean) => {
-    if (!plan || !read || !settled) return
+    if (!plan || !read || !settled || busy) return
     // With no length marked, the longest wall stands for it: its length is what was worked out.
     const longest = read.walls.reduce<TracedWall | null>(
       (best, wall) => (best && size(best) >= size(wall) ? best : wall),
@@ -148,7 +171,26 @@ export function PlanDialog({
     }
   }
   const unit = plan ? Math.max(plan.width, plan.height) / 400 : 1
-  const bySize = read !== null && metersPerPixel === null
+  const byDimensions = read !== null && metersPerPixel === null && dimensions !== null
+  const bySize = read !== null && metersPerPixel === null && !byDimensions
+  // Sure of the size, from two dimension lines that agree or from the rooms printed, and walls
+  // found: built on its own after a moment, unless the person steps in.
+  const sure =
+    read !== null &&
+    metersPerPixel === null &&
+    walls.length >= 4 &&
+    ((byDimensions && dimensions!.sure) || (bySize && read.rooms.length >= 2))
+  const [countdown, setCountdown] = useState<number | null>(null)
+  useEffect(() => {
+    if (!sure || !settled || touched || busy) return setCountdown(null)
+    setCountdown(AUTO_SECONDS)
+    const tick = setInterval(() => setCountdown((n) => (n === null ? null : n - 1)), 1000)
+    return () => clearInterval(tick)
+  }, [sure, settled, touched, busy])
+  // biome-ignore lint/correctness/useExhaustiveDependencies: fires once the count reaches nought
+  useEffect(() => {
+    if (countdown === 0) void finish(true)
+  }, [countdown])
   const doors = walls.reduce((n, w) => n + w.openings.filter((o) => o.kind === 'door').length, 0)
   const windows = walls.reduce(
     (n, w) => n + w.openings.filter((o) => o.kind === 'window').length,
@@ -175,23 +217,37 @@ export function PlanDialog({
           </button>
         </div>
         <p className="text-sm" data-testid="plan-status">
-          {bySize && mark.length === 0
-            ? t('h_printSized', { n: read.rooms.length })
-            : t(
-                mark.length === 0
-                  ? print === null
-                    ? 'h_printReading'
-                    : // Read, and nothing came of it: said, so the person knows why it is theirs to do.
-                      print.length === 0
-                      ? 'h_printNone'
-                      : 'h_markFirst'
-                  : mark.length === 1
-                    ? 'h_markSecond'
-                    : metersPerPixel === null
-                      ? 'h_markLength'
-                      : 'h_markCheck',
-              )}
+          {byDimensions && mark.length === 0
+            ? t('h_dimsSized', { n: dimensions!.lengths.length, l: dimensions!.lengths[0]! })
+            : bySize && mark.length === 0
+              ? t('h_printSized', { n: read.rooms.length })
+              : t(
+                  mark.length === 0
+                    ? print === null
+                      ? 'h_printReading'
+                      : // Read, and nothing came of it: said, so the person knows why it is theirs to do.
+                        print.length === 0
+                        ? 'h_printNone'
+                        : 'h_markFirst'
+                    : mark.length === 1
+                      ? 'h_markSecond'
+                      : metersPerPixel === null
+                        ? 'h_markLength'
+                        : 'h_markCheck',
+                )}
         </p>
+        {countdown !== null && countdown > 0 && (
+          <p
+            className="flex flex-wrap items-center gap-3 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-sm"
+            data-testid="plan-auto"
+            role="status"
+          >
+            {t('h_autoSoon', { s: countdown })}
+            <button className={BUTTON} onClick={() => setTouched(true)} type="button">
+              {t('h_autoStop')}
+            </button>
+          </p>
+        )}
         <div className="flex min-h-0 justify-center overflow-hidden rounded-xl bg-white">
           {plan ? (
             <svg
@@ -199,6 +255,7 @@ export function PlanDialog({
               className="max-h-[58vh] max-w-full cursor-crosshair touch-none select-none"
               data-testid="plan-picture"
               onPointerDown={(event) => {
+                setTouched(true)
                 const point = at(event)
                 const near = mark.findIndex(
                   (m) => Math.hypot(m.x - point.x, m.y - point.y) < unit * 8,
@@ -339,7 +396,10 @@ export function PlanDialog({
               data-testid="plan-length"
               disabled={mark.length < 2}
               inputMode="numeric"
-              onChange={(event) => setText(event.target.value)}
+              onChange={(event) => {
+                setTouched(true)
+                setText(event.target.value)
+              }}
               placeholder="3600"
               value={text}
             />
@@ -351,7 +411,10 @@ export function PlanDialog({
             <input
               className={FIELD}
               inputMode="numeric"
-              onChange={(event) => setCeiling(event.target.value)}
+              onChange={(event) => {
+                setTouched(true)
+                setCeiling(event.target.value)
+              }}
               value={ceiling}
             />
           </label>
@@ -361,7 +424,10 @@ export function PlanDialog({
               className="h-9 w-40 accent-primary"
               max={80}
               min={-80}
-              onChange={(event) => setShade(Number(event.target.value))}
+              onChange={(event) => {
+                setTouched(true)
+                setShade(Number(event.target.value))
+              }}
               step={10}
               type="range"
               value={shade}

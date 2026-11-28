@@ -3314,6 +3314,19 @@ const ROWS = {
     '新密码和原来的一样，请换一个。',
     'The new password is the same as the old one. Choose another.',
   ],
+  h_dimsSized: [
+    'Масштаб взят по размерам на чертеже ({l} и др., всего {n}): отмечать длину не нужно.',
+    'Масштаб сызбадағы өлшемдерден алынды ({l} т.б., барлығы {n}): ұзындықты белгілеудің қажеті жоқ.',
+    '比例按图上的尺寸定（{l} 等 {n} 处），不用再标长度。',
+    'The scale comes from the dimensions on the drawing ({l} and others, {n} in all); no length to mark.',
+  ],
+  h_autoSoon: [
+    'Стены будут построены через {s} с.',
+    'Қабырғалар {s} секундтан кейін салынады.',
+    '{s} 秒后自动生成墙。',
+    'The walls go up in {s} s.',
+  ],
+  h_autoStop: ['Подождать', 'Күте тұру', '先别生成', 'Wait'],
 } satisfies Record<string, Row>
 
 export type MessageKey = keyof typeof ROWS
