@@ -9,7 +9,7 @@ import {
 import { drawnExtent, readPlan } from '@kitchen/quote/plan-read'
 import type { TracedWall } from '@kitchen/quote/plan-trace'
 import { printWords } from '@kitchen/quote/print-words'
-import { bridgeGaps } from '@kitchen/quote/room-finder'
+import { bridgeGaps, squareJoins } from '@kitchen/quote/room-finder'
 import { type GuideNode, generateId } from '@pascal-app/core'
 import { createPlanOcr, type Ort, type PlanOcr, readPlanWords } from './plan-ocr'
 import { type PlanPrint, readingSize } from './plan-print'
@@ -201,7 +201,7 @@ export function pictureWalls(
   metersPerPixel: number,
   shade: number,
 ): TracedWall[] {
-  return bridgeGaps(readPlan(gray, width, height, metersPerPixel, shade))
+  return squareJoins(bridgeGaps(readPlan(gray, width, height, metersPerPixel, shade)))
 }
 
 /** A room as its label says: what it is for, how large, and where the label stands. */

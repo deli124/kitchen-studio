@@ -63,6 +63,35 @@ describe('reading a plan as developers draw them', () => {
     expect(found[0]!.area).toBeCloseTo(5.8 * 3.8, 0)
   })
 
+  test('a hollow wall is one wall: not its faces, nor a dimension line, worktop or terrace beside it', () => {
+    const gray = sheet()
+    const line = 0.02
+    const outline = (x0: number, y0: number, x1: number, y1: number) => {
+      box(gray, x0, y0, x1, y0 + line)
+      box(gray, x0, y1 - line, x1, y1)
+      box(gray, x0, y0, x0 + line, y1)
+      box(gray, x1 - line, y0, x1, y1)
+    }
+    // Walls 0.4 thick, as a house's outer walls are drawn.
+    outline(2, 2, 8.4, 6.4)
+    outline(2.4, 2.4, 8, 6)
+    // A dimension line 0.6 outside the top wall, longer than it, with its ticks.
+    box(gray, 1.6, 1.4, 8.8, 1.4 + line)
+    for (const x of [2, 8.4]) box(gray, x, 1.25, x + line, 1.6)
+    // The front of a worktop 0.6 into the room, from wall to wall.
+    box(gray, 2.4, 3, 8, 3 + line)
+    // A terrace drawn hugging the bottom wall's outer face.
+    box(gray, 3, 6.44, 7, 6.44 + line)
+    const walls = readPlan(gray, W, H, SCALE)
+    expect(walls).toHaveLength(4)
+    for (const wall of walls) expect(wall.thickness).toBeCloseTo(0.4, 1)
+    const found = rooms(gray)
+    expect(found).toHaveLength(1)
+    // Inside the walls' faces: 5.6 by 3.6, less what the grid the rooms are found on rounds off.
+    expect(found[0]!.area).toBeGreaterThan(5.6 * 3.6 * 0.9)
+    expect(found[0]!.area).toBeLessThan(5.6 * 3.6 * 1.05)
+  })
+
   test('light lines on a dark ground are read the same', () => {
     const gray = sheet(30)
     thickRoom(gray, 235)

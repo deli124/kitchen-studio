@@ -7,6 +7,16 @@ import { darkThreshold, type TracedWall, tracePlan } from './plan-trace'
 
 type Point = [number, number]
 
+/**
+ * The thinnest wall drawn hollow in a picture. Two lines closer than this are a line drawn beside
+ * a wall's face (a terrace's edge, a worktop) far more often than a wall.
+ */
+const THINNEST = 0.08
+/** Narrower than this, a strip between a line and a wall is furniture along it, not a room. */
+const NARROWEST = 0.75
+/** A hollow wall shorter than this has to meet walls at both ends, as a single line does. */
+const SHORT_HOLLOW = 1.5
+
 /** A drawing in light lines on a dark ground, turned into dark on light, which every reader expects. */
 export function onLight(gray: Uint8Array): Uint8Array {
   let sum = 0
@@ -106,6 +116,105 @@ function within(inner: TracedWall, outer: TracedWall): boolean {
   return away(inner.start, outer) < slack && away(inner.end, outer) < slack
 }
 
+/**
+ * True when a thin line is one face of the walls already read: one of its ends stops inside a
+ * wall's thickness, or for at least half its length it runs inside the thickness (and a little
+ * more, for the line's own width) of walls lying the same way. A face runs on past a wall's ends
+ * at a corner, and along a wall cut into pieces where others meet it, so its ends or any one piece
+ * alone do not say it; kept, it would stand beside the wall as a second one.
+ */
+function faceOf(line: TracedWall, walls: TracedWall[], flat: boolean): boolean {
+  const across = flat ? 1 : 0
+  const along = flat ? 0 : 1
+  const [l0, l1] = [line.start[along], line.end[along]].sort((a, b) => a - b) as [number, number]
+  const spans: [number, number][] = []
+  for (const wall of walls) {
+    if (level(wall) !== flat) continue
+    const slack = wall.thickness / 2 + 0.08
+    if (away(line.start, wall) < slack || away(line.end, wall) < slack) return true
+    if (Math.abs(line.start[across] - wall.start[across]) >= slack) continue
+    const [w0, w1] = [wall.start[along], wall.end[along]].sort((a, b) => a - b) as [number, number]
+    if (Math.min(l1, w1) > Math.max(l0, w0)) spans.push([Math.max(l0, w0), Math.min(l1, w1)])
+  }
+  return covered(spans) >= (l1 - l0) * 0.5
+}
+
+/** How much of a line the stretches cover, counting what two of them share once. */
+function covered(spans: [number, number][]): number {
+  let total = 0
+  let reach = Number.NEGATIVE_INFINITY
+  for (const [a, b] of [...spans].sort((x, y) => x[0] - y[0])) {
+    if (b <= reach) continue
+    total += b - Math.max(a, reach)
+    reach = b
+  }
+  return total
+}
+
+/** The ends of a wall that stop on a wall running the other way. */
+function joinedEnds(wall: TracedWall, walls: TracedWall[]): number {
+  const on = (point: Point) =>
+    walls.some(
+      (other) =>
+        other !== wall &&
+        level(other) !== level(wall) &&
+        away(point, other) < other.thickness / 2 + 0.1,
+    )
+  return Number(on(wall.start)) + Number(on(wall.end))
+}
+
+/**
+ * Walls side by side, the band of one touching the other's, for most of a wall's length: one of
+ * them is a line of the drawing paired with a wall's face (a dimension line outside it, the edge
+ * of a worktop inside), not a wall. The one whose ends meet fewer walls goes; two that are both
+ * joined at their ends, as two flats' walls back to back, both stay.
+ */
+function besideOthers(walls: TracedWall[]): TracedWall[] {
+  const joined = new Map(walls.map((wall) => [wall, joinedEnds(wall, walls)]))
+  return walls.filter((wall) => {
+    const flat = level(wall)
+    const across = flat ? 1 : 0
+    const along = flat ? 0 : 1
+    const [l0, l1] = [wall.start[along], wall.end[along]].sort((a, b) => a - b) as [number, number]
+    const spans: [number, number][] = []
+    let best = 0
+    for (const other of walls) {
+      if (other === wall || level(other) !== flat) continue
+      const apart = Math.abs(wall.start[across] - other.start[across])
+      if (apart > (wall.thickness + other.thickness) / 2 + 0.06) continue
+      const [o0, o1] = [other.start[along], other.end[along]].sort((a, b) => a - b) as [
+        number,
+        number,
+      ]
+      if (Math.min(l1, o1) <= Math.max(l0, o0)) continue
+      spans.push([Math.max(l0, o0), Math.min(l1, o1)])
+      best = Math.max(best, joined.get(other)!)
+    }
+    return !(covered(spans) >= (l1 - l0) * 0.5 && joined.get(wall)! < best)
+  })
+}
+
+/**
+ * True when a single line runs, for nearly all its length, closer to a wall beside it than a room
+ * can be narrow: the front edge of a worktop or a row of cabinets drawn along the wall, which
+ * reaches from wall to wall like a partition would and would cut a strip off the room.
+ */
+function inFrontOf(line: TracedWall, walls: TracedWall[]): boolean {
+  const flat = level(line)
+  const across = flat ? 1 : 0
+  const along = flat ? 0 : 1
+  const [l0, l1] = [line.start[along], line.end[along]].sort((a, b) => a - b) as [number, number]
+  const spans: [number, number][] = []
+  for (const wall of walls) {
+    if (wall === line || level(wall) !== flat) continue
+    const apart = Math.abs(line.start[across] - wall.start[across]) - wall.thickness / 2
+    if (apart > NARROWEST) continue
+    const [w0, w1] = [wall.start[along], wall.end[along]].sort((a, b) => a - b) as [number, number]
+    if (Math.min(l1, w1) > Math.max(l0, w0)) spans.push([Math.max(l0, w0), Math.min(l1, w1)])
+  }
+  return covered(spans) >= (l1 - l0) * 0.8
+}
+
 /** The area in pixels of the box round everything drawn on a picture: all that is not paper. */
 export function drawnExtent(gray: Uint8Array, width: number, height: number): number {
   let [x0, x1, y0, y1] = [width, 0, height, 0]
@@ -154,7 +263,7 @@ export function readPlan(
   for (let i = 0; i < dark.length; i++) dark[i] = gray[i]! <= threshold ? 1 : 0
   const lines = thinLines(dark, width, height, metersPerPixel)
   // Two thin lines a wall's thickness apart: a wall drawn hollow.
-  const hollow = wallsFromRuns(lines.along, lines.across).filter(
+  const hollow = wallsFromRuns(lines.along, lines.across, THINNEST).filter(
     (wall) => lengthOf(wall) >= 0.8 && !thick.some((bar) => within(wall, bar)),
   )
   // One thin line: a partition, when it is long and not one face of a hollow wall or of a bar.
@@ -172,12 +281,7 @@ export function readPlan(
     for (const run of runs) {
       if (run.to - run.from < 1) continue
       const wall = lone(run, flat)
-      const face = [...thick, ...hollow].some((other) => {
-        if (level(other) !== flat) return false
-        const slack = other.thickness / 2 + 0.08
-        return away(wall.start, other) < slack || away(wall.end, other) < slack
-      })
-      if (!face) single.push(wall)
+      if (!faceOf(wall, [...thick, ...hollow], flat)) single.push(wall)
     }
   // What hangs together: begin with the bars (or, in a drawing with none, the longest hollow
   // wall), and take in every thin wall both of whose ends reach a wall already taken.
@@ -193,10 +297,10 @@ export function readPlan(
   for (let grew = true; grew; ) {
     grew = false
     for (const wall of [...pool]) {
-      // A hollow wall is taken on one end's word: it is a wall by its drawing. A single line has
-      // to span from wall to wall, or it is the edge of a table.
+      // A hollow wall is taken on one end's word: it is a wall by its drawing. A single line, or
+      // a short hollow piece (two edges of a bed, say), has to span from wall to wall.
       const ends = Number(reaches(wall.start, wall)) + Number(reaches(wall.end, wall))
-      if (ends >= (hollow.includes(wall) ? 1 : 2)) {
+      if (ends >= (hollow.includes(wall) && lengthOf(wall) >= SHORT_HOLLOW ? 1 : 2)) {
         kept.push(wall)
         pool = pool.filter((other) => other !== wall)
         grew = true
@@ -205,19 +309,22 @@ export function readPlan(
   }
   // A thin line is dark right through the bar it runs into, and so is read to the bar's far
   // face: it ends on the bar's middle line, as walls that meet do.
-  return kept.map((wall) => {
-    if (!single.includes(wall)) return wall
-    const flat = level(wall)
-    const along = flat ? 0 : 1
-    const ended = (point: Point): Point => {
-      const bar = thick.find(
-        (other) => level(other) !== flat && away(point, other) < other.thickness / 2 + 0.03,
-      )
-      if (!bar) return point
-      const moved: Point = [...point]
-      moved[along] = bar.start[along]
-      return moved
-    }
-    return { ...wall, start: ended(wall.start), end: ended(wall.end) }
-  })
+  const walls = besideOthers(kept)
+  return walls
+    .filter((wall) => !(single.includes(wall) && inFrontOf(wall, walls)))
+    .map((wall) => {
+      if (!single.includes(wall)) return wall
+      const flat = level(wall)
+      const along = flat ? 0 : 1
+      const ended = (point: Point): Point => {
+        const bar = thick.find(
+          (other) => level(other) !== flat && away(point, other) < other.thickness / 2 + 0.03,
+        )
+        if (!bar) return point
+        const moved: Point = [...point]
+        moved[along] = bar.start[along]
+        return moved
+      }
+      return { ...wall, start: ended(wall.start), end: ended(wall.end) }
+    })
 }

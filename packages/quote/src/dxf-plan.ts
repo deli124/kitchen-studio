@@ -117,14 +117,14 @@ function free(from: number, to: number, taken: [number, number][]): [number, num
  * both run, are the two faces of a wall. The nearest lines are paired first, and a stretch of a
  * line that is one wall's face is not another's.
  */
-function pieces(runs: Run[]): Piece[] {
+function pieces(runs: Run[], thinnest: number): Piece[] {
   const candidates: { i: number; j: number; gap: number }[] = []
   const sorted = [...runs].sort((a, b) => a.at - b.at)
   for (let i = 0; i < sorted.length; i++)
     for (let j = i + 1; j < sorted.length; j++) {
       const gap = sorted[j]!.at - sorted[i]!.at
       if (gap > MAX_THICKNESS) break
-      if (gap < MIN_THICKNESS) continue
+      if (gap < thinnest) continue
       const [from, to] = overlap(sorted[i]!, sorted[j]!)
       if (to - from >= MIN_PIECE) candidates.push({ i, j, gap })
     }
@@ -282,9 +282,13 @@ export function cadPlan(text: string): CadPlan | { problem: CadProblem } {
  * middle of the wall it meets and cut where another ends on it. The same for a CAD file's lines
  * and for the thin lines found in a picture.
  */
-export function wallsFromRuns(along: LineRun[], across: LineRun[]): TracedWall[] {
-  const horizontal = join(pieces(along), along)
-  const vertical = join(pieces(across), across)
+export function wallsFromRuns(
+  along: LineRun[],
+  across: LineRun[],
+  thinnest = MIN_THICKNESS,
+): TracedWall[] {
+  const horizontal = join(pieces(along, thinnest), along)
+  const vertical = join(pieces(across, thinnest), across)
   if (horizontal.length + vertical.length === 0) return []
   // A wall drawn up to the face of the wall it meets is taken on to that wall's middle, so the
   // corners close and the rooms between them can be found.

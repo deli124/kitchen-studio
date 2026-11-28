@@ -291,6 +291,62 @@ export function bridgeGaps(walls: TracedWall[], most = 2.6): TracedWall[] {
   return closeCorners(out, most)
 }
 
+/**
+ * Wall ends put on the middle line of the wall they meet. A picture gives an end where the line
+ * stops: on the face of the wall across, a few centimetres short of it, or a few past it. The
+ * editor joins walls only where an end lies on the other wall's middle line, and marks every other
+ * end as a gap or an overlap; rooms do not close there. An end within `reach` of a wall running
+ * the other way, and inside that wall's length (or just past its end, at a corner), is moved onto
+ * its middle line, whichever way that is. Run twice, so that both walls of a corner end on it.
+ */
+export function squareJoins(walls: TracedWall[], reach = 0.4): TracedWall[] {
+  let out = walls.map((wall) => ({ ...wall, openings: [...wall.openings] }))
+  for (let pass = 0; pass < 2; pass++)
+    out = out.map((wall) => {
+      const axis = runsAlong(wall)
+      const across = axis === 0 ? 1 : 0
+      const lies = wall.start[across]
+      let start: Point = [...wall.start]
+      let end: Point = [...wall.end]
+      for (const which of ['start', 'end'] as const) {
+        const point = which === 'start' ? start : end
+        let best: number | null = null
+        for (const other of out) {
+          if (other === wall || runsAlong(other) === axis) continue
+          // `other` runs across: its middle line is at `line` along this wall's axis.
+          const line = other.start[axis]
+          const move = line - point[axis]
+          if (Math.abs(move) > reach) continue
+          const [o0, o1] = [other.start[across], other.end[across]].sort((a, b) => a - b) as [
+            number,
+            number,
+          ]
+          const corner = other.thickness / 2 + 0.12
+          if (lies < o0 - corner || lies > o1 + corner) continue
+          if (best === null || Math.abs(move) < Math.abs(best)) best = move
+        }
+        if (best === null || Math.abs(best) < 1e-4) continue
+        const moved: Point = [...point]
+        moved[axis] = Math.round((point[axis] + best) * 1000) / 1000
+        if (which === 'start') start = moved
+        else end = moved
+      }
+      // Openings are measured from the start, which may have moved.
+      const shift =
+        (wall.start[axis] - start[axis]) * (Math.sign(wall.end[axis] - wall.start[axis]) || 1)
+      const length = Math.abs(end[axis] - start[axis])
+      return {
+        ...wall,
+        start,
+        end,
+        openings: wall.openings
+          .map((o) => ({ ...o, at: Math.round((o.at + shift) * 1000) / 1000 }))
+          .filter((o) => o.at - o.width / 2 >= 0 && o.at + o.width / 2 <= length),
+      }
+    })
+  return out.filter((wall) => lengthOf(wall) >= 0.1)
+}
+
 /** How far a point is from a wall's middle line, the wall's thickness left out. */
 const offWall = (point: Point, wall: TracedWall) => {
   const [ax, ay] = wall.start

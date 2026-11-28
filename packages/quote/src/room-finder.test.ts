@@ -9,7 +9,7 @@ import { buildHome } from './home'
 import { HOME_IDS, HOME_PLANS, type RoomKind } from './home-plans'
 import { DEFAULT_PROJECT_OPTIONS, SAMPLE_PRICE_BOOK } from './price-book'
 import { buildQuote } from './quote'
-import { bridgeGaps, enclosedArea, findRooms, planScene } from './room-finder'
+import { bridgeGaps, enclosedArea, findRooms, planScene, squareJoins } from './room-finder'
 import { DEFAULT_SITE, sitePlan } from './site'
 
 const list = JSON.parse(
@@ -283,5 +283,37 @@ describe('rooms between walls', () => {
       .filter((node) => node.type === 'zone')
       .map((zone) => zone.name)
     expect(named.sort()).toEqual(['bath', 'bedroom', 'hall', 'kitchenLiving'])
+  })
+})
+
+describe('wall ends on the middle line of the wall they meet', () => {
+  const wall = (start: [number, number], end: [number, number], thickness = 0.2) => ({
+    start,
+    end,
+    thickness,
+    openings: [] as { kind: 'door' | 'window'; at: number; width: number }[],
+  })
+  test('an end at the face, a little short or a little past is put on the middle line', () => {
+    const across = wall([0, 0], [0, 4])
+    const atFace = wall([0.1, 1], [3, 1])
+    const short = wall([0.05 + 0.1, 2], [3, 2])
+    const past = wall([-0.08, 3], [3, 3])
+    past.openings.push({ kind: 'door', at: 1.58, width: 0.9 })
+    const [, a, b, c] = squareJoins([across, atFace, short, past])
+    expect(a!.start).toEqual([0, 1])
+    expect(b!.start).toEqual([0, 2])
+    expect(c!.start).toEqual([0, 3])
+    // The door stays where it was in the room.
+    expect(c!.openings[0]!.at).toBeCloseTo(1.5, 5)
+  })
+  test('both walls of a corner end on it, and nothing far away moves', () => {
+    const [top, side, far] = squareJoins([
+      wall([0.12, 0], [4, 0]),
+      wall([0, 0.07], [0, 3]),
+      wall([1, 2], [3, 2]),
+    ])
+    expect(top!.start).toEqual([0, 0])
+    expect(side!.start).toEqual([0, 0])
+    expect(far!.start).toEqual([1, 2])
   })
 })
