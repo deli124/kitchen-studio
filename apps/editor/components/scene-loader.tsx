@@ -307,15 +307,12 @@ function SceneEditor({ initialScene, meta: initialMeta }: SceneLoaderProps) {
     const quote = own('quote', t('quote'), QuotePanel, ReceiptText)
     const cabinets = own('cabinets', t('c_cabinets'), CabinetsPanel, Refrigerator)
     const mep = own('mep', t('mep_tab'), MepPanel, Zap)
+    // Tracing a plan, importing a drawing and the automatic design are in both modes: a project
+    // opened with `?panel=house` would otherwise fall back to the cabinets without a word.
+    const house = own('house', t('h_house'), HousePanel, DoorOpen)
     const tabs = SIDEBAR_TABS.map((tab) => ({ ...tab, label: i18n._(tab.label) }))
-    if (!simple) return [cabinets, ...tabs.slice(0, -1), mep, quote, ...tabs.slice(-1)]
-    return [
-      cabinets,
-      ...tabs.filter((tab) => tab.id === 'items'),
-      own('house', t('h_house'), HousePanel, DoorOpen),
-      mep,
-      quote,
-    ]
+    if (!simple) return [cabinets, house, ...tabs.slice(0, -1), mep, quote, ...tabs.slice(-1)]
+    return [cabinets, ...tabs.filter((tab) => tab.id === 'items'), house, mep, quote]
   }, [i18n, catalogVersion, t, simple])
   // biome-ignore lint/correctness/useExhaustiveDependencies: named again when the language's words arrive
   useEffect(() => {

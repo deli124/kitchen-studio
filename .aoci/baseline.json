@@ -1,7 +1,7 @@
 {
   "version": 1,
   "created_at": "2026-11-26T01:53:58Z",
-  "updated_at": "2026-11-28T10:13:38Z",
+  "updated_at": "2026-11-28T10:38:19Z",
   "files": {
     ".claude/settings.json": {
       "role": "index",
@@ -119,9 +119,9 @@
     },
     "HANDOFF.md": {
       "role": "index",
-      "sha256": "035a3b17d3c02ee5b700fe3318fd4953b59aa7516af2fb73b7880d67978c8259",
-      "size": 90192,
-      "normalized_sha256": "035a3b17d3c02ee5b700fe3318fd4953b59aa7516af2fb73b7880d67978c8259"
+      "sha256": "19a4f5b4388b02c91ea2eb8625f4b2fdebfb8cebb7ccf34197cccd218b3971dc",
+      "size": 91152,
+      "normalized_sha256": "19a4f5b4388b02c91ea2eb8625f4b2fdebfb8cebb7ccf34197cccd218b3971dc"
     },
     "LICENSE": {
       "role": "index",
@@ -131,9 +131,9 @@
     },
     "README-KITCHEN.md": {
       "role": "index",
-      "sha256": "5453e14e3f06f97f437ce3fdfcabd62aab5062724fa4ce3eced8715de97ee7b6",
-      "size": 57903,
-      "normalized_sha256": "5453e14e3f06f97f437ce3fdfcabd62aab5062724fa4ce3eced8715de97ee7b6"
+      "sha256": "e9f943aa3840a79eb870b26be058b4c9a74819f2891aa59c3f51184c65f3d68f",
+      "size": 58108,
+      "normalized_sha256": "e9f943aa3840a79eb870b26be058b4c9a74819f2891aa59c3f51184c65f3d68f"
     },
     "README.md": {
       "role": "index",
@@ -173,9 +173,9 @@
     },
     "aoci.code.txt": {
       "role": "index",
-      "sha256": "0620f05895221628646b1f85e770c190d9f2faf509c25741044b7c9a6be518fb",
-      "size": 171248,
-      "normalized_sha256": "0620f05895221628646b1f85e770c190d9f2faf509c25741044b7c9a6be518fb"
+      "sha256": "a6a4415c5edfd6b43a884397d5708f059e42f90582b0240328d49aa8cb7f9db2",
+      "size": 171209,
+      "normalized_sha256": "a6a4415c5edfd6b43a884397d5708f059e42f90582b0240328d49aa8cb7f9db2"
     },
     "aoci.meta.txt": {
       "role": "index",
@@ -1286,9 +1286,9 @@
     },
     "apps/editor/components/scene-loader.tsx": {
       "role": "index",
-      "sha256": "4f3454e90178526002e7a2419842b8c1d741fd99639908a8119dd1b9714375ac",
-      "size": 24603,
-      "normalized_sha256": "4f3454e90178526002e7a2419842b8c1d741fd99639908a8119dd1b9714375ac"
+      "sha256": "863b7b8efc3f9068ba7a41ab5e8cdf4fcaa51875d632edd78c971a41a665aa8d",
+      "size": 24786,
+      "normalized_sha256": "863b7b8efc3f9068ba7a41ab5e8cdf4fcaa51875d632edd78c971a41a665aa8d"
     },
     "apps/editor/components/share-panel.tsx": {
       "role": "index",
@@ -2167,9 +2167,9 @@
     },
     "e2e/scenarios.mjs": {
       "role": "index",
-      "sha256": "1085ba821b03747f66b222f4b88561753fbcd7503a4d21e406a0050dfe7750f9",
-      "size": 165078,
-      "normalized_sha256": "1085ba821b03747f66b222f4b88561753fbcd7503a4d21e406a0050dfe7750f9"
+      "sha256": "0a7c9ddbacc7c64a8f75e557cf7e1209d5f841966a8fd3fab9fd5792f84fc678",
+      "size": 166912,
+      "normalized_sha256": "0a7c9ddbacc7c64a8f75e557cf7e1209d5f841966a8fd3fab9fd5792f84fc678"
     },
     "gemini-extension.json": {
       "role": "index",

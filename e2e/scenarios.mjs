@@ -349,6 +349,29 @@ export const scenarios = {
    * the app's own reader: nothing is intercepted and nothing leaves the page. Nobody measures
    * anything, and the rooms come out named.
    */
+  /** "Draw from a floor plan" opens on the floor plan panel, with the simple tools and with all of them. */
+  async houseTab({ page, check }, base) {
+    const id = await newDrawing(page, base)
+    check('a project made to draw from a plan opens on the floor plan panel', new URL(page.url()).searchParams.get('panel') === 'house' && (await page.locator('[data-testid=cad-file]').count()) === 1, page.url())
+    await page.evaluate(() => localStorage.setItem('ks-all-tools', '1'))
+    try {
+      await page.goto(`${base}/project/${id}?panel=house`, { waitUntil: 'networkidle' })
+      await page.waitForSelector('[data-testid=cad-file]', { state: 'attached', timeout: 60_000 }).catch(() => {})
+      check('with all the tools on, the same link opens the floor plan panel too', (await page.locator('[data-testid=cad-file]').count()) === 1)
+      await page.goto(`${base}/project/${id}`, { waitUntil: 'networkidle' })
+      await page.waitForSelector('[data-surface=icon-rail]', { timeout: 60_000 }).catch(() => {})
+      // Away to the cabinets first, so the floor plan panel has to be opened by its tab.
+      await page.locator('[data-surface=icon-rail] button', { hasText: '柜子' }).first().click({ timeout: 20_000 }).catch(() => {})
+      await page.waitForFunction(() => !document.querySelector('[data-testid=cad-file]'), null, { timeout: 10_000 }).catch(() => {})
+      const away = await page.locator('[data-testid=cad-file]').count()
+      await housePanel(page)
+      await page.waitForSelector('[data-testid=cad-file]', { state: 'attached', timeout: 20_000 }).catch(() => {})
+      check('and the floor plan tab is there to open by hand', away === 0 && (await page.locator('[data-testid=cad-file]').count()) === 1, away)
+    } finally {
+      await page.evaluate(() => localStorage.removeItem('ks-all-tools'))
+    }
+  },
+
   /**
    * Walls traced off a picture that close no room: the "户型" panel says so in plain words, looks
    * again when asked, and the case is reported with what the walls were, never the picture.
