@@ -8,6 +8,7 @@ import {
   floorArea,
   HOME_IDS,
   HOME_PLANS,
+  type HomePlan,
   ROOM_IDS,
   type RoomKind,
   singleRoomSize,
@@ -200,10 +201,10 @@ describe('furnishing', () => {
         .filter((n) => n.type === 'item')
         .map((n) => n.asset.id)
       const kinds = new Set(homePlan(b).rooms.map((room) => room.kind))
-      if (kinds.has('bedroom')) expect(ids.some((id) => id.startsWith('ks-bed-1'))).toBe(true)
-      if (kinds.has('kids')) expect(ids).toContain('ks-bed-90')
+      if (kinds.has('bedroom')) expect(ids.some((id) => id.startsWith('ks-bed-m-1'))).toBe(true)
+      if (kinds.has('kids')) expect(ids).toContain('ks-bed-m-90')
       if (kinds.has('living') || kinds.has('kitchenLiving'))
-        expect(ids.some((id) => id.startsWith('ks-sofa'))).toBe(true)
+        expect(ids.some((id) => id.startsWith('ks-sofa-m-'))).toBe(true)
       if (kinds.has('bath'))
         expect(ids.some((id) => id === 'ks-bathtub-170' || id === 'ks-shower-90')).toBe(true)
       expect(ids.filter((id) => id === 'ks-toilet').length).toBe(
@@ -213,9 +214,151 @@ describe('furnishing', () => {
         const text = JSON.stringify(nodesOf(graph).filter((n) => n.type === 'cabinet-module'))
         expect(text).toContain('cooktop')
         expect(text).toContain('"sink"')
-        expect(ids.some((id) => id.startsWith('ks-dining-table'))).toBe(true)
+        expect(ids.some((id) => id.startsWith('ks-dining-table-m-'))).toBe(true)
       }
     }
+  })
+
+  test('the furniture is the modern line, and the older pieces where a catalog has not got it', () => {
+    const older = new Set([
+      'ks-sofa-2',
+      'ks-sofa-3',
+      'ks-sofa-corner',
+      'ks-armchair',
+      'ks-coffee-table',
+      'ks-bed-90',
+      'ks-bed-140',
+      'ks-bed-160',
+      'ks-nightstand',
+      'ks-dining-table-90',
+      'ks-dining-table-140',
+      'ks-dining-table-180',
+      'ks-chair',
+      'ks-desk-120',
+      'ks-office-chair',
+      'ks-bench',
+    ])
+    const used = (graph: ReturnType<typeof buildHome>) =>
+      nodesOf(graph)
+        .filter((n) => n.type === 'item')
+        .map((n) => n.asset.id)
+    const all = new Set(cases.flatMap((b) => used(buildHome(b, assets, names))))
+    expect([...all].filter((id) => older.has(id))).toEqual([])
+    for (const id of [
+      'ks-sofa-m-corner',
+      'ks-sofa-m-2',
+      'ks-coffee-table-m',
+      'ks-side-table-m',
+      'ks-armchair-m',
+      'ks-bed-m-90',
+      'ks-bed-m-140',
+      'ks-bed-m-160',
+      'ks-nightstand-m',
+      'ks-dining-table-m-90',
+      'ks-chair-m',
+      'ks-desk-m-120',
+      'ks-office-chair-m',
+      'ks-bench-m',
+      'ks-shoe-cabinet-m',
+      'ks-bookshelf-m',
+    ])
+      expect([...all]).toContain(id)
+    // The living room of a two-room flat: a modern sofa, and a modern bed in the bedroom.
+    const two = used(buildHome(brief('two'), assets, names))
+    expect(two.some((id) => /^ks-sofa-m-/.test(id))).toBe(true)
+    expect(two.some((id) => /^ks-bed-m-1[468]0$/.test(id))).toBe(true)
+    // A catalog of only the older pieces still furnishes the same rooms with them.
+    const plain = Object.fromEntries(Object.entries(assets).filter(([id]) => !/-m(-|$)/.test(id)))
+    const old = used(buildHome(brief('two'), plain, names))
+    expect(old.some((id) => /^ks-sofa-(2|3|corner)$/.test(id))).toBe(true)
+    expect(old.some((id) => /^ks-bed-1[46]0$/.test(id))).toBe(true)
+    expect(old.some((id) => /-m(-|$)/.test(id))).toBe(false)
+  })
+
+  test('furniture stands clear of other furniture, of cabinets and of doors; tall pieces of windows', () => {
+    type Box = { x0: number; x1: number; z0: number; z1: number }
+    const overlap = (a: Box, b: Box, t = 0.01) =>
+      a.x0 < b.x1 - t && a.x1 > b.x0 + t && a.z0 < b.z1 - t && a.z1 > b.z0 + t
+    /** The floor a piece takes, in its own frame: a corner sofa takes an L, not its whole box. */
+    const parts = (id: string, w: number, d: number): Box[] => {
+      const whole = { x0: -w / 2, x1: w / 2, z0: -d / 2, z1: d / 2 }
+      if (!id.startsWith('ks-sofa-m-corner')) return [whole]
+      const right = id === 'ks-sofa-m-corner' ? 1 : -1
+      const chaise = right > 0 ? { x0: w / 2 - 0.9, x1: w / 2 } : { x0: -w / 2, x1: -w / 2 + 0.9 }
+      return [
+        { ...whole, z1: -d / 2 + 0.92 },
+        { ...chaise, z0: -d / 2, z1: d / 2 },
+      ]
+    }
+    const turned = (n: Node, b: Box): Box => {
+      const [x = 0, , z = 0] = n.position
+      const t = n.rotation[1] ?? 0
+      const [c, s] = [Math.cos(t), Math.sin(t)]
+      const xs = [b.x0, b.x1].flatMap((u) => [b.z0, b.z1].map((v) => x + u * c + v * s))
+      const zs = [b.x0, b.x1].flatMap((u) => [b.z0, b.z1].map((v) => z - u * s + v * c))
+      return { x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) }
+    }
+    /** In front of a door or a window: as wide as it is, `reach` into the rooms either side. */
+    const before = (p: HomePlan, o: { x: number; z: number; width: number }, reach: number) => {
+      const vertical =
+        p.rooms.some(
+          (room) => Math.abs(room.x - o.x) < 0.02 || Math.abs(room.x + room.w - o.x) < 0.02,
+        ) &&
+        !p.rooms.some(
+          (room) =>
+            o.x > room.x + 0.05 &&
+            o.x < room.x + room.w - 0.05 &&
+            (Math.abs(room.z - o.z) < 0.02 || Math.abs(room.z + room.d - o.z) < 0.02),
+        )
+      const [along, across] = [o.width / 2, reach]
+      return vertical
+        ? { x0: o.x - across, x1: o.x + across, z0: o.z - along, z1: o.z + along }
+        : { x0: o.x - along, x1: o.x + along, z0: o.z - across, z1: o.z + across }
+    }
+    // Chairs are pulled up under their tables and desks on purpose.
+    const floor = (id: string) => /-m(-|$)/.test(id) && !/^ks-(chair|office-chair)-m$/.test(id)
+    let checked = 0
+    for (const b of cases) {
+      const graph = buildHome(b, assets, names)
+      const p = homePlan(b)
+      const quote = buildQuote(graph, SAMPLE_PRICE_BOOK, DEFAULT_PROJECT_OPTIONS)
+      const cabinets = floorPlan(graph, quote.takeoff)
+        .modules.filter((m) => !m.upper)
+        .map((m) => ({
+          x0: Math.min(...m.corners.map((c) => c[0])) / 1000,
+          x1: Math.max(...m.corners.map((c) => c[0])) / 1000,
+          z0: Math.min(...m.corners.map((c) => c[1])) / 1000,
+          z1: Math.max(...m.corners.map((c) => c[1])) / 1000,
+        }))
+      const pieces = nodesOf(graph)
+        .filter((n) => n.type === 'item' && floor(n.asset.id))
+        .map((n) => {
+          const [w = 0, h = 0, d = 0] = n.asset.dimensions
+          return { id: n.asset.id, h, boxes: parts(n.asset.id, w, d).map((box) => turned(n, box)) }
+        })
+      const where = `${b.plan} ×${b.width} ${b.mirror ? 'mirrored' : ''}`
+      for (const [i, one] of pieces.entries()) {
+        checked++
+        for (const box of one.boxes) {
+          for (const two of pieces.slice(i + 1))
+            for (const other of two.boxes)
+              expect(`${where} ${one.id}/${two.id} ${overlap(box, other)}`).toContain(' false')
+          for (const cabinet of cabinets)
+            expect(`${where} ${one.id}/cabinet ${overlap(box, cabinet)}`).toContain(' false')
+          for (const door of p.doors)
+            expect(`${where} ${one.id}/door ${overlap(box, before(p, door, 0.3))}`).toContain(
+              ' false',
+            )
+          // A headboard may stand under a sill; a shelf or a cabinet would stand in front of the glass.
+          if (one.h > 1.05)
+            for (const window of p.windows)
+              expect(`${where} ${one.id}/window ${overlap(box, before(p, window, 0.3))}`).toContain(
+                ' false',
+              )
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(300)
   })
 
   test('everything stands inside its walls, and cabinets neither overlap nor block a door', () => {

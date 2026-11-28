@@ -277,6 +277,12 @@ class Room {
 const TURN: Record<Side, number> = { N: 0, S: Math.PI, W: Math.PI / 2, E: -Math.PI / 2 }
 const OPPOSITE: Record<Side, Side> = { N: 'S', S: 'N', W: 'E', E: 'W' }
 const SIDES: Side[] = ['N', 'W', 'E', 'S']
+/** Which way along a wall a piece's own right hand (+x) points, standing against that wall. */
+const RIGHT: Record<Side, 1 | -1> = { N: 1, E: 1, S: -1, W: -1 }
+/** How deep the seats of a sofa are, however far a corner sofa's chaise reaches. */
+const SOFA_BODY = 0.95
+/** How wide the chaise of a corner sofa is, on its right. */
+const CHAISE = 0.9
 
 class Furnisher {
   constructor(
@@ -294,6 +300,18 @@ class Furnisher {
       handle: this.brief.handle,
       wardrobeDoors: this.brief.wardrobeDoors,
     }
+  }
+
+  /**
+   * The first of these the catalog has: the modern line, and the older piece where a catalog
+   * without it is given.
+   */
+  private pick(...ids: string[]) {
+    return ids.find((id) => this.assets[id]) ?? ids[ids.length - 1]!
+  }
+
+  private size(id: string) {
+    return (this.assets[id]?.dimensions ?? [0, 0, 0]) as [number, number, number]
   }
 
   /** A real plant in its pot where the app has the model, the drawn one where it has not. */
@@ -517,7 +535,9 @@ class Furnisher {
         room.length(b) - room.length(a),
     )
     const single = bedSize[0] < 1.2
-    const withTables = bedSize[0] + (single ? 0 : 1)
+    const nightstand = this.pick('ks-nightstand-m', 'ks-nightstand')
+    const [nw, nh, nd] = this.size(nightstand)
+    const withTables = bedSize[0] + (single ? 0 : 2 * (nw + 0.04))
     let spot: { side: Side; at: number } | null = null
     for (const side of walls) {
       const at =
@@ -539,15 +559,15 @@ class Furnisher {
       if (room.clearOf(side, at - 0.45, at + 0.45, 'windows'))
         this.put('ks-art-80', side, at, { decor: true, gap: 0.005 })
       for (const sign of single ? [1] : [-1, 1]) {
-        const beside = at + sign * (bedSize[0] / 2 + 0.26)
+        const beside = at + sign * (bedSize[0] / 2 + 0.03 + nw / 2)
         if (
-          beside - 0.23 < 0 ||
-          beside + 0.23 > room.length(side) ||
-          !room.free(room.against(side, beside, 0.46, 0.42))
+          beside - nw / 2 < 0 ||
+          beside + nw / 2 > room.length(side) ||
+          !room.free(room.against(side, beside, nw, nd))
         )
           continue
-        this.put('ks-nightstand', side, beside)
-        this.put('ks-table-lamp', side, beside, { decor: true, gap: 0.06, y: 0.48 })
+        this.put(nightstand, side, beside)
+        this.put('ks-table-lamp', side, beside, { decor: true, gap: 0.06, y: nh })
       }
     }
     const rest = spot
@@ -558,11 +578,11 @@ class Furnisher {
     this.wardrobe(rest, Math.min(2.4, Math.max(room.w, room.d) - 0.6))
     if (single) {
       const desk = this.place(
-        'ks-desk-120',
+        this.pick('ks-desk-m-120', 'ks-desk-120'),
         [...SIDES].sort((a, b) => Number(room.hasWindow(b)) - Number(room.hasWindow(a))),
         { windows: true, apron: 0.7, prefer: 1 },
       )
-      if (desk) this.chairAt(desk, 'ks-office-chair', 0.6)
+      if (desk) this.chairAt(desk, this.pick('ks-office-chair-m', 'ks-office-chair'), 0.6)
     } else if (spot) {
       const facing = OPPOSITE[spot.side]
       const at = room.find(facing, 1.2, 0.42, { apron: 0.6 })
@@ -592,7 +612,13 @@ class Furnisher {
         Number(room.hasDoor(a)) - Number(room.hasDoor(b)) ||
         room.length(b) - room.length(a),
     )
-    const sofas = ['ks-sofa-corner', 'ks-sofa-3', 'ks-sofa-2']
+    const sofas = [
+      this.pick('ks-sofa-m-corner', 'ks-sofa-corner'),
+      this.pick('ks-sofa-m-3', 'ks-sofa-3'),
+      this.pick('ks-sofa-m-2', 'ks-sofa-2'),
+    ]
+    const coffee = this.pick('ks-coffee-table-m', 'ks-coffee-table')
+    const [cw, , cd] = this.size(coffee)
     for (const tvWall of tvWalls) {
       const unit = [1.8, 1.5]
         .map((width) => ({ width, at: room.find(tvWall, width, 0.42, { apron: 0.5 }) }))
@@ -602,7 +628,9 @@ class Furnisher {
       const seat = OPPOSITE[tvWall]
       const across = room.depth(tvWall)
       for (const id of sofas) {
-        const [w, , d] = this.assets[id]!.dimensions as [number, number, number]
+        const [w, , d] = this.size(id)
+        const corner = id.includes('corner')
+        const body = Math.min(d, SOFA_BODY)
         // Against the far wall if that is near enough to watch from, else out in the room.
         const gap = across > maxDepth ? round(across - 3.4) : 0.02
         // At least a metre between the television and the knees.
@@ -617,6 +645,12 @@ class Furnisher {
         this.drawers(tvWall, tvAt, unit.width, 1, 0.4, 0.42, 'TV unit')
         this.put('ks-tv-65', tvWall, tvAt, { decor: true, gap: 0.02 })
         this.put(id, seat, at, { gap })
+        if (corner) {
+          // What it takes is an L, not its whole box: the coffee table stands in the corner of it.
+          room.taken.pop()
+          room.take(room.against(seat, at, w, body, gap))
+          room.take(room.against(seat, at + (RIGHT[seat] * (w - CHAISE)) / 2, CHAISE, d, gap))
+        }
         const middle = room.against(
           tvWall,
           (at + tvAt) / 2,
@@ -631,20 +665,22 @@ class Furnisher {
             (middle.z0 + middle.z1) / 2,
             TURN[tvWall],
           )
+        // Clear of the chaise, with room for the knees in front of the seats.
         const table = room.against(
           tvWall,
-          at - (id === 'ks-sofa-corner' ? 0.45 : 0),
-          0.85,
-          0.85,
-          across - gap - 0.95 - 0.35 - 0.85,
+          at - (corner ? (RIGHT[seat] * CHAISE) / 2 : 0),
+          cw,
+          cd,
+          across - gap - body - 0.35 - cd,
         )
         if (room.free(table)) {
-          this.item('ks-coffee-table', (table.x0 + table.x1) / 2, (table.z0 + table.z1) / 2, 0)
+          this.item(coffee, (table.x0 + table.x1) / 2, (table.z0 + table.z1) / 2, TURN[tvWall])
           room.take(table)
         }
+        this.sideTable(seat, at, w, corner ? [-RIGHT[seat]] : [RIGHT[seat], -RIGHT[seat]], gap)
         this.place('ks-floor-lamp', [seat], { windows: true, prefer: 0, gap: 0.08 })
         this.place(
-          'ks-armchair',
+          this.pick('ks-armchair-m', 'ks-armchair'),
           SIDES.filter((s) => s !== tvWall && s !== seat),
           { windows: true, apron: 0.3, gap: 0.05 },
         )
@@ -653,10 +689,40 @@ class Furnisher {
         return
       }
     }
-    const sofa = this.place('ks-sofa-2', SIDES, { windows: true, apron: 0.4 })
+    const sofa = this.place(this.pick('ks-sofa-m-2', 'ks-sofa-2'), SIDES, {
+      windows: true,
+      apron: 0.4,
+    })
     // A picture hangs over the sofa only where there is wall behind it, not a window.
     if (sofa && this.room.clearOf(sofa.side, sofa.at - 0.45, sofa.at + 0.45, 'windows'))
       this.put('ks-art-80', sofa.side, sofa.at, { decor: true, gap: 0.005 })
+  }
+
+  /** A small table at one end of a sofa, the first end given (along the wall) that is free. */
+  sideTable(side: Side, at: number, sofa: number, ends: number[], gap: number) {
+    const id = 'ks-side-table-m'
+    if (!this.assets[id]) return
+    const [w, , d] = this.size(id)
+    for (const end of ends) {
+      const along = at + end * (sofa / 2 + 0.04 + w / 2)
+      if (along - w / 2 < 0 || along + w / 2 > this.room.length(side)) continue
+      if (!this.room.clearOf(side, along - w / 2, along + w / 2, 'doors')) continue
+      if (!this.room.free(this.room.against(side, along, w, d, gap + 0.1))) continue
+      this.put(id, side, along, { gap: gap + 0.1 })
+      return
+    }
+  }
+
+  /**
+   * A tall piece against a wall, never in front of a window; curtains stop at its side, as at a
+   * wardrobe's.
+   */
+  tall(id: string, sides: Side[], options: { prefer?: number; apron?: number } = {}) {
+    const spot = this.place(id, sides, options)
+    if (!spot) return null
+    const [w, , d] = this.size(id)
+    this.room.fixed.push(this.room.against(spot.side, spot.at, w, d))
+    return spot
   }
 
   /** The best wall for a kitchen: an L where two walls meet free, else the longest row that fits. */
@@ -801,12 +867,16 @@ class Furnisher {
   dining() {
     const { room } = this
     const tables = [
-      ['ks-dining-table-180', 1.8, 0.9],
-      ['ks-dining-table-140', 1.4, 0.8],
-      ['ks-dining-table-90', 0.9, 0.7],
-    ] as const
-    for (const [id, w, d] of tables)
+      this.pick('ks-dining-table-m-180', 'ks-dining-table-180'),
+      this.pick('ks-dining-table-m-140', 'ks-dining-table-140'),
+      this.pick('ks-dining-table-m-90', 'ks-dining-table-90'),
+    ]
+    const chair = this.pick('ks-chair-m', 'ks-chair')
+    // Tucked a little under the table.
+    const pulled = this.size(chair)[2] / 2 - 0.08
+    for (const id of tables)
       for (const turned of [false, true]) {
+        const [w, , d] = this.size(id)
         const tw = turned ? d : w
         const td = turned ? w : d
         // Chairs on the two long sides, and room to pull them out.
@@ -836,9 +906,9 @@ class Furnisher {
         for (let i = 0; i < perSide; i++)
           for (const sign of [-1, 1]) {
             const along = (i - (perSide - 1) / 2) * (w / perSide)
-            const off = sign * (d / 2 + 0.16)
+            const off = sign * (d / 2 + pulled)
             this.item(
-              'ks-chair',
+              chair,
               best.x + (turned ? off : along),
               best.z + (turned ? along : off),
               turned ? (sign < 0 ? Math.PI / 2 : -Math.PI / 2) : sign < 0 ? 0 : Math.PI,
@@ -858,8 +928,9 @@ class Furnisher {
   /** A small kitchen: the table stands against a wall, with two chairs on the side that is open. */
   smallTable() {
     const { room } = this
-    const w = 0.9
-    const d = 0.7
+    const id = this.pick('ks-dining-table-m-90', 'ks-dining-table-90')
+    const chair = this.pick('ks-chair-m', 'ks-chair')
+    const [w, , d] = this.size(id)
     const seat = 0.6
     let best: { x: number; z: number; turned: boolean; sign: 1 | -1; toWall: number } | null = null
     for (const turned of [false, true])
@@ -884,11 +955,11 @@ class Furnisher {
     const shift = (sign * seat) / 2
     const tx = turned ? x - shift : x
     const tz = turned ? z : z - shift
-    this.item('ks-dining-table-90', tx, tz, turned ? Math.PI / 2 : 0)
+    this.item(id, tx, tz, turned ? Math.PI / 2 : 0)
     for (const along of [-0.22, 0.22]) {
-      const off = sign * (d / 2 + 0.16)
+      const off = sign * (d / 2 + this.size(chair)[2] / 2 - 0.08)
       this.item(
-        'ks-chair',
+        chair,
         tx + (turned ? off : along),
         tz + (turned ? along : off),
         turned ? (sign < 0 ? Math.PI / 2 : -Math.PI / 2) : sign < 0 ? 0 : Math.PI,
@@ -992,8 +1063,10 @@ class Furnisher {
   hall() {
     const { room } = this
     const walls = [...SIDES].sort((a, b) => room.length(b) - room.length(a))
-    if (Math.min(room.w, room.d) >= 1.55) this.wardrobe(walls, 2, 0.45, 0.8)
-    const bench = this.place('ks-bench', walls, { apron: 0.5 })
+    const wardrobe = Math.min(room.w, room.d) >= 1.55 && this.wardrobe(walls, 2, 0.45, 0.8)
+    // Without a wardrobe, the shoes still want somewhere: a slim cabinet takes little of a hall.
+    if (!wardrobe) this.tall('ks-shoe-cabinet-m', walls, { apron: 0.5 })
+    const bench = this.place(this.pick('ks-bench-m', 'ks-bench'), walls, { apron: 0.5 })
     if (bench) this.put('ks-coat-rack', bench.side, bench.at, { decor: true, gap: 0.005 })
     for (const side of walls) {
       const at = room.find(side, 0.6, 0.05)
@@ -1017,13 +1090,21 @@ class Furnisher {
   office() {
     const { room } = this
     const sides = [...SIDES].sort((a, b) => Number(room.hasWindow(b)) - Number(room.hasWindow(a)))
-    const desk = this.place('ks-desk-120', sides, { windows: true, apron: 0.75, gap: 0.14 })
-    if (desk) {
-      this.chairAt(desk, 'ks-office-chair', 0.74)
-      this.put('ks-table-lamp', desk.side, desk.at - 0.4, { decor: true, gap: 0.3, y: 0.75 })
+    const gap = 0.14
+    for (const id of new Set([
+      this.pick('ks-desk-m-140', 'ks-desk-120'),
+      this.pick('ks-desk-m-120', 'ks-desk-120'),
+    ])) {
+      const desk = this.place(id, sides, { windows: true, apron: 0.75, gap })
+      if (!desk) continue
+      const [, h, d] = this.size(id)
+      this.chairAt(desk, this.pick('ks-office-chair-m', 'ks-office-chair'), gap + d)
+      this.put('ks-table-lamp', desk.side, desk.at - 0.4, { decor: true, gap: 0.3, y: h })
+      break
     }
     this.wardrobe(sides.reverse(), 1.8, 0.45)
-    this.place('ks-sofa-2', SIDES, { windows: true, apron: 0.3 })
+    this.tall('ks-bookshelf-m', SIDES, { apron: 0.5 })
+    this.place(this.pick('ks-sofa-m-2', 'ks-sofa-2'), SIDES, { windows: true, apron: 0.3 })
     this.place(this.plant(), SIDES, { windows: true, prefer: 1, gap: 0.05 })
     this.windows()
     this.airConditioner(SIDES)
@@ -1049,10 +1130,16 @@ class Furnisher {
         this.windows()
         break
       case 'bedroom':
-        this.bedroom(this.room.w * this.room.d > 10 ? 'ks-bed-160' : 'ks-bed-140')
+        this.bedroom(
+          this.room.w * this.room.d > 16
+            ? this.pick('ks-bed-m-180', 'ks-bed-160')
+            : this.room.w * this.room.d > 10
+              ? this.pick('ks-bed-m-160', 'ks-bed-160')
+              : this.pick('ks-bed-m-140', 'ks-bed-140'),
+        )
         break
       case 'kids':
-        this.bedroom('ks-bed-90')
+        this.bedroom(this.pick('ks-bed-m-90', 'ks-bed-90'))
         break
       case 'office':
         this.office()

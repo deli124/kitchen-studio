@@ -83,11 +83,12 @@ export function dress(
       } else if (id.startsWith('ks-bed')) {
         // The bedroom's lamp hangs over the bed, where nobody walks into it.
         put('cc0-modern-ceiling-lamp-01', x, ceiling, z, turn)
-      } else if (id === 'ks-coffee-table') {
+      } else if (id.startsWith('ks-coffee-table')) {
+        // The modern ones as the old: a vase and a plant on the coffee table, a photo on the desk.
         on('cc0-ceramic-vase-01', 0.16, -0.12)
         on('cc0-potted-plant-04', -0.2, 0.14)
-      } else if (id === 'ks-desk-120') on('cc0-standing-picture-frame-01', 0.42, -0.16)
-      else if (id === 'ks-bench') on('cc0-wicker-basket-01', 0.22, 0)
+      } else if (id.startsWith('ks-desk')) on('cc0-standing-picture-frame-01', 0.42, -0.16)
+      else if (id.startsWith('ks-bench')) on('cc0-wicker-basket-01', 0.22, 0)
       continue
     }
     if (node.type !== 'cabinet' || node.runTier !== 'base') continue

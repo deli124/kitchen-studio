@@ -56,7 +56,15 @@ describe('sameKind', () => {
   test('a bed is offered beds only, itself first', () => {
     const offered = sameKind(byId('ks-bed-160'), ALL)
     expect(offered[0]!.id).toBe('ks-bed-160')
-    expect(ids(offered).sort()).toEqual(['ks-bed-140', 'ks-bed-160', 'ks-bed-90'])
+    expect(ids(offered).sort()).toEqual([
+      'ks-bed-140',
+      'ks-bed-160',
+      'ks-bed-90',
+      'ks-bed-m-140',
+      'ks-bed-m-160',
+      'ks-bed-m-180',
+      'ks-bed-m-90',
+    ])
   })
 
   test('sofas from both catalogues, but no armchairs or tables', () => {

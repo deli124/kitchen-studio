@@ -1,5 +1,863 @@
 [
  {
+  "id": "ks-sofa-m-2",
+  "category": "furniture",
+  "name": "Modern sofa 180",
+  "names": {
+   "ru": "Современный диван 180",
+   "kk": "Заманауи диван 180",
+   "zh": "现代双人沙发 180"
+  },
+  "tags": [
+   "sofa",
+   "2",
+   "modern"
+  ],
+  "thumbnail": "/items/ks/sofa-m-2/thumbnail.webp",
+  "src": "/items/ks/sofa-m-2/model.glb",
+  "dimensions": [
+   1.8,
+   0.7752,
+   0.92
+  ],
+  "offset": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "id": "ks-sofa-m-3",
+  "category": "furniture",
+  "name": "Modern sofa 220",
+  "names": {
+   "ru": "Современный диван 220",
+   "kk": "Заманауи диван 220",
+   "zh": "现代三人沙发 220"
+  },
+  "tags": [
+   "sofa",
+   "3",
+   "modern"
+  ],
+  "thumbnail": "/items/ks/sofa-m-3/thumbnail.webp",
+  "src": "/items/ks/sofa-m-3/model.glb",
+  "dimensions": [
+   2.2,
+   0.7752,
+   0.92
+  ],
+  "offset": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "id": "ks-sofa-m-corner",
+  "category": "furniture",
+  "name": "Modern corner sofa 270, chaise right",
+  "names": {
+   "ru": "Современный угловой диван 270, оттоманка справа",
+   "kk": "Заманауи бұрыштық диван 270, оттоманка оң жақта",
+   "zh": "现代 L 形沙发 270（贵妃位在右）"
+  },
+  "tags": [
+   "sofa",
+   "corner",
+   "modern"
+  ],
+  "thumbnail": "/items/ks/sofa-m-corner/thumbnail.webp",
+  "src": "/items/ks/sofa-m-corner/model.glb",
+  "dimensions": [
+   2.7,
+   0.7752,
+   1.619
+  ],
+  "offset": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "id": "ks-sofa-m-corner-left",
+  "category": "furniture",
+  "name": "Modern corner sofa 270, chaise left",
+  "names": {
+   "ru": "Современный угловой диван 270, оттоманка слева",
+   "kk": "Заманауи бұрыштық диван 270, оттоманка сол жақта",
+   "zh": "现代 L 形沙发 270（贵妃位在左）"
+  },
+  "tags": [
+   "sofa",
+   "corner",
+   "left",
+   "modern"
+  ],
+  "thumbnail": "/items/ks/sofa-m-corner-left/thumbnail.webp",
+  "src": "/items/ks/sofa-m-corner-left/model.glb",
+  "dimensions": [
+   2.7,
+   0.7752,
+   1.619
+  ],
+  "offset": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "id": "ks-armchair-m",
+  "category": "furniture",
+  "name": "Modern armchair",
+  "names": {
+   "ru": "Современное кресло",
+   "kk": "Заманауи кресло",
+   "zh": "现代扶手椅"
+  },
+  "tags": [
+   "armchair",
+   "modern"
+  ],
+  "thumbnail": "/items/ks/armchair-m/thumbnail.webp",
+  "src": "/items/ks/armchair-m/model.glb",
+  "dimensions": [
+   0.76,
+   0.7723,
+   0.8013
+  ],
+  "offset": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "id": "ks-coffee-table-m",
+  "category": "furniture",
+  "name": "Modern coffee table 110",
+  "names": {
+   "ru": "Современный журнальный столик 110",
+   "kk": "Заманауи журнал үстелі 110",
+   "zh": "现代茶几 110"
+  },
+  "tags": [
+   "coffee",
+   "table",
+   "modern"
+  ],
+  "thumbnail": "/items/ks/coffee-table-m/thumbnail.webp",
+  "src": "/items/ks/coffee-table-m/model.glb",
+  "dimensions": [
+   1.1,
+   0.38,
+   0.55
+  ],
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "surface": {
+   "height": 0.38
+  }
+ },
+ {
+  "id": "ks-coffee-table-m-round",
+  "category": "furniture",
+  "name": "Modern round coffee table",
+  "names": {
+   "ru": "Современный круглый журнальный столик",
+   "kk": "Заманауи дөңгелек журнал үстелі",
+   "zh": "现代圆茶几"
+  },
+  "tags": [
+   "coffee",
+   "table",
+   "round",
+   "modern"
+  ],
+  "thumbnail": "/items/ks/coffee-table-m-round/thumbnail.webp",
+  "src": "/items/ks/coffee-table-m-round/model.glb",
+  "dimensions": [
+   0.8,
+   0.38,
+   0.8
+  ],
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "surface": {
+   "height": 0.38
+  }
+ },
+ {
+  "id": "ks-side-table-m",
+  "category": "furniture",
+  "name": "Side table",
+  "names": {
+   "ru": "Приставной столик",
+   "kk": "Шағын үстел",
+   "zh": "边几"
+  },
+  "tags": [
+   "side",
+   "table",
+   "modern"
+  ],
+  "thumbnail": "/items/ks/side-table-m/thumbnail.webp",
+  "src": "/items/ks/side-table-m/model.glb",
+  "dimensions": [
+   0.45,
+   0.52,
+   0.45
+  ],
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "surface": {
+   "height": 0.52
+  }
+ },
+ {
+  "id": "ks-pouf-m",
+  "category": "furniture",
+  "name": "Pouf",
+  "names": {
+   "ru": "Пуф",
+   "kk": "Пуф",
+   "zh": "圆凳"
+  },
+  "tags": [
+   "pouf",
+   "modern"
+  ],
+  "thumbnail": "/items/ks/pouf-m/thumbnail.webp",
+  "src": "/items/ks/pouf-m/model.glb",
+  "dimensions": [
+   0.45,
+   0.42,
+   0.45
+  ],
+  "offset": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "id": "ks-dining-table-m-90",
+  "category": "furniture",
+  "name": "Modern dining table 90",
+  "names": {
+   "ru": "Современный обеденный стол 90",
+   "kk": "Заманауи ас үстелі 90",
+   "zh": "现代小餐桌 90"
+  },
+  "tags": [
+   "dining",
+   "table",
+   "90",
+   "modern"
+  ],
+  "thumbnail": "/items/ks/dining-table-m-90/thumbnail.webp",
+  "src": "/items/ks/dining-table-m-90/model.glb",
+  "dimensions": [
+   0.9,
+   0.75,
+   0.7
+  ],
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "surface": {
+   "height": 0.75
+  }
+ },
+ {
+  "id": "ks-dining-table-m-140",
+  "category": "furniture",
+  "name": "Modern dining table 140",
+  "names": {
+   "ru": "Современный обеденный стол 140",
+   "kk": "Заманауи ас үстелі 140",
+   "zh": "现代餐桌 140"
+  },
+  "tags": [
+   "dining",
+   "table",
+   "140",
+   "modern"
+  ],
+  "thumbnail": "/items/ks/dining-table-m-140/thumbnail.webp",
+  "src": "/items/ks/dining-table-m-140/model.glb",
+  "dimensions": [
+   1.4,
+   0.75,
+   0.8
+  ],
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "surface": {
+   "height": 0.75
+  }
+ },
+ {
+  "id": "ks-dining-table-m-180",
+  "category": "furniture",
+  "name": "Modern dining table 180",
+  "names": {
+   "ru": "Современный обеденный стол 180",
+   "kk": "Заманауи ас үстелі 180",
+   "zh": "现代餐桌 180"
+  },
+  "tags": [
+   "dining",
+   "table",
+   "180",
+   "modern"
+  ],
+  "thumbnail": "/items/ks/dining-table-m-180/thumbnail.webp",
+  "src": "/items/ks/dining-table-m-180/model.glb",
+  "dimensions": [
+   1.8,
+   0.75,
+   0.9
+  ],
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "surface": {
+   "height": 0.75
+  }
+ },
+ {
+  "id": "ks-dining-table-m-100",
+  "category": "furniture",
+  "name": "Modern round dining table 100",
+  "names": {
+   "ru": "Современный круглый обеденный стол 100",
+   "kk": "Заманауи дөңгелек ас үстелі 100",
+   "zh": "现代圆餐桌 100"
+  },
+  "tags": [
+   "dining",
+   "table",
+   "100",
+   "modern"
+  ],
+  "thumbnail": "/items/ks/dining-table-m-100/thumbnail.webp",
+  "src": "/items/ks/dining-table-m-100/model.glb",
+  "dimensions": [
+   1.0,
+   0.75,
+   1.0
+  ],
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "surface": {
+   "height": 0.75
+  }
+ },
+ {
+  "id": "ks-chair-m",
+  "category": "furniture",
+  "name": "Modern dining chair",
+  "names": {
+   "ru": "Современный стул",
+   "kk": "Заманауи орындық",
+   "zh": "现代餐椅"
+  },
+  "tags": [
+   "chair",
+   "modern"
+  ],
+  "thumbnail": "/items/ks/chair-m/thumbnail.webp",
+  "src": "/items/ks/chair-m/model.glb",
+  "dimensions": [
+   0.46,
+   0.8002,
+   0.509
+  ],
+  "offset": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "id": "ks-bed-m-90",
+  "category": "furniture",
+  "name": "Modern single bed 90",
+  "names": {
+   "ru": "Современная кровать 90",
+   "kk": "Заманауи төсек 90",
+   "zh": "现代单人床 90"
+  },
+  "tags": [
+   "bed",
+   "90",
+   "modern"
+  ],
+  "thumbnail": "/items/ks/bed-m-90/thumbnail.webp",
+  "src": "/items/ks/bed-m-90/model.glb",
+  "dimensions": [
+   1.0,
+   1.02,
+   2.13
+  ],
+  "offset": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "id": "ks-bed-m-140",
+  "category": "furniture",
+  "name": "Modern bed 140",
+  "names": {
+   "ru": "Современная кровать 140",
+   "kk": "Заманауи төсек 140",
+   "zh": "现代双人床 140"
+  },
+  "tags": [
+   "bed",
+   "140",
+   "modern"
+  ],
+  "thumbnail": "/items/ks/bed-m-140/thumbnail.webp",
+  "src": "/items/ks/bed-m-140/model.glb",
+  "dimensions": [
+   1.5,
+   1.02,
+   2.13
+  ],
+  "offset": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "id": "ks-bed-m-160",
+  "category": "furniture",
+  "name": "Modern double bed 160",
+  "names": {
+   "ru": "Современная кровать 160",
+   "kk": "Заманауи төсек 160",
+   "zh": "现代双人床 160"
+  },
+  "tags": [
+   "bed",
+   "160",
+   "modern"
+  ],
+  "thumbnail": "/items/ks/bed-m-160/thumbnail.webp",
+  "src": "/items/ks/bed-m-160/model.glb",
+  "dimensions": [
+   1.7,
+   1.02,
+   2.13
+  ],
+  "offset": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "id": "ks-bed-m-180",
+  "category": "furniture",
+  "name": "Modern double bed 180",
+  "names": {
+   "ru": "Современная кровать 180",
+   "kk": "Заманауи төсек 180",
+   "zh": "现代双人床 180"
+  },
+  "tags": [
+   "bed",
+   "180",
+   "modern"
+  ],
+  "thumbnail": "/items/ks/bed-m-180/thumbnail.webp",
+  "src": "/items/ks/bed-m-180/model.glb",
+  "dimensions": [
+   1.9,
+   1.02,
+   2.13
+  ],
+  "offset": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "id": "ks-nightstand-m",
+  "category": "furniture",
+  "name": "Modern nightstand",
+  "names": {
+   "ru": "Современная прикроватная тумба",
+   "kk": "Заманауи төсек тумбасы",
+   "zh": "现代床头柜"
+  },
+  "tags": [
+   "nightstand",
+   "modern"
+  ],
+  "thumbnail": "/items/ks/nightstand-m/thumbnail.webp",
+  "src": "/items/ks/nightstand-m/model.glb",
+  "dimensions": [
+   0.45,
+   0.48,
+   0.392
+  ],
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "surface": {
+   "height": 0.48
+  }
+ },
+ {
+  "id": "ks-tv-stand-m-180",
+  "category": "furniture",
+  "name": "TV stand 180",
+  "names": {
+   "ru": "Тумба под ТВ 180",
+   "kk": "Теледидар тумбасы 180",
+   "zh": "电视柜 180"
+  },
+  "tags": [
+   "tv",
+   "stand",
+   "180",
+   "modern"
+  ],
+  "thumbnail": "/items/ks/tv-stand-m-180/thumbnail.webp",
+  "src": "/items/ks/tv-stand-m-180/model.glb",
+  "dimensions": [
+   1.8,
+   0.46,
+   0.403
+  ],
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "surface": {
+   "height": 0.46
+  }
+ },
+ {
+  "id": "ks-sideboard-m-160",
+  "category": "furniture",
+  "name": "Sideboard 160",
+  "names": {
+   "ru": "Буфет 160",
+   "kk": "Буфет 160",
+   "zh": "餐边柜 160"
+  },
+  "tags": [
+   "sideboard",
+   "160",
+   "modern"
+  ],
+  "thumbnail": "/items/ks/sideboard-m-160/thumbnail.webp",
+  "src": "/items/ks/sideboard-m-160/model.glb",
+  "dimensions": [
+   1.6,
+   0.78,
+   0.4615
+  ],
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "surface": {
+   "height": 0.78
+  }
+ },
+ {
+  "id": "ks-desk-m-120",
+  "category": "furniture",
+  "name": "Modern desk 120",
+  "names": {
+   "ru": "Современный письменный стол 120",
+   "kk": "Заманауи жазу үстелі 120",
+   "zh": "现代书桌 120"
+  },
+  "tags": [
+   "desk",
+   "120",
+   "modern"
+  ],
+  "thumbnail": "/items/ks/desk-m-120/thumbnail.webp",
+  "src": "/items/ks/desk-m-120/model.glb",
+  "dimensions": [
+   1.2,
+   0.75,
+   0.6
+  ],
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "surface": {
+   "height": 0.75
+  }
+ },
+ {
+  "id": "ks-desk-m-140",
+  "category": "furniture",
+  "name": "Modern desk 140",
+  "names": {
+   "ru": "Современный письменный стол 140",
+   "kk": "Заманауи жазу үстелі 140",
+   "zh": "现代书桌 140"
+  },
+  "tags": [
+   "desk",
+   "140",
+   "modern"
+  ],
+  "thumbnail": "/items/ks/desk-m-140/thumbnail.webp",
+  "src": "/items/ks/desk-m-140/model.glb",
+  "dimensions": [
+   1.4,
+   0.75,
+   0.7
+  ],
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "surface": {
+   "height": 0.75
+  }
+ },
+ {
+  "id": "ks-office-chair-m",
+  "category": "furniture",
+  "name": "Modern office chair",
+  "names": {
+   "ru": "Современное рабочее кресло",
+   "kk": "Заманауи кеңсе креслосы",
+   "zh": "现代办公椅"
+  },
+  "tags": [
+   "office",
+   "chair",
+   "modern"
+  ],
+  "thumbnail": "/items/ks/office-chair-m/thumbnail.webp",
+  "src": "/items/ks/office-chair-m/model.glb",
+  "dimensions": [
+   0.595,
+   1.0984,
+   0.6389
+  ],
+  "offset": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "id": "ks-hall-cabinet-m",
+  "category": "furniture",
+  "name": "Hallway cabinet 100",
+  "names": {
+   "ru": "Тумба в прихожую 100",
+   "kk": "Дәліз тумбасы 100",
+   "zh": "玄关柜 100"
+  },
+  "tags": [
+   "hall",
+   "cabinet",
+   "modern"
+  ],
+  "thumbnail": "/items/ks/hall-cabinet-m/thumbnail.webp",
+  "src": "/items/ks/hall-cabinet-m/model.glb",
+  "dimensions": [
+   1.0,
+   0.9,
+   0.3615
+  ],
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "surface": {
+   "height": 0.9
+  }
+ },
+ {
+  "id": "ks-shoe-cabinet-m",
+  "category": "furniture",
+  "name": "Shoe cabinet 80",
+  "names": {
+   "ru": "Обувница 80",
+   "kk": "Аяқ киім шкафы 80",
+   "zh": "鞋柜 80"
+  },
+  "tags": [
+   "shoe",
+   "cabinet",
+   "modern"
+  ],
+  "thumbnail": "/items/ks/shoe-cabinet-m/thumbnail.webp",
+  "src": "/items/ks/shoe-cabinet-m/model.glb",
+  "dimensions": [
+   0.8,
+   1.07,
+   0.254
+  ],
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "surface": {
+   "height": 1.07
+  }
+ },
+ {
+  "id": "ks-bench-m",
+  "category": "furniture",
+  "name": "Modern hallway bench",
+  "names": {
+   "ru": "Современная банкетка",
+   "kk": "Заманауи дәліз орындығы",
+   "zh": "现代换鞋凳"
+  },
+  "tags": [
+   "bench",
+   "modern"
+  ],
+  "thumbnail": "/items/ks/bench-m/thumbnail.webp",
+  "src": "/items/ks/bench-m/model.glb",
+  "dimensions": [
+   1.0,
+   0.48,
+   0.36
+  ],
+  "offset": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "id": "ks-bookshelf-m",
+  "category": "furniture",
+  "name": "Bookshelf 80",
+  "names": {
+   "ru": "Стеллаж 80",
+   "kk": "Кітап сөресі 80",
+   "zh": "书架 80"
+  },
+  "tags": [
+   "bookshelf",
+   "modern"
+  ],
+  "thumbnail": "/items/ks/bookshelf-m/thumbnail.webp",
+  "src": "/items/ks/bookshelf-m/model.glb",
+  "dimensions": [
+   0.8,
+   1.9,
+   0.35
+  ],
+  "offset": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "id": "ks-bookshelf-m-low",
+  "category": "furniture",
+  "name": "Low bookshelf 120",
+  "names": {
+   "ru": "Низкий стеллаж 120",
+   "kk": "Аласа кітап сөресі 120",
+   "zh": "矮书架 120"
+  },
+  "tags": [
+   "bookshelf",
+   "low",
+   "modern"
+  ],
+  "thumbnail": "/items/ks/bookshelf-m-low/thumbnail.webp",
+  "src": "/items/ks/bookshelf-m-low/model.glb",
+  "dimensions": [
+   1.2,
+   0.8,
+   0.35
+  ],
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "surface": {
+   "height": 0.8
+  }
+ },
+ {
+  "id": "ks-console-m",
+  "category": "furniture",
+  "name": "Console table 100",
+  "names": {
+   "ru": "Консольный столик 100",
+   "kk": "Консоль үстел 100",
+   "zh": "玄关桌 100"
+  },
+  "tags": [
+   "console",
+   "modern"
+  ],
+  "thumbnail": "/items/ks/console-m/thumbnail.webp",
+  "src": "/items/ks/console-m/model.glb",
+  "dimensions": [
+   1.0,
+   0.78,
+   0.32
+  ],
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "surface": {
+   "height": 0.78
+  }
+ },
+ {
   "id": "ks-bed-160",
   "category": "furniture",
   "name": "Double bed 160",
