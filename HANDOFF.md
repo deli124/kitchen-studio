@@ -6,7 +6,7 @@ Kitchen Studio：给哈萨克斯坦/中亚定制家具店用的设计 + 报价�
 
 ## 现在的状态
 
-### 照着户型图画（2026-11-28，第四十二轮）
+### 照着户型图画（2026-11-28，第四十二轮：改密码收尾 `be882b01`；第 1 项 `396f4e08`，第 2 项 `37a66128`，第 3 项 `e2ba7821`，第 4 项 `9e9d1d7d`，第 5 项 `819f667b`）
 
 用户在线上用自己的图（手机截屏的 PDF，13×13 m 独栋，带尺寸线、面积、家具、露台）实测"太差劲"，列了五个问题，按顺序修、各自提交。
 
@@ -51,7 +51,7 @@ Kitchen Studio：给哈萨克斯坦/中亚定制家具店用的设计 + 报价�
 - 验证：`bash scripts/verify.sh`：单元全过；越权 1707 项 0 失败；浏览器 29 个场景 28 个过，`mep` 拖面板那项没过，对同一个包单独重跑通过。
 - 没验证的：只按"有没有标红"拦，不管标红的那道墙是不是在要布置的房间旁边；墙头接好后要再点一次按钮。
 
-**第 5 项 墙头提示是英文的**：来自上游编辑器的检查（`packages/editor`），按 `i18n/README.md` 的办法改，只把字符串换成 `i18n._({ id, message })`，逻辑没动：
+**第 5 项 墙头提示是英文的**（提交 `819f667b`）：来自上游编辑器的检查（`packages/editor`），按 `i18n/README.md` 的办法改，只把字符串换成 `i18n._({ id, message })`，逻辑没动：
 - 改的上游文件：`lib/floorplan/open-wall-ends.ts`（`openWallEndLabel`、`openWallEndsSummary`、`formatOpenWallEndDistance`、`joinOpenWallEnd` 多一个 `i18n` 参数；汇总句用 ICU 复数；"mm/cm"也走词表）、`components/editor/open-wall-ends-hint.tsx`（Show）、`components/editor/join-walls-pill.tsx`（Join walls）、
   `components/editor-2d/floorplan-open-wall-ends-layer.tsx` 和 `components/editor/open-wall-ends-3d-layer.tsx`（标记的无障碍名）、`hooks/use-open-wall-ends.ts`（传 i18n）。18 条新 id 都在 `editor.openWallEnds.*` 下。
 - 翻译：`bun run i18n:extract` 后，中文写进 `zh-CN/messages.po`、法西日也补了（上游编译要求它的五种语言都有；都标成 `fuzzy` + `Review: required` 的待审草稿，和库里其余中文一样），俄语和哈萨克语加进 `i18n/kitchen/ru-kk.tsv`（17 行，"Show"原来就有），然后 `bun run i18n:compile` 和 `bun scripts/compile-kitchen-locales.ts`。俄语复数写了 one/few/many/other。
