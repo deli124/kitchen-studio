@@ -5135,6 +5135,8 @@ type Cc0Material = {
   normal: boolean
   rough: boolean
   roughness?: number
+  /** Metal through and through (steel); left out, not metal. */
+  metalness?: number
 }
 
 /**
@@ -5166,7 +5168,7 @@ function withCc0Maps(item: MaterialCatalogItem): MaterialCatalogItem {
         ...item.preset.mapProperties,
         color: '#ffffff',
         roughness: cc0.roughness ?? (cc0.rough ? 1 : item.preset.mapProperties.roughness),
-        metalness: 0,
+        metalness: cc0.metalness ?? 0,
         repeatX: cc0.repeat,
         repeatY: cc0.repeat,
         displacementScale: 0,

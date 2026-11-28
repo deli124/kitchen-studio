@@ -91,7 +91,8 @@ describe('search_materials', () => {
   test('matches whole words: a short or common word answers nothing by being inside another', () => {
     const [walls, brick] = search({ query: 'white render for the walls' }, { query: 'a red brick' })
     // "for" is in forest, "red" in prepared, "a" in nearly every material.
-    expect(refs(walls!)[0]).toBe('library:concrete-stucco')
+    // Stucco, or a white plaster that answers the same words as well.
+    expect(refs(walls!).slice(0, 2)).toContain('library:concrete-stucco')
     expect(refs(walls!)).not.toContain('library:siding-lap-forest')
     expect(refs(brick!)).not.toContain('library:concrete-drywall')
     expect(refs(brick!).every((ref) => /brick|red|tomato/.test(ref))).toBe(true)
@@ -144,7 +145,8 @@ describe('search_materials', () => {
   })
 
   test('pages a long browse: more and next list the rest, each material once', () => {
-    const extra = Array.from({ length: 160 }, (_, index) => ({
+    // A page is 250 (the whole built-in library is one): ten more than that come on a second.
+    const extra = Array.from({ length: 260 }, (_, index) => ({
       id: `mtl_page_${String(index).padStart(3, '0')}`,
       label: `Paged finish ${String(index).padStart(3, '0')}`,
       category: 'other' as const,
@@ -153,8 +155,8 @@ describe('search_materials', () => {
     registerLibraryMaterials(extra)
     try {
       const [first] = search({ kind: 'other' })
-      expect(first!.results).toHaveLength(150)
-      expect(first).toMatchObject({ more: 10, next: 150 })
+      expect(first!.results).toHaveLength(250)
+      expect(first).toMatchObject({ more: 10, next: 250 })
       const [rest] = search({ kind: 'other', offset: first!.next })
       expect(rest!.more).toBeUndefined()
       expect([...refs(first!), ...refs(rest!)]).toEqual(

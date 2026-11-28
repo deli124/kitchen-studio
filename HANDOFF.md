@@ -45,6 +45,19 @@ Kitchen Studio：给哈萨克斯坦/中亚定制家具店用的设计 + 报价�
 - 测试：`home.test.ts` 断言各户型都用现代款、不重叠不压柜不挡门、高件不站窗前、只给旧目录时退回旧件；`item-kinds.test.ts` 床的候选多了四张新床。
   e2e `furniture` 场景里自动布置的沙发 id 从 `ks-sofa-2` 改成 `ks-sofa-m-2`。没在浏览器里看过新模型，只看了缩略图拼图。
 
+**第 5 项 材质 36 → 100 种（B2，子代理下载压缩、我核对和提交）**：
+- 新增 64 种全是新 id `ks-*`，条目追加在 `kitchen-materials.ts` 末尾，贴图经 `cc0-materials.ts` 接上：Poly Haven 17 种、ambientCG 47 种，都是 CC0。
+  `fetch-cc0-assets.py` 支持 ambientCG（查 API 拿 1K-JPG 压缩包，内存里取 Color/NormalGL/Roughness；主机白名单加了 `ambientcg.com` 和它跳转的下载主机），`--materials-only` 只拉贴图。
+  旧 36 种的 166 个文件 md5 逐个对过没变。不是正方形的贴图不收（一个 repeat 管两个方向）。ambientCG 有 21 种没有尺寸，按数砖数板定，依据写在脚本注释里。
+- 体积：`public/material` 5060 KB → 12540 KB（+7.3 MB），320 个文件；压缩照旧（color 1024 webp q74，normal/rough 512）。
+- 界面分组：地面加"石材和无缝地面"`m_gStone`，墙面加"肌理墙面和壁纸"`m_gWallTex`、"挡水墙"`m_gSplash`（四语文案我加的）；柜子台面 `finishes.ts` 加了 10 种。
+- 改了上游两处：`material-library.ts` 的 `Cc0Material` 多一个可选 `metalness`（不锈钢台面要真像金属；以前一律 0）；`search-materials.ts` 一页从 150 条放到 250 条，
+  因为上游测试要求"不带词浏览时整个材质库一页列完"，材质库现在约 210 条（`search-materials.test.ts` 的翻页测试跟着改成 260 条）。另一个上游测试搜"white render for the walls"
+  原来要求第一名是 `concrete-stucco`，新加的白抹灰同分排到前面，改成前两名里有它。
+- 石英没找到像样的 CC0 贴图，仍是上游那两种。没在浏览器里看贴图效果和比例，只看了平铺拼图。
+- 测试：`apps/editor/lib/built-in-finishes.test.ts`（每个 id 都在库里、`ks-*` 只在适用的页签、repeat 合理）、`packages/core/src/cc0-materials.test.ts`（文件都在、没有多余文件夹）。
+  core 的测试不在 `check.sh quick` 里，单独在临时副本跑了 `src/cc0-materials.test.ts src/agent-operations`：1568 过 0 失败。
+
 ### 窗帘和柜子穿模（2026-11-28，第四十三轮，攒批中：只跑了快检）
 
 用户在本地"欧式两居"自动设计里看到带窗那面墙上，厨房的高柜/吊柜伸进窗帘、卧室的衣柜压住窗帘端头。原因：窗帘在柜子摆完之后才挂（`home.ts` 的 `windows()`），挂的时候只查墙够不够长，没看柜子；窗帘按窗宽往两边各伸出一截（200 款 2.1 m 宽、260 款 2.7 m）。

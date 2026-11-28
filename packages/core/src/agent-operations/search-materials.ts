@@ -12,7 +12,8 @@ type SearchMaterialsInput = {
 
 /** The most a group lists at a time: a search's best, a browse by name. */
 const SEARCH_RESULTS = 12
-const BROWSE_RESULTS = 150
+// Kitchen Studio's library is some 210 materials: a browse of all of it is still one page.
+const BROWSE_RESULTS = 250
 
 /**
  * Building words as the library writes them: a plan or a brief says timber, weatherboard, render

@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Downloads the CC0 furniture and textures Kitchen Studio ships, from Poly Haven.
+"""Downloads the CC0 furniture and textures Kitchen Studio ships, from Poly Haven and ambientCG.
 
 Everything on polyhaven.com is CC0 (public domain): https://polyhaven.com/license
+Everything on ambientcg.com is CC0 too: https://docs.ambientcg.com/license/
 Needs Pillow and numpy, and Node for gltf-transform (MIT). Re-running skips what is already there.
 
-    python3 scripts/fetch-cc0-assets.py
+    python3 scripts/fetch-cc0-assets.py                    everything
+    python3 scripts/fetch-cc0-assets.py --materials-only   textures and their tables, leaves the furniture alone
 """
 from __future__ import annotations
 
@@ -14,9 +16,11 @@ import re
 import shutil
 import struct
 import subprocess
+import sys
 import tempfile
 import time
 import urllib.request
+import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path, PurePosixPath
 
@@ -27,7 +31,12 @@ ROOT = Path(__file__).resolve().parent.parent
 ITEMS = ROOT / "apps/editor/public/items/cc0"
 TEXTURES = ROOT / "apps/editor/public/material/cc0"
 API = "https://api.polyhaven.com"
-HOSTS = ("https://dl.polyhaven.org/", "https://cdn.polyhaven.com/", API)
+ACG = "https://ambientcg.com"
+# ambientCG's download link answers with a redirect to its file host.
+HOSTS = (
+    "https://dl.polyhaven.org/", "https://cdn.polyhaven.com/", f"{API}/",
+    f"{ACG}/", "https://acg-download.struffelproductions.com/",
+)
 GLTF_TRANSFORM = "@gltf-transform/cli@4.2.1"
 
 # material id in the editor -> (Poly Haven texture, label)
@@ -65,6 +74,92 @@ MATERIALS = {
     "concrete-drywall": ("grey_plaster", "Plaster", "#d8d4cc", False),
 }
 
+PH, AC = "polyhaven", "ambientcg"
+# Kitchen Studio's own ids (packages/core/src/kitchen-materials.ts): id -> (site, asset, label, metres
+# per tile, extra). Metres None takes the site's own measurement; ambientCG leaves many unmeasured,
+# and those are sized here from the picture (planks ~ 150-200 mm wide, a subway tile 75 x 150 mm…).
+EXTRA: dict[str, tuple] = {
+    # Wood floors
+    "ks-plank-oak-wide": (PH, "oak_wood_planks", "Wide oak plank", None),
+    "ks-plank-honey": (PH, "wooden_floor_01", "Honey oak plank", None),
+    "ks-parquet-strip": (PH, "rectangular_parquet", "Strip parquet", None),
+    "ks-plank-light-oak": (AC, "WoodFloor051", "Light oak plank", None),
+    "ks-plank-pine": (AC, "WoodFloor040", "Pine plank", None),
+    # About 22 strips of ~7 cm across the picture.
+    "ks-plank-maple": (AC, "WoodFloor062", "Maple strip plank", 1.5),
+    # About 14 planks of ~12 cm.
+    "ks-plank-espresso": (AC, "WoodFloor064", "Espresso plank", 1.6),
+    "ks-herringbone-pine": (AC, "WoodFloor034", "Herringbone, pine", None),
+    "ks-herringbone-light": (AC, "WoodFloor036", "Herringbone, light", None),
+    "ks-herringbone-diagonal": (AC, "WoodFloor058", "Herringbone, diagonal", None),
+    # Thin strips laid diagonally, ~6 cm wide.
+    "ks-herringbone-dark": (AC, "WoodFloor016", "Herringbone, dark", 1.2),
+    "ks-chevron-oak": (AC, "WoodFloor057", "Chevron parquet", None),
+    "ks-parquet-basket": (AC, "WoodFloor054", "Basket-weave parquet", None),
+    "ks-parquet-versailles": (AC, "WoodFloor055", "Versailles parquet", None),
+    # Nine blocks of ~13 cm across.
+    "ks-parquet-mosaic-dark": (AC, "WoodFloor070", "Mosaic parquet, dark", 1.2),
+    # Tiles
+    "ks-tile-stone-checker": (PH, "floor_tiles_06", "Stone checker tile", None),
+    "ks-tile-beige-300": (PH, "floor_tiles_08", "Beige tile 300", None),
+    "ks-tile-granite-600": (PH, "granite_tile_03", "Granite tile 600", None),
+    "ks-tile-terracotta-dots": (PH, "patterned_terracotta_tiling", "Terracotta with insets", None),
+    "ks-tile-white-square": (AC, "Tiles107", "White square tile", None),
+    "ks-tile-black-square": (AC, "Tiles108", "Black square tile", None),
+    "ks-tile-hex-white": (AC, "Tiles071", "White hexagon mosaic", None),
+    "ks-tile-hex-black": (AC, "Tiles072", "Black hexagon mosaic", None),
+    # Fourteen rounds of ~22 mm across.
+    "ks-tile-penny-black": (AC, "Tiles129B", "Black penny mosaic", 0.32),
+    "ks-tile-limestone": (AC, "Tiles139", "Limestone tile", None),
+    "ks-tile-limestone-long": (AC, "Tiles143", "Limestone tile, long", None),
+    "ks-tile-marble-checker": (AC, "Tiles074", "Marble checker, black and beige", None),
+    # Four tiles of 300 mm across.
+    "ks-tile-checker-bw": (AC, "Tiles012", "Marble checker, black and white", 1.2),
+    "ks-tile-terrazzo-beige": (AC, "Tiles109", "Terrazzo tile, beige", None),
+    # 100 x 300 mm: thirteen rows and four and a half tiles across.
+    "ks-tile-subway-green": (AC, "Tiles032", "Green subway tile", 1.3),
+    "ks-terrazzo-beige": (AC, "Terrazzo019L", "Terrazzo, beige", None),
+    # Chips up to ~3 cm.
+    "ks-terrazzo-white": (AC, "Terrazzo013", "Terrazzo, white", 0.8),
+    "ks-terrazzo-colour": (AC, "Terrazzo009", "Terrazzo, coloured", 0.8),
+    # Stone
+    "ks-limestone-sand": (PH, "marble_01", "Limestone, sand", None),
+    "ks-slate-dark": (PH, "granite_tile", "Dark slate tile", None),
+    # Slabs, unmeasured: veins sized to read as a slab, not as mosaic.
+    "ks-marble-grey-veined": (AC, "Marble012", "Veined grey marble", 1.2),
+    "ks-marble-white-polished": (AC, "Marble021", "Polished white marble", 1.2),
+    "ks-marble-black-polished": (AC, "Marble016", "Nero marble", 1.0),
+    "ks-marble-crema": (AC, "Marble014", "Crema marble", 1.2),
+    "ks-marble-carrara": (AC, "Marble019", "White marble, fine veins", 1.2),
+    "ks-travertine": (AC, "Travertine009", "Travertine", None),
+    "ks-travertine-earth": (AC, "Travertine001", "Travertine, earth", None),
+    "ks-onyx-white": (AC, "Onyx015", "White onyx", 1.2),
+    # Walls
+    "ks-wall-beige-plaster": (PH, "beige_wall_001", "Beige plaster", None),
+    "ks-microcement-grey": (PH, "plastered_wall_04", "Microcement, grey", None),
+    "ks-microcement-sand": (AC, "Concrete048", "Microcement, sand", 2.0),
+    "ks-wall-plaster-white": (AC, "Plaster001", "White plaster", 2.0),
+    "ks-wall-plaster-textured": (AC, "Plaster003", "Textured plaster", 1.5),
+    "ks-wallpaper-woodchip": (AC, "Wallpaper001A", "Woodchip wallpaper", 0.5),
+    "ks-wall-linen-blue": (PH, "rough_linen", "Linen, blue", None),
+    "ks-wall-linen-grey": (AC, "Fabric036", "Linen, grey", 0.3),
+    "ks-wall-weave-grey": (AC, "Fabric082A", "Fine weave, grey", 0.3),
+    "ks-wall-hessian": (PH, "hessian_230", "Hessian", None),
+    "ks-wall-beadboard": (PH, "white_planks_clean", "Beadboard panelling", None),
+    "ks-wall-whitewashed-brick": (PH, "whitewashed_brick", "Whitewashed brick", None),
+    # Worktops
+    "ks-worktop-smoked-oak": (PH, "kitchen_wood", "Smoked oak worktop", None),
+    "ks-worktop-wenge": (PH, "wood_table_001", "Wenge worktop", None),
+    "ks-worktop-oak": (AC, "Wood049", "Oak worktop", None),
+    "ks-worktop-espresso": (AC, "Wood051", "Espresso worktop", None),
+    "ks-worktop-birch-block": (AC, "Wood090A", "Birch block worktop", None),
+    "ks-worktop-pine": (AC, "Wood096", "Pine worktop", None),
+    "ks-worktop-steel": (AC, "Metal009", "Brushed stainless steel", 1.0, {"metalness": 1}),
+    # Grains of 5-8 mm.
+    "ks-worktop-granite-grey": (AC, "Granite002A", "Grey granite", 0.6),
+    "ks-worktop-granite-brown": (AC, "Granite004B", "Brown granite", 0.6),
+}
+
 # Drawn by this script, so there is nothing to credit: material id -> (name, label, metres per tile)
 STONES = {
     "flooring-statuarettowhite": ("marble_white", "White marble", 1.4),
@@ -98,13 +193,25 @@ MODELS: dict[str, tuple[str, str | None]] = {
 }
 
 
+class Redirects(urllib.request.HTTPRedirectHandler):
+    """Follows a redirect only to the hosts above."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not newurl.startswith(HOSTS):
+            raise ValueError(f"redirected to an unexpected host: {newurl}")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+OPENER = urllib.request.build_opener(Redirects)
+
+
 def get(url: str, tries: int = 4) -> bytes:
     if not url.startswith(HOSTS):
         raise ValueError(f"unexpected host: {url}")
     for attempt in range(tries):
         try:
             request = urllib.request.Request(url, headers={"User-Agent": "kitchen-assets"})
-            return urllib.request.urlopen(request, timeout=60).read()
+            return OPENER.open(request, timeout=120).read()
         except OSError:
             if attempt == tries - 1:
                 raise
@@ -149,6 +256,42 @@ def texture(entry: tuple[str, str, str | None, bool]) -> None:
         if name == "color" and tone:
             image = recoloured(image, tone)
         save(folder, name, image)
+    (folder / "thumb.webp.tmp").rename(folder / "thumb.webp")
+
+
+def acg_folder(asset: str) -> Path:
+    return TEXTURES / f"ambientcg_{asset.lower()}"
+
+
+def acg_info(asset: str) -> dict:
+    found = json.loads(get(f"{ACG}/api/v2/full_json?type=Material&id={asset}&include=downloadData"))["foundAssets"]
+    if len(found) != 1 or found[0]["assetId"] != asset:
+        raise SystemExit(f"not on ambientCG any more: {asset}")
+    return found[0]
+
+
+def acg_texture(asset: str, info: dict) -> None:
+    folder = acg_folder(asset)
+    if (folder / "thumb.webp").exists():
+        return
+    downloads = info["downloadFolders"]["default"]["downloadFiletypeCategories"]["zip"]["downloads"]
+    link = next(d["downloadLink"] for d in downloads if d["attribute"] == "1K-JPG")
+    # Read from the archive in memory, by the names ambientCG gives its maps: nothing is unpacked to disk.
+    archive = zipfile.ZipFile(io.BytesIO(get(link)))
+    members = {n.rsplit("_", 1)[-1].split(".")[0]: n for n in archive.namelist() if n.startswith(f"{asset}_1K-JPG_")}
+    if "Color" not in members:
+        raise SystemExit(f"no colour map in {asset}: {sorted(members)}")
+    pictures = {
+        name: Image.open(io.BytesIO(archive.read(members[key]))).convert("L" if name == "rough" else "RGB").convert("RGB")
+        for key, name in (("Color", "color"), ("NormalGL", "normal"), ("Roughness", "rough"))
+        if key in members
+    }
+    # One repeat serves both directions, so a picture that is not square would come out stretched.
+    if pictures["color"].width != pictures["color"].height:
+        raise SystemExit(f"{asset} is {pictures['color'].width} x {pictures['color'].height}, not square")
+    folder.mkdir(parents=True, exist_ok=True)
+    for name, image in pictures.items():
+        save(folder, name, image.resize((1024, 1024), Image.LANCZOS))
     (folder / "thumb.webp.tmp").rename(folder / "thumb.webp")
 
 
@@ -320,21 +463,100 @@ def pretty(slug: str) -> str:
     return re.sub(r"(?<=[a-z])(?=[A-Z])", " ", words).strip().capitalize()
 
 
+def ts(value) -> str:
+    """A value as TypeScript, written the way the formatter (biome) would."""
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, str):
+        return "'" + value.replace("\\", "\\\\").replace("'", "\\'") + "'"
+    if isinstance(value, dict):
+        rows = []
+        for key, inner in value.items():
+            name = key if re.fullmatch(r"[A-Za-z_$][\w$]*", key) else ts(key)
+            rows.append(f"{name}: {ts(inner)},".replace("\n", "\n  "))
+        return "{\n  " + "\n  ".join(rows) + "\n}"
+    return json.dumps(value)
+
+
 def main() -> None:
+    materials_only = "--materials-only" in sys.argv[1:]
     models = json.loads(get(f"{API}/assets?t=models"))
     textures = json.loads(get(f"{API}/assets?t=textures"))
     wanted = {entry[0] for entry in MATERIALS.values()}
-    missing = [s for s in MODELS if s not in models] + [s for s in wanted if s not in textures]
+    extra_ph = {e[1] for e in EXTRA.values() if e[0] == PH}
+    missing = [s for s in MODELS if s not in models] + [s for s in wanted | extra_ph if s not in textures]
     if missing:
         raise SystemExit(f"not on Poly Haven any more: {missing}")
+    if len(EXTRA) != len({(e[0], e[1]) for e in EXTRA.values()}):
+        raise SystemExit("two materials share one picture")
+    extra_ac = sorted({e[1] for e in EXTRA.values() if e[0] == AC})
+    with ThreadPoolExecutor(6) as pool:
+        ambient = dict(zip(extra_ac, pool.map(acg_info, extra_ac)))
 
     with ThreadPoolExecutor(6) as pool:
         list(pool.map(texture, {folder_of(e[0], e[2]): e for e in MATERIALS.values()}.values()))
+        list(pool.map(lambda slug: texture((slug, "", None, False)), sorted(extra_ph)))
+        list(pool.map(lambda asset: acg_texture(asset, ambient[asset]), extra_ac))
     for name, _, _ in STONES.values():
         stone(name)
-    with ThreadPoolExecutor(4) as pool:
-        list(pool.map(lambda s: model(s, models[s]["thumbnail_url"]), MODELS))
 
+    if not materials_only:
+        with ThreadPoolExecutor(4) as pool:
+            list(pool.map(lambda s: model(s, models[s]["thumbnail_url"]), MODELS))
+        write_items(models)
+
+    table: dict[str, dict] = {}
+    for material, (slug, label, tone, _turn) in MATERIALS.items():
+        folder = folder_of(slug, tone)
+        meters = (textures[slug].get("dimensions") or [1000, 1000])[0] / 1000
+        table[material] = {
+            "slug": folder.name,
+            "label": label,
+            "color": (folder / "color.txt").read_text(),
+            "repeat": round(1 / max(0.2, meters), 3),
+            "normal": (folder / "normal.webp").exists(),
+            "rough": (folder / "rough.webp").exists(),
+        }
+    for material, (name, label, meters) in STONES.items():
+        table[material] = {
+            "slug": name,
+            "label": label,
+            "color": (TEXTURES / name / "color.txt").read_text(),
+            "repeat": round(1 / meters, 3),
+            "normal": False,
+            "rough": False,
+            "roughness": 0.28,
+        }
+    unsized = []
+    for material, (site, asset, label, meters, *more) in EXTRA.items():
+        if site == PH:
+            folder, measured = folder_of(asset, None), (textures[asset].get("dimensions") or [0])[0] / 1000
+        else:
+            folder, measured = acg_folder(asset), (ambient[asset].get("dimensionX") or 0) / 100
+        meters = meters or measured
+        if not meters:
+            unsized.append(f"{material} ({asset})")
+            continue
+        table[material] = {
+            "slug": folder.name,
+            "label": label,
+            "color": (folder / "color.txt").read_text(),
+            "repeat": round(1 / max(0.2, meters), 3),
+            "normal": (folder / "normal.webp").exists(),
+            "rough": (folder / "rough.webp").exists(),
+            **(more[0] if more else {}),
+        }
+    if unsized:
+        raise SystemExit("no size for: " + ", ".join(unsized))
+    (ROOT / "packages/core/src/cc0-materials.ts").write_text(
+        "// Generated by scripts/fetch-cc0-assets.py\n"
+        f"export const CC0_MATERIALS: Record<string, unknown> = {ts(table)}\n"
+    )
+    write_credits(models, textures, ambient)
+    print(len(MODELS), "models,", len(table), "materials")
+
+
+def write_items(models: dict) -> None:
     items = []
     for slug, (category, attach) in MODELS.items():
         low, high = bounds(ITEMS / slug / "model.glb")
@@ -365,42 +587,31 @@ def main() -> None:
     (ROOT / "packages/editor/src/components/ui/item-catalog/cc0-items.json").write_text(
         json.dumps(items, indent=1, ensure_ascii=False) + "\n"
     )
-    table: dict[str, dict] = {}
-    for material, (slug, label, tone, _turn) in MATERIALS.items():
-        folder = folder_of(slug, tone)
-        meters = (textures[slug].get("dimensions") or [1000, 1000])[0] / 1000
-        table[material] = {
-            "slug": folder.name,
-            "label": label,
-            "color": (folder / "color.txt").read_text(),
-            "repeat": round(1 / max(0.2, meters), 3),
-            "normal": (folder / "normal.webp").exists(),
-            "rough": (folder / "rough.webp").exists(),
-        }
-    for material, (name, label, meters) in STONES.items():
-        table[material] = {
-            "slug": name,
-            "label": label,
-            "color": (TEXTURES / name / "color.txt").read_text(),
-            "repeat": round(1 / meters, 3),
-            "normal": False,
-            "rough": False,
-            "roughness": 0.28,
-        }
-    (ROOT / "packages/core/src/cc0-materials.ts").write_text(
-        "// Generated by scripts/fetch-cc0-assets.py\n"
-        f"export const CC0_MATERIALS: Record<string, unknown> = {json.dumps(table, indent=2)}\n"
-    )
-    used = {}
-    for slug in list(MODELS) + sorted(wanted):
-        info = models.get(slug) or textures.get(slug)
-        used[slug] = ", ".join(info["authors"])
+
+
+def write_credits(models: dict, textures: dict, ambient: dict) -> None:
+    ph_license = "[CC0](https://polyhaven.com/license)"
+    ac_license = "[CC0](https://docs.ambientcg.com/license/)"
+    rows = []
+    for material, (slug, label, _tone, _turn) in MATERIALS.items():
+        rows.append((material, label, "Poly Haven", f"[{slug}](https://polyhaven.com/a/{slug})", ", ".join(textures[slug]["authors"]), ph_license))
+    for material, (_name, label, _meters) in STONES.items():
+        rows.append((material, label, "drawn by `scripts/fetch-cc0-assets.py`", "—", "Kitchen Studio", "own work"))
+    for material, (site, asset, label, *_rest) in EXTRA.items():
+        if site == PH:
+            rows.append((material, label, "Poly Haven", f"[{asset}](https://polyhaven.com/a/{asset})", ", ".join(textures[asset]["authors"]), ph_license))
+        else:
+            rows.append((material, label, "ambientCG", f"[{asset}](https://ambientcg.com/view?id={asset})", "ambientCG", ac_license))
     (ROOT / "CC0_ASSETS.md").write_text(
-        "# CC0 assets\n\nFrom [Poly Haven](https://polyhaven.com/license), public domain (CC0). Credit is not required;"
-        " thank you to the authors.\n\n| Asset | Authors |\n|---|---|\n"
-        + "".join(f"| [{s}](https://polyhaven.com/a/{s}) | {a} |\n" for s, a in used.items())
+        "# CC0 assets\n\n"
+        "Every model and texture here is public domain (CC0 1.0), from [Poly Haven](https://polyhaven.com/license)"
+        " and [ambientCG](https://docs.ambientcg.com/license/). Credit is not required; thank you to the authors."
+        " `scripts/fetch-cc0-assets.py` downloads them again and writes this file.\n\n"
+        f"## Materials ({len(rows)})\n\n| Material id | Name | Source | Page | Authors | License |\n|---|---|---|---|---|---|\n"
+        + "".join(f"| `{m}` | {n} | {s} | {page} | {a} | {lic} |\n" for m, n, s, page, a, lic in rows)
+        + f"\n## Models ({len(MODELS)})\n\n| Model | Authors | License |\n|---|---|---|\n"
+        + "".join(f"| [{s}](https://polyhaven.com/a/{s}) | {', '.join(models[s]['authors'])} | {ph_license} |\n" for s in MODELS)
     )
-    print(len(items), "items,", len(table), "materials")
 
 
 if __name__ == "__main__":
