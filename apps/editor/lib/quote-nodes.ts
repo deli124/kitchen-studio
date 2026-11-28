@@ -2,9 +2,10 @@ import type { SceneGraphLike, SceneNode } from '@kitchen/quote'
 
 type Nodes = SceneGraphLike['nodes']
 
-/** What the builders' work is also counted from: walls, doors, windows, ceilings, the furniture
- * that takes power or water. Read only when the quote includes that work. */
-const BUILT = new Set(['wall', 'door', 'window', 'ceiling', 'slab', 'item'])
+/** What the builders' work is also counted from: walls, doors, windows, ceilings (and the blocks a
+ * stepped one is made of), the furniture that takes power or water. Read only when the quote
+ * includes that work. */
+const BUILT = new Set(['wall', 'door', 'window', 'ceiling', 'slab', 'item', 'block'])
 
 /**
  * The nodes a quote is read from: cabinets, the rooms they are counted in, everything above them

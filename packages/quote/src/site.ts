@@ -1,3 +1,4 @@
+import { coveTag } from './ceiling-cove'
 import { type Plan, plan } from './drawings'
 import { itemKind } from './item-kinds'
 import { inPolygon } from './rooms'
@@ -50,6 +51,15 @@ export type SiteRoom = {
    * edge; the middle stays at the slab. False in a room too small for one.
    */
   border: boolean
+  /**
+   * The lowered band where there is one: how wide it is and the finished heights of the band and
+   * of the middle. A stepped ceiling drawn in the room (its band hangs under the middle, with an LED
+   * strip in its cove when `light`), or the project's border (the band at the finished height, the
+   * middle up at the slab).
+   */
+  band?: { width: number; at: number; middle: number; light: boolean }
+  /** What the ceiling is finished with, as the ceiling names it; null when nothing is chosen. */
+  ceilingFinish: string | null
   lights: Point[]
   /** The zone's id, and one stable key per light (`lights[i]` is `lightKeys[i]`) for the editor. */
   id?: string
@@ -205,6 +215,12 @@ export function sitePlan(graph: SceneGraphLike, takeoff: Takeoff, options: SiteO
       slots: (n.slots as Record<string, unknown> | undefined) ?? {},
     }))
   const ceilings = nodes.filter((n) => n.type === 'ceiling')
+  // A stepped ceiling a room has: its band's runs all say how it is made, the first one will do.
+  const coves = new Map<string, NonNullable<ReturnType<typeof coveTag>>>()
+  for (const n of nodes) {
+    const tag = coveTag(n)
+    if (tag?.part === 'band' && !coves.has(tag.zoneId)) coves.set(tag.zoneId, tag)
+  }
   const level = nodes.find((n) => n.type === 'level')
   const zones: Zone[] = nodes
     .filter((n) => n.type === 'zone' && Array.isArray(n.polygon))
@@ -280,13 +296,27 @@ export function sitePlan(graph: SceneGraphLike, takeoff: Takeoff, options: SiteO
       zone.max[1] - wallOn(1, zone.max[1], zone.min[0], zone.max[0]),
     ]
     const centre: Point = [(zone.min[0] + zone.max[0]) / 2000, (zone.min[1] + zone.max[1]) / 2000]
-    const above = ceilings.find((c) => inPolygon(centre, (c.polygon as Point[] | undefined) ?? []))
+    // The room's own ceiling, else the one over its middle (a ceiling drawn by hand).
+    const above =
+      ceilings.find((c) => c.zoneId === zone.id) ??
+      ceilings.find((c) => inPolygon(centre, (c.polygon as Point[] | undefined) ?? []))
     const height = mm(Number(above?.height ?? level?.height ?? 2.7))
     const drop = Math.max(0, Math.min(options.ceilingDrop, height - 2200))
-    const border =
-      options.border && max[0] - min[0] > BORDER_WIDTH * 3 && max[1] - min[1] > BORDER_WIDTH * 3
+    const cove = coves.get(zone.id)
+    const band = cove
+      ? {
+          width: mm(cove.width),
+          at: height - drop - mm(cove.drop),
+          middle: height - drop,
+          light: cove.light,
+        }
+      : options.border && max[0] - min[0] > BORDER_WIDTH * 3 && max[1] - min[1] > BORDER_WIDTH * 3
+        ? { width: BORDER_WIDTH, at: height - drop, middle: height, light: false }
+        : undefined
+    const border = !!band
     // With a band round the room the lights go in the middle field, clear of the band's edge.
-    const inset = border ? BORDER_WIDTH : 0
+    const inset = band?.width ?? 0
+    const ceilingFinish = (above?.slots as { surface?: unknown } | undefined)?.surface
     const side = (axis: 0 | 1, edge: number, at: number): SiteWall => {
       const other = axis === 0 ? 1 : 0
       return {
@@ -313,6 +343,8 @@ export function sitePlan(graph: SceneGraphLike, takeoff: Takeoff, options: SiteO
       height,
       finished: height - drop,
       border,
+      ...(band ? { band } : {}),
+      ceilingFinish: typeof ceilingFinish === 'string' && ceilingFinish ? ceilingFinish : null,
       lights: lightGrid(
         [min[0] + inset, min[1] + inset],
         [max[0] - inset, max[1] - inset],

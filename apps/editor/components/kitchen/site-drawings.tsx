@@ -410,6 +410,7 @@ export function CeilingPlan({ site, title }: { site: SitePlan; title: string }) 
           const d = room.max[1] - room.min[1]
           const font = Math.min(size * 0.9, w / 9)
           const { border } = room
+          const band = room.band?.width ?? BORDER_WIDTH
           const [first, second] = room.lights
           return (
             <g key={`${room.name}${room.min.join()}`}>
@@ -426,16 +427,35 @@ export function CeilingPlan({ site, title }: { site: SitePlan; title: string }) 
               />
               {border && (
                 <rect
-                  height={d - BORDER_WIDTH * 2}
+                  data-band={band}
+                  height={d - band * 2}
                   style={{
                     fill: '#fbf8f2',
                     stroke: '#8a6424',
                     strokeDasharray: '6 4',
                     strokeWidth: 1,
                   }}
-                  width={w - BORDER_WIDTH * 2}
-                  x={room.min[0] + BORDER_WIDTH}
-                  y={room.min[1] + BORDER_WIDTH}
+                  width={w - band * 2}
+                  x={room.min[0] + band}
+                  y={room.min[1] + band}
+                />
+              )}
+              {room.band?.light && (
+                // The strip in the cove, just inside the band's edge.
+                <rect
+                  height={d - band * 2 - 60}
+                  style={{ fill: 'none', stroke: '#d89a2b', strokeWidth: 1.4 }}
+                  width={w - band * 2 - 60}
+                  x={room.min[0] + band + 30}
+                  y={room.min[1] + band + 30}
+                />
+              )}
+              {room.band && (
+                <Dimension
+                  at={room.min[1] + d / 2}
+                  from={room.min[0]}
+                  size={Math.min(size * 0.8, band / 4)}
+                  to={room.min[0] + band}
                 />
               )}
               {room.lights.map(([x, y]) => (
@@ -487,8 +507,11 @@ export function CeilingPlan({ site, title }: { site: SitePlan; title: string }) 
                 x={room.min[0] + w / 2}
                 y={room.max[1] - font * 0.5}
               >
-                {border
-                  ? t('siteBand', { n: Math.round(room.finished), m: Math.round(room.height) })
+                {room.band
+                  ? t(room.band.light ? 'siteCove' : 'siteBand', {
+                      n: Math.round(room.band.at),
+                      m: Math.round(room.band.middle),
+                    })
                   : t('siteFinished', { n: Math.round(room.finished) })}
               </text>
             </g>

@@ -43,7 +43,10 @@ const SAMPLE_WORKS = {
   wallPaint: 4_500,
   wallTile: 9_500,
   ceiling: 5_500,
+  ceilingStretch: 4_500,
+  ceilingWood: 14_000,
   ceilingBand: 6_000,
+  ceilingLed: 3_500,
   electricPoint: 4_500,
   light: 2_500,
   cable15: 900,
@@ -148,7 +151,12 @@ export const PriceBookSchema = z.object({
       wallPaint: money.default(4_500),
       wallTile: money.default(9_500),
       ceiling: money.default(5_500),
+      /** A stretch ceiling's film, fixed; and wood panels on battens. */
+      ceilingStretch: money.default(4_500),
+      ceilingWood: money.default(14_000),
       ceilingBand: money.default(6_000),
+      /** The LED strip in a stepped ceiling's cove, with its driver, by the metre. */
+      ceilingLed: money.default(3_500),
       electricPoint: money.default(4_500),
       light: money.default(2_500),
       /** Cable by the metre with its conduit, laid: 3×1.5, 3×2.5 and 3×6 mm². */

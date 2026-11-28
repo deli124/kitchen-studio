@@ -8,7 +8,10 @@ export const WORK_KEYS = [
   'wallPaint',
   'wallTile',
   'ceiling',
+  'ceilingStretch',
+  'ceilingWood',
   'ceilingBand',
+  'ceilingLed',
   'electricPoint',
   'light',
   'cable15',
@@ -33,7 +36,10 @@ export const WORK_UNITS: Record<WorkKey, 'm2' | 'm' | 'pcs'> = {
   wallPaint: 'm2',
   wallTile: 'm2',
   ceiling: 'm2',
+  ceilingStretch: 'm2',
+  ceilingWood: 'm2',
   ceilingBand: 'm',
+  ceilingLed: 'm',
   electricPoint: 'pcs',
   light: 'pcs',
   cable15: 'm',
@@ -68,3 +74,16 @@ export type SurfacePrice = {
 /** Tile, stone or concrete underfoot: a wet room's floor, and its walls are tiled too. */
 export const isTileFinish = (finish: string | null) =>
   !!finish && /flooring-|tile|ceramic|stone|marble|granite|terrazzo|concrete/i.test(finish)
+
+/**
+ * The work a ceiling's finish takes: a stretch film, wood panels, or (anything else, or nothing
+ * chosen) gypsum board or the slab filled and painted.
+ */
+export const ceilingWork = (finish: string | null): 'ceiling' | 'ceilingStretch' | 'ceilingWood' =>
+  !finish
+    ? 'ceiling'
+    : /stretch/.test(finish)
+      ? 'ceilingStretch'
+      : /(^|:)wood-/.test(finish)
+        ? 'ceilingWood'
+        : 'ceiling'

@@ -2,7 +2,14 @@ import { plumbingPlan } from './plumbing'
 import { BORDER_WIDTH, type SitePlan } from './site'
 import { floorTilings, type TilingOptions } from './tiling'
 import { wiringPlan } from './wiring'
-import { isTileFinish, type SurfacePrice, WORK_KEYS, WORK_UNITS, type WorkKey } from './work-keys'
+import {
+  ceilingWork,
+  isTileFinish,
+  type SurfacePrice,
+  WORK_KEYS,
+  WORK_UNITS,
+  type WorkKey,
+} from './work-keys'
 
 export * from './work-keys'
 
@@ -101,8 +108,13 @@ export function renovation(
     const w = (room.max[0] - room.min[0]) / 1000
     const d = (room.max[1] - room.min[1]) / 1000
     if (w <= 0 || d <= 0) continue
-    qty.ceiling += room.area
-    if (room.border) qty.ceilingBand += Math.max(0, 2 * (w + d) - (4 * BORDER_WIDTH) / 1000)
+    qty[ceilingWork(room.ceilingFinish)] += room.area
+    if (room.border) {
+      // The band measured along its middle; the strip along its inner edge, where the step is.
+      const band = (room.band?.width ?? BORDER_WIDTH) / 1000
+      qty.ceilingBand += Math.max(0, 2 * (w + d) - 4 * band)
+      if (room.band?.light) qty.ceilingLed += Math.max(0, 2 * (w + d) - 8 * band)
+    }
   }
   qty.electricPoint =
     site.counts.socket + site.counts.socketDouble + site.counts.power + site.counts.switch

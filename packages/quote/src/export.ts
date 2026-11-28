@@ -173,19 +173,20 @@ export function siteDxf(
     rect('ROOM', x0, y0, x1 - x0, y1 - y0)
     const [cx, cy] = [(x0 + x1) / 2, (y0 + y1) / 2]
     text(cx - 300, cy + 60, 90, `R${i + 1} ${Math.round(x1 - x0)}x${Math.round(y1 - y0)}`)
-    text(cx - 300, cy - 80, 70, `${room.area} m2  H=${Math.round(room.finished)}`)
+    text(
+      cx - 300,
+      cy - 80,
+      70,
+      `${room.area} m2  H=${Math.round(room.band ? room.band.at : room.finished)}`,
+    )
     // The room's two sizes as dimension lines just inside its walls.
     line('DIMENSION', x0, y0 + 150, x1, y0 + 150)
     line('DIMENSION', x0 + 150, y0, x0 + 150, y1)
     if (room.border) {
-      rect(
-        'CEILING',
-        x0 + BORDER_WIDTH,
-        y0 + BORDER_WIDTH,
-        x1 - x0 - BORDER_WIDTH * 2,
-        y1 - y0 - BORDER_WIDTH * 2,
-      )
-      text(cx - 300, cy - 200, 70, `H=${Math.round(room.height)}`)
+      const band = room.band?.width ?? BORDER_WIDTH
+      rect('CEILING', x0 + band, y0 + band, x1 - x0 - band * 2, y1 - y0 - band * 2)
+      text(cx - 300, cy - 200, 70, `H=${Math.round(room.band?.middle ?? room.height)}`)
+      if (room.band?.light) text(cx - 300, cy - 320, 60, 'LED')
     }
     for (const light of room.lights) {
       const [lx, ly] = at(light)
