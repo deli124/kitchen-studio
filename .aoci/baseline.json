@@ -1,7 +1,7 @@
 {
   "version": 1,
   "created_at": "2026-11-26T01:53:58Z",
-  "updated_at": "2026-11-28T18:53:06Z",
+  "updated_at": "2026-11-28T19:12:02Z",
   "files": {
     ".claude/settings.json": {
       "role": "index",
@@ -119,9 +119,9 @@
     },
     "HANDOFF.md": {
       "role": "index",
-      "sha256": "53530cd2124fab38d114e4354f0f644ec88343dad730a704bc32fc862b75117c",
-      "size": 119161,
-      "normalized_sha256": "53530cd2124fab38d114e4354f0f644ec88343dad730a704bc32fc862b75117c"
+      "sha256": "525691b6f21e0e34c42b5f9fd021afd2c9a9109a9a023c45550028586302448f",
+      "size": 119816,
+      "normalized_sha256": "525691b6f21e0e34c42b5f9fd021afd2c9a9109a9a023c45550028586302448f"
     },
     "LICENSE": {
       "role": "index",
@@ -173,9 +173,9 @@
     },
     "aoci.code.txt": {
       "role": "index",
-      "sha256": "ee3caac95e3825b5553ca567f8b73e6ae5e3e7b09ad35e6a5265eee20d23776c",
-      "size": 178074,
-      "normalized_sha256": "ee3caac95e3825b5553ca567f8b73e6ae5e3e7b09ad35e6a5265eee20d23776c"
+      "sha256": "138fdbae6027079c2a5f57a155e3000e7418b6ea18e97bd27a5785ed7dcd5326",
+      "size": 178089,
+      "normalized_sha256": "138fdbae6027079c2a5f57a155e3000e7418b6ea18e97bd27a5785ed7dcd5326"
     },
     "aoci.meta.txt": {
       "role": "index",
