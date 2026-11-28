@@ -1845,7 +1845,11 @@ export const scenarios = {
     await page.goto(base, { waitUntil: 'networkidle' })
     check('a visitor with no account stays at / and sees the public page', new URL(page.url()).pathname === '/' && (await page.locator('[data-testid=landing-hero]').count()) === 1, page.url())
     check('in Russian, the browser\'s language', (await page.locator('h1').innerText()).startsWith('Программа для салонов'))
-    check('the trial says how many days, from the code', (await page.locator('[data-testid=landing-trial-days]').innerText()).includes('30 дней'))
+    const free = await page.locator('[data-testid=landing-free]').innerText()
+    check('it says shops and designers use it free, and what is free', /бесплатно/.test(free) && /проектирование/.test(free) && /заказы поставщикам/.test(free), free)
+    const words = await page.locator('body').innerText()
+    check('and promises no trial with days, and nothing free "for ever"', !/пробн|30 дней|навсегда/i.test(words), words.match(/.{30}(пробн|30 дней|навсегда).{20}/i)?.[0])
+    check('the main button asks to be connected, not to try', (await page.locator('[data-testid=landing-hero] a[href="#trial"]').innerText()) === 'Подключиться бесплатно')
     const meta = await page.evaluate(() => ({
       title: document.title,
       description: document.querySelector('meta[name=description]')?.content ?? '',
@@ -1913,6 +1917,7 @@ export const scenarios = {
     const owner = await person(browser, { locale: 'ru-RU' })
     await acceptInvite(owner.page, `${base}${new URL(link).pathname}`, 'Айгерим')
     check('the new owner lands on the desk of the new shop', new URL(owner.page.url()).pathname === '/' && (await owner.page.locator('[data-testid=quick-start]').count()) === 1, owner.page.url())
+    check('with no end date and no notice about one', (await owner.page.locator('[data-testid=trial-notice]').count()) === 0)
     await desk.page.reload({ waitUntil: 'networkidle' })
     check('the request now says the shop is open', (await desk.page.locator(`[data-trial="${name}"]`).getAttribute('data-status')) === 'invited')
     const listed = (await desk.page.locator('body').innerText()).split(name).length - 1

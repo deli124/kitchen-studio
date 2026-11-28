@@ -6,12 +6,14 @@ import {
   addMember,
   createShop,
   extendTrial,
+  limitShop,
   normalizeLogin,
   readAccounts,
   renameShop,
   requestSession,
   resetMember,
   setShopSuspended,
+  unlimitShop,
 } from '@/lib/accounts'
 import { auditFor } from '@/lib/audit'
 import { resolvePublicUrl } from '@/lib/public-url'
@@ -31,6 +33,8 @@ const Body = z.discriminatedUnion('action', [
   z.object({ action: z.literal('suspend'), shopId }),
   z.object({ action: z.literal('resume'), shopId }),
   z.object({ action: z.literal('extend'), shopId }),
+  z.object({ action: z.literal('limit'), shopId }),
+  z.object({ action: z.literal('unlimit'), shopId }),
 ])
 
 /** The platform administrator opens and closes shops. Nothing here reads a shop's data. */
@@ -74,6 +78,14 @@ export async function POST(request: Request) {
     if (ends === 'unlimited') return NextResponse.json({ error: 'unlimited' }, { status: 400 })
     return NextResponse.json({ ok: true, trialEndsAt: ends })
   }
+  if (body.action === 'limit') {
+    const ends = limitShop(body.shopId)
+    if (ends === 'missing') return missing()
+    if (ends === 'limited') return NextResponse.json({ error: 'limited' }, { status: 400 })
+    return NextResponse.json({ ok: true, trialEndsAt: ends })
+  }
+  if (body.action === 'unlimit')
+    return unlimitShop(body.shopId) ? NextResponse.json({ ok: true }) : missing()
   if (body.action === 'rename')
     return renameShop(body.shopId, body.name) ? NextResponse.json({ ok: true }) : missing()
   if (body.action === 'reset') {

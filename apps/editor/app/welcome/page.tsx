@@ -4,7 +4,6 @@ import Link from 'next/link'
 import { AppShell, PascalMark, PRIMARY_PILL, SECONDARY_PILL } from '@/components/app-shell'
 import { LangPicker } from '@/components/kitchen/lang'
 import { TrialForm } from '@/components/landing/trial-form'
-import { TRIAL_DAYS } from '@/lib/accounts'
 import { serverT } from '@/lib/kitchen-server-lang'
 import { resolvePublicUrl } from '@/lib/public-url'
 import { whatsappOf } from '@/lib/trials'
@@ -44,7 +43,7 @@ export default async function WelcomePage() {
   const whatsapp = whatsappOf(process.env.KS_WHATSAPP ?? '')
   const ask = whatsapp ? `${whatsapp}?text=${encodeURIComponent(t('l_waText'))}` : null
   const doors = [
-    { id: 'shop', title: 'l_doorShop', text: 'l_doorShopText', href: '#trial', cta: 'l_ctaTrial' },
+    { id: 'shop', title: 'l_doorShop', text: 'l_doorShopText', href: '#trial', cta: 'l_cta' },
     {
       id: 'supplier',
       title: 'l_doorSupplier',
@@ -81,12 +80,12 @@ export default async function WelcomePage() {
         <section className="flex max-w-3xl flex-col gap-5" data-testid="landing-hero">
           <h1 className="font-semibold text-3xl leading-tight sm:text-4xl">{t('l_headline')}</h1>
           <p className="text-lg text-muted-foreground">{t('l_lead')}</p>
-          <p className="font-medium text-emerald-300" data-testid="landing-trial-days">
-            {t('l_trialFree', { n: TRIAL_DAYS })}
+          <p className="font-medium text-emerald-300" data-testid="landing-free">
+            {t('l_free')}
           </p>
           <div className="flex flex-wrap gap-3">
             <a className={`${PRIMARY_PILL} h-11 px-5 text-base`} href="#trial">
-              {t('l_ctaTrial')}
+              {t('l_cta')}
             </a>
             {ask && (
               <a
@@ -142,7 +141,7 @@ export default async function WelcomePage() {
           id="trial"
         >
           <h2 className="font-semibold text-xl">{t('l_formTitle')}</h2>
-          <p className="text-muted-foreground text-sm">{t('l_formLead', { n: TRIAL_DAYS })}</p>
+          <p className="text-muted-foreground text-sm">{t('l_formLead')}</p>
           <TrialForm />
         </section>
       </main>

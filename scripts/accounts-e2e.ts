@@ -1201,10 +1201,36 @@ try {
   const trialOf = (shopId: string) => readAccounts().shops.find((s) => s.id === shopId)?.trialEndsAt
   const DAY = 24 * 60 * 60 * 1000
   const endsIn = (shopId: string) => (new Date(trialOf(shopId) ?? 0).getTime() - Date.now()) / DAY
+  // Shops are free: a new one has no end, and no notice about one.
   check(
-    'a new shop has thirty days',
-    endsIn(shopCId) > 29.9 && endsIn(shopCId) <= 30,
+    'a new shop has no end date',
+    trialOf(shopCId) === undefined &&
+      !/data-testid="trial-notice"/.test(await (await call(ownerC2, 'GET', '/')).text()),
     trialOf(shopCId),
+  )
+  for (const [name, who, status] of [
+    ['its owner', ownerC2, 403],
+    ['another shop', ownerA, 403],
+    ['a stranger', NOBODY, 401],
+  ] as const)
+    check(
+      `${name} cannot set an end on it`,
+      (await call(who, 'POST', '/api/admin', { action: 'limit', shopId: shopCId })).status ===
+        status && trialOf(shopCId) === undefined,
+    )
+  check(
+    'the administrator is offered to set one',
+    /data-testid="limit-trial"/.test(await (await call(admin, 'GET', '/admin')).text()),
+  )
+  const limited = await call(admin, 'POST', '/api/admin', { action: 'limit', shopId: shopCId })
+  check(
+    'the administrator sets an end thirty days from today, by hand',
+    limited.status === 200 && endsIn(shopCId) > 29.9 && endsIn(shopCId) <= 30,
+    trialOf(shopCId),
+  )
+  check(
+    'once there it is extended, not set again',
+    (await call(admin, 'POST', '/api/admin', { action: 'limit', shopId: shopCId })).status === 400,
   )
   const cMade = await call(ownerC2, 'POST', '/api/scenes', { name: 'Kitchen of C', graph })
   const cId = ((await cMade.json()) as { id: string }).id
@@ -1295,6 +1321,23 @@ try {
     'and the shop works again at once',
     (await call(ownerC2, 'PATCH', `/api/scenes/${cId}`, { name: 'Kitchen of C again' })).status ===
       200 && !/data-testid="trial-notice"/.test(await (await call(ownerC2, 'GET', '/')).text()),
+  )
+  for (const [name, who, status] of [
+    ['its owner', ownerC2, 403],
+    ['its staff', staffC, 403],
+    ['a stranger', NOBODY, 401],
+  ] as const)
+    check(
+      `${name} cannot take the end off`,
+      (await call(who, 'POST', '/api/admin', { action: 'unlimit', shopId: shopCId })).status ===
+        status && trialOf(shopCId) !== undefined,
+    )
+  const unlimited = await call(admin, 'POST', '/api/admin', { action: 'unlimit', shopId: shopCId })
+  check(
+    'the administrator takes the end off, and the notice goes with it',
+    unlimited.status === 200 &&
+      trialOf(shopCId) === undefined &&
+      !/data-testid="trial-notice"/.test(await (await call(ownerC2, 'GET', '/')).text()),
   )
   check(
     'no shop to extend',
@@ -2693,9 +2736,9 @@ try {
   const trialOwner: Who = { cookie: trialJoined.headers.get('set-cookie')?.split(';')[0] ?? '' }
   const trialShop = readAccounts().shops.find((s) => s.id === trialInvite.shopId)
   check(
-    'the person sets a password and owns a shop on trial, of the name asked for',
+    'the person sets a password and owns a shop of the name asked for, free with no end date',
     trialShop?.name === 'Trial Studio' &&
-      !!trialShop.trialEndsAt &&
+      trialShop.trialEndsAt === undefined &&
       (trialShop.kind ?? 'shop') === 'shop' &&
       readAccounts().users.some(
         (u) => u.email === '77012223344' && u.role === 'owner' && u.shopId === trialInvite.shopId,

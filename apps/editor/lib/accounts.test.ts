@@ -14,6 +14,7 @@ import {
   findInvite,
   INVITE_MS,
   issueSession,
+  limitShop,
   normalizeLogin,
   passwordProblem,
   readAccounts,
@@ -27,6 +28,7 @@ import {
   TRIAL_DAYS,
   trialEnded,
   type User,
+  unlimitShop,
 } from './accounts'
 
 let dir: string
@@ -234,16 +236,38 @@ describe('trials', () => {
   const DAY = 24 * 60 * 60 * 1000
   const now = Date.UTC(2026, 10, 27)
 
-  test('a new shop has thirty days; a crew or a supplier has no trial', () => {
-    const shop = createShop('A', now)
+  test('a new shop is free with no end; one may still be given an end when asked', () => {
+    expect(createShop('A', now).trialEndsAt).toBeUndefined()
+    expect(trialEnded(createShop('B', now), now + 10_000 * DAY)).toBe(false)
+    const shop = createShop('C', now, 'shop', TRIAL_DAYS)
     expect(new Date(shop.trialEndsAt!).getTime()).toBe(now + TRIAL_DAYS * DAY)
     expect(trialEnded(shop, now + TRIAL_DAYS * DAY - 1)).toBe(false)
     expect(trialEnded(shop, now + TRIAL_DAYS * DAY)).toBe(true)
-    expect(createShop('Crew', now, 'crew').trialEndsAt).toBeUndefined()
+    expect(createShop('Crew', now, 'crew', TRIAL_DAYS).trialEndsAt).toBeUndefined()
+  })
+
+  test('the administrator sets an end on a shop with none, and takes it off again', () => {
+    const shop = createShop('A', now)
+    expect(limitShop(shop.id, now)).toBe(new Date(now + TRIAL_DAYS * DAY).toISOString())
+    // An end already there is extended, not set again.
+    expect(limitShop(shop.id, now)).toBe('limited')
+    const owner = join_(shop.id, 'o@a.kz')
+    const later = now + 31 * DAY
+    expect(
+      readOnly({ user: owner, shop: readAccounts().shops.find((s) => s.id === shop.id)! }, later),
+    ).toBe(true)
+    expect(unlimitShop(shop.id)).toBe(true)
+    const freed = readAccounts().shops.find((s) => s.id === shop.id)!
+    expect(freed.trialEndsAt).toBeUndefined()
+    expect(readOnly({ user: owner, shop: freed }, later)).toBe(false)
+    const crew = createShop('Crew', now, 'crew')
+    expect(limitShop(crew.id, now)).toBe('missing')
+    expect(unlimitShop(crew.id)).toBe(false)
+    expect(limitShop('nosuchshop00', now)).toBe('missing')
   })
 
   test('a shop from before trials never ends', () => {
-    const shop = createShop('Old', now)
+    const shop = createShop('Old', now, 'shop', TRIAL_DAYS)
     changeAccounts((accounts) => {
       delete accounts.shops.find((s) => s.id === shop.id)!.trialEndsAt
     })
@@ -253,7 +277,7 @@ describe('trials', () => {
   })
 
   test('extending counts from the end, or from today once it has passed', () => {
-    const shop = createShop('A', now)
+    const shop = createShop('A', now, 'shop', TRIAL_DAYS)
     expect(extendTrial(shop.id, now)).toBe(new Date(now + 60 * DAY).toISOString())
     const late = now + 100 * DAY
     expect(extendTrial(shop.id, late)).toBe(new Date(late + 30 * DAY).toISOString())
@@ -261,7 +285,7 @@ describe('trials', () => {
   })
 
   test('only the people of a shop whose trial is over are held to looking', () => {
-    const shop = createShop('A', now - 40 * DAY)
+    const shop = createShop('A', now - 40 * DAY, 'shop', TRIAL_DAYS)
     const owner = join_(shop.id, 'o@a.kz')
     const stored = readAccounts().shops.find((s) => s.id === shop.id)!
     expect(readOnly({ user: owner, shop: stored }, now)).toBe(true)

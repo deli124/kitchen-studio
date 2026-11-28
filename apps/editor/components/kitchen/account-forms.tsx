@@ -597,6 +597,26 @@ export function AdminPanel({ shops }: { shops: ShopRow[] }) {
                   {t('b_extend30')}
                 </button>
               )}
+              {!shop.mine && shop.trial && (
+                <button
+                  className={SECONDARY_PILL}
+                  data-testid="unlimit-trial"
+                  onClick={() => void act({ action: 'unlimit', shopId: shop.id })}
+                  type="button"
+                >
+                  {t('b_unlimit')}
+                </button>
+              )}
+              {!shop.mine && !shop.trial && (
+                <button
+                  className={SECONDARY_PILL}
+                  data-testid="limit-trial"
+                  onClick={() => void act({ action: 'limit', shopId: shop.id })}
+                  type="button"
+                >
+                  {t('b_limit30')}
+                </button>
+              )}
               {!shop.mine && (
                 <button
                   className={SECONDARY_PILL}

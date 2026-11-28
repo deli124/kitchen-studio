@@ -420,7 +420,16 @@ function ensureAdminShop(accounts: Accounts, user: User) {
   user.shopId = shop.id
 }
 
-export function createShop(name: string, now = Date.now(), kind: ShopKind = 'shop'): Shop {
+/**
+ * A new account. Shops and designers use the app free of charge, so a shop has no end date unless
+ * one is asked for (`trialDays`); crews and suppliers never have one.
+ */
+export function createShop(
+  name: string,
+  now = Date.now(),
+  kind: ShopKind = 'shop',
+  trialDays?: number,
+): Shop {
   return changeAccounts((accounts) => {
     const shop: Shop = {
       id: newId(),
@@ -428,7 +437,9 @@ export function createShop(name: string, now = Date.now(), kind: ShopKind = 'sho
       createdAt: new Date(now).toISOString(),
       suspended: false,
       ...(kind === 'shop'
-        ? { trialEndsAt: new Date(now + TRIAL_DAYS * DAY_MS).toISOString() }
+        ? trialDays
+          ? { trialEndsAt: new Date(now + trialDays * DAY_MS).toISOString() }
+          : {}
         : { kind }),
     }
     accounts.shops.push(shop)
@@ -452,6 +463,33 @@ export function extendTrial(
     const from = Math.max(now, new Date(shop.trialEndsAt).getTime())
     shop.trialEndsAt = new Date(from + days * DAY_MS).toISOString()
     return shop.trialEndsAt
+  })
+}
+
+/**
+ * An end date set by hand on a shop that has none: `days` from today. The administrator's way to
+ * limit one shop; nothing sets it by itself any more.
+ */
+export function limitShop(
+  shopId: string,
+  now = Date.now(),
+  days = TRIAL_DAYS,
+): string | 'missing' | 'limited' {
+  return changeAccounts((accounts) => {
+    const shop = accounts.shops.find((s) => s.id === shopId && kindOf(s) === 'shop')
+    if (!shop) return 'missing'
+    if (shop.trialEndsAt) return 'limited'
+    shop.trialEndsAt = new Date(now + days * DAY_MS).toISOString()
+    return shop.trialEndsAt
+  })
+}
+
+/** The end date taken off: the shop works on with no end, its people can change things again. */
+export function unlimitShop(shopId: string): boolean {
+  return changeAccounts((accounts) => {
+    const shop = accounts.shops.find((s) => s.id === shopId && kindOf(s) === 'shop')
+    if (shop) delete shop.trialEndsAt
+    return !!shop
   })
 }
 
