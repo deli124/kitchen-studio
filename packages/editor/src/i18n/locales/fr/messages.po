@@ -10790,6 +10790,20 @@ msgstr "Écart de {distance}"
 msgid "editor.openWallEnds.join"
 msgstr "Raccorder les murs"
 
+# English: "Join all"
+# Review: required
+#: packages/editor/src/components/editor/open-wall-ends-hint.tsx
+#, fuzzy
+msgid "editor.openWallEnds.joinAll"
+msgstr "Tout joindre"
+
+# English: "None of these closes a room on its own: use Show"
+# Review: required
+#: packages/editor/src/components/editor/open-wall-ends-hint.tsx
+#, fuzzy
+msgid "editor.openWallEnds.joinAllNone"
+msgstr "Aucune ne ferme une pièce à elle seule : utilisez Afficher"
+
 # Source-Hash: f2a43dfecfce3db5
 # Review: required
 # AI-Provider: claude-code

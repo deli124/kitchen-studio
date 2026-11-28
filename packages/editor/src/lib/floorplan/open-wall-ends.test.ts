@@ -1,6 +1,10 @@
 import { afterAll, describe, expect, test } from 'bun:test'
 import {
+  type AnyNode,
+  type AnyNodeId,
+  BuildingNode,
   findOpenWallEnds,
+  initSpaceDetectionSync,
   LevelNode,
   type OpenWallEnd,
   planJoinOpenWallEnd,
@@ -14,6 +18,7 @@ import { registerBundledLocales } from '../../i18n/locales'
 import {
   collapseMutualOpenWallEnds,
   formatOpenWallEndDistance,
+  joinAllOpenWallEnds,
   joinOpenWallEnd,
   openWallEndLabel,
   openWallEndsSummary,
@@ -299,5 +304,97 @@ describe('in the languages of the shops', () => {
     expect(say('kk')[0]).toBe('12 қабырға ұшы қосылмаған — бөлмелер тұйықталмайды')
     expect(say('zh-CN')).toEqual(['12 个墙头没接上，房间围不起来', '平行，相距 18 厘米', '显示'])
     expect(say('en')[0]).toBe("12 wall ends aren't joined — rooms can't close")
+  })
+})
+
+describe('Join all', () => {
+  const LEVEL = 'level_join_all' as AnyNodeId
+  const BUILDING = 'building_join_all' as AnyNodeId
+  /** A level with these walls, and the rooms found as the walls change, as in the editor. */
+  function scene(walls: [number, number, number, number][]) {
+    const nodes: Record<string, AnyNode> = {
+      [BUILDING]: BuildingNode.parse({ id: BUILDING, children: [LEVEL] }) as AnyNode,
+      [LEVEL]: LevelNode.parse({
+        id: LEVEL,
+        parentId: BUILDING,
+        children: [],
+        level: 0,
+      }) as AnyNode,
+    }
+    useScene.setState({ nodes, rootNodeIds: [BUILDING], readOnly: false } as never)
+    useScene.temporal.getState().resume()
+    useScene.temporal.getState().clear()
+    const spaces = { spaces: {} as Record<string, unknown> }
+    const stop = initSpaceDetectionSync(useScene, {
+      getState: () => ({
+        ...spaces,
+        setSpaces: (next: Record<string, unknown>) => (spaces.spaces = next),
+      }),
+    } as never)
+    useScene.getState().createNodes(
+      walls.map(([x0, z0, x1, z1], i) => ({
+        node: WallNode.parse({
+          id: `wall_all_${i}`,
+          start: [x0, z0],
+          end: [x1, z1],
+          thickness: 0.1,
+        }) as AnyNode,
+        parentId: LEVEL,
+      })),
+    )
+    useScene.temporal.getState().clear()
+    return stop
+  }
+  const rooms = () =>
+    Object.values(useScene.getState().nodes).filter(
+      (n) => n.type === 'zone' && n.parentId === LEVEL,
+    ).length
+
+  test('closes a room a near miss leaves open, in one undo step', () => {
+    const before = useScene.getState()
+    const history = useScene.temporal.getState()
+    // A 4 × 3 m room whose last wall stops 30 cm short of the corner.
+    const stop = scene([
+      [0, 0, 4, 0],
+      [4, 0, 4, 3],
+      [4, 3, 0, 3],
+      [0, 3, 0, 0.3],
+    ])
+    try {
+      expect(rooms()).toBe(0)
+      expect(joinAllOpenWallEnds(LEVEL)).toBe(1)
+      expect(rooms()).toBe(1)
+      expect(useScene.temporal.getState().pastStates).toHaveLength(1)
+      useScene.temporal.getState().undo()
+      expect(rooms()).toBe(0)
+      expect(useScene.getState().nodes['wall_all_3' as AnyNodeId]).toMatchObject({ end: [0, 0.3] })
+    } finally {
+      stop?.()
+      useScene.setState(before)
+      useScene.temporal.setState(history)
+    }
+  })
+
+  test('leaves alone what closes no room, and says so by joining nothing', () => {
+    const before = useScene.getState()
+    const history = useScene.temporal.getState()
+    // Two loose walls, the end of one 30 cm short of the other: joined, they still close nothing.
+    const stop = scene([
+      [0, 0, 3, 0],
+      [3.3, -1, 3.3, 1],
+    ])
+    try {
+      const walls = JSON.stringify(
+        Object.values(useScene.getState().nodes).filter((n) => n.type === 'wall'),
+      )
+      expect(joinAllOpenWallEnds(LEVEL)).toBe(0)
+      expect(
+        JSON.stringify(Object.values(useScene.getState().nodes).filter((n) => n.type === 'wall')),
+      ).toBe(walls)
+    } finally {
+      stop?.()
+      useScene.setState(before)
+      useScene.temporal.setState(history)
+    }
   })
 })

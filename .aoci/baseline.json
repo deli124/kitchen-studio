@@ -1,7 +1,7 @@
 {
   "version": 1,
   "created_at": "2026-11-26T01:53:58Z",
-  "updated_at": "2026-11-28T19:12:02Z",
+  "updated_at": "2026-11-28T19:24:29Z",
   "files": {
     ".claude/settings.json": {
       "role": "index",
@@ -119,9 +119,9 @@
     },
     "HANDOFF.md": {
       "role": "index",
-      "sha256": "525691b6f21e0e34c42b5f9fd021afd2c9a9109a9a023c45550028586302448f",
-      "size": 119816,
-      "normalized_sha256": "525691b6f21e0e34c42b5f9fd021afd2c9a9109a9a023c45550028586302448f"
+      "sha256": "a15e8f8971bbb5dd20a6b9a64f0f68461c2660829682ff59531edb39f2ba3943",
+      "size": 121893,
+      "normalized_sha256": "a15e8f8971bbb5dd20a6b9a64f0f68461c2660829682ff59531edb39f2ba3943"
     },
     "LICENSE": {
       "role": "index",
@@ -131,9 +131,9 @@
     },
     "README-KITCHEN.md": {
       "role": "index",
-      "sha256": "f677a039b10c0f524e6b890ce1e74822515cc3ba8d44360c07fe0966a593c650",
-      "size": 67362,
-      "normalized_sha256": "f677a039b10c0f524e6b890ce1e74822515cc3ba8d44360c07fe0966a593c650"
+      "sha256": "9938caf5f0daa96ec01017a02d13c9486f1f0b53608d7d46a92d939b3b0a08e4",
+      "size": 67838,
+      "normalized_sha256": "9938caf5f0daa96ec01017a02d13c9486f1f0b53608d7d46a92d939b3b0a08e4"
     },
     "README.md": {
       "role": "index",
@@ -173,9 +173,9 @@
     },
     "aoci.code.txt": {
       "role": "index",
-      "sha256": "138fdbae6027079c2a5f57a155e3000e7418b6ea18e97bd27a5785ed7dcd5326",
-      "size": 178089,
-      "normalized_sha256": "138fdbae6027079c2a5f57a155e3000e7418b6ea18e97bd27a5785ed7dcd5326"
+      "sha256": "4db550988292bab35f23064f3d438cb081d823ed15e8bb29915213a0154af94c",
+      "size": 178203,
+      "normalized_sha256": "4db550988292bab35f23064f3d438cb081d823ed15e8bb29915213a0154af94c"
     },
     "aoci.meta.txt": {
       "role": "index",
@@ -3031,9 +3031,9 @@
     },
     "scripts/wall-ends.ts": {
       "role": "index",
-      "sha256": "74907a112f9b11252721e2cafa7cad9dd76025841c6c846ce469cc1d1781a75f",
-      "size": 11958,
-      "normalized_sha256": "74907a112f9b11252721e2cafa7cad9dd76025841c6c846ce469cc1d1781a75f"
+      "sha256": "34f2ee394a5d2254a34e7cdd44244e0b7f306db024c5d1467165dc63ebc82549",
+      "size": 12906,
+      "normalized_sha256": "34f2ee394a5d2254a34e7cdd44244e0b7f306db024c5d1467165dc63ebc82549"
     },
     "server.json": {
       "role": "index",

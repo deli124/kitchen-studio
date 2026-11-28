@@ -4346,6 +4346,14 @@ msgstr "{distance} gap"
 msgid "editor.openWallEnds.join"
 msgstr "Join walls"
 
+#: packages/editor/src/components/editor/open-wall-ends-hint.tsx
+msgid "editor.openWallEnds.joinAll"
+msgstr "Join all"
+
+#: packages/editor/src/components/editor/open-wall-ends-hint.tsx
+msgid "editor.openWallEnds.joinAllNone"
+msgstr "None of these closes a room on its own: use Show"
+
 #: packages/editor/src/components/editor-2d/floorplan-open-wall-ends-layer.tsx
 #: packages/editor/src/components/editor/open-wall-ends-3d-layer.tsx
 msgid "editor.openWallEnds.marker"

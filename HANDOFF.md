@@ -6,6 +6,18 @@ Kitchen Studio：给哈萨克斯坦/中亚定制家具店用的设计 + 报价�
 
 ## 现在的状态
 
+### 照着户型图画的准确率第二轮（2026-11-29，第四十七轮，攒批中：每项只跑快检和基准脚本）
+
+明天（11-30）开始推广，这是别人第一眼会试的功能。改前基线（`scripts/benchmark.sh` + `scripts/wall-ends.ts bench`，48 套开发商图，应用的读法和尺寸）：
+标红 446（缺口 110、重叠 92、平行 213、未接 31；重跑差 1% 左右，同一次导出是 449），全程不用人工 26/48（54%），房间数和参考一致 30/48。
+
+**第 2 项 兜底："全部接上"**：上游提示条 `open-wall-ends-hint.tsx` 原来只有"显示"（一个个接）。加了"全部接上"（`joinAllOpenWallEnds`，`open-wall-ends.ts`）：
+只接缺口或越过、离编辑器建议接的点 ≤ 0.6 m 的墙头，按近到远一个个试，接上后房间数增加且新房间都 ≥ 1.5 m² 才留下，不然当场退回（整个过程是一个撤销步骤）。
+编辑器的房间检测是同步的，所以能当场判断。基准上按一下：标红 449 → 433、房间 +16；剩下的大头是家具线和字，接上也围不出房间，这一步不碰它们。
+新文案 `editor.openWallEnds.joinAll`、`joinAllNone`：中法西日写进 PO（待审草稿），俄哈写进 `i18n/kitchen/ru-kk.tsv`，然后 `i18n:compile` 和 `compile-kitchen-locales.ts`。
+`scripts/wall-ends.ts` 加了 `WALL_ENDS_JOIN=safe`（按一下"全部接上"再数）和 `WALL_ENDS_DUMP_DIR`（每套的墙、房间、标红墙头和比例，画叠图分类用，只放临时目录）。
+测试：`open-wall-ends.test.ts` 两项（缺 30 cm 的房间一键闭合、一次撤销还原；两道围不出房间的散墙不接）。改了上游一处（提示条和墙头工具），上游文件表已记。
+
 ### 落地页第二轮和灯槽的光（2026-11-28，第四十六轮：留白 `763a29af`、方案手机 `4fdb0a72`、首屏效果图 `dda1d45b`、灯槽的光 `f69da5f0`、效果图重出 `77170430`、采购单图 `b917edae`）
 
 **验证**：每项只跑快检；最后在 `b917edae` 上统一跑了整套 `verify.sh`（机器负载 3～4 时开跑）：全过，单元 1707 项 0 失败，浏览器 30 个场景 380 项全过，1087 秒。
@@ -654,6 +666,7 @@ Snaptrude 那一侧（设计时数据是活的）：实时报价 ✅、三档对
 | 文件（`packages/…`） | 改了什么 | 为什么 | 轮次 |
 |---|---|---|---|
 | `editor/src/lib/floorplan/open-wall-ends.ts`、`components/editor/open-wall-ends-hint.tsx`、`components/editor/join-walls-pill.tsx`、`components/editor-2d/floorplan-open-wall-ends-layer.tsx`、`components/editor/open-wall-ends-3d-layer.tsx`、`hooks/use-open-wall-ends.ts`，以及各语言的 `i18n/locales/*/messages.po`、`.ts` | 墙头提示的英文换成 `i18n._`（`editor.openWallEnds.*`），几个函数多一个 `i18n` 参数 | 用户看到的"wall ends aren't joined""Overlaps by""Parallel … apart""Show"是写死的英文；逻辑没动 | 42 |
+| `editor/src/lib/floorplan/open-wall-ends.ts`、`components/editor/open-wall-ends-hint.tsx` | 加 `joinAllOpenWallEnds` 和提示条上的"全部接上"按钮（`editor.openWallEnds.joinAll`、`joinAllNone`） | 读图后剩几处墙头时一个个点"显示"太慢；只接能围出像样房间的，其余不动 | 47 |
 | `editor/src/lib/direct-manipulation.ts` | `shouldStartDirectMoveDrag` 加 `dragWhenSelected` | 唯一选中的家具按住就拖；原来只有声明 `directDrag` 的柜子能 | 36 |
 | `editor/src/components/editor/selection-manager.tsx` | 3D 按下时对 `item` 传 `dragWhenSelected`；`STAYS_PUT` 加 `item` | 同上；简洁模式第二次单击不再"拿起"家具。`STAYS_PUT` 和 `isHiddenFromPaint` 是更早几轮加的（简洁模式点选、刷子穿过剖开的墙） | 36（及更早） |
 | `editor/src/components/editor-2d/renderers/floorplan-registry-layer.tsx` | 2D 按下时对 `item` 传 `dragWhenSelected` | 2D 和 3D 一致 | 36 |

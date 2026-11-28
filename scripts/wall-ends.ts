@@ -15,9 +15,10 @@
  * `picture` takes the scale as given, so only the tracing is measured.
  *
  * WALL_ENDS_DUMP=<file> writes the traced walls of a `picture`; WALL_ENDS_DUMP_ENDS=<file> the
- * walls, rooms and marked ends after raising; WALL_ENDS_LABELS=1 says where each printed room
+ * walls, rooms and marked ends after raising; WALL_ENDS_DUMP_DIR=<folder> does that for every plan of
+ * `bench`, with its scale; WALL_ENDS_LABELS=1 says where each printed room
  * landed; WALL_ENDS_JOIN=1 joins every marked end the way the editor's own button does, to see what
- * that would give. Nothing here is copied into Git but this script: lay-overs of the developers'
+ * that would give; WALL_ENDS_JOIN=safe presses the hint's "Join all" instead. Nothing here is copied into Git but this script: lay-overs of the developers'
  * plans go to a temporary folder only.
  */
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -40,6 +41,7 @@ import {
 import { pictureWalls, planNodes, printedWalls } from '../apps/editor/lib/plan-image'
 import {
   collapseMutualOpenWallEnds,
+  joinAllOpenWallEnds,
   visibleOpenWallEnds,
 } from '../packages/editor/src/lib/floorplan/open-wall-ends'
 import { cadPlan } from '../packages/quote/src/dxf-plan'
@@ -94,6 +96,8 @@ type Counts = {
   parallel: number
   rejected: number
 }
+/** Where `measure` writes what it marked, for the plan in hand (WALL_ENDS_DUMP_DIR in `bench`). */
+let dumpTo: string | null = null
 /** Raises the walls as the "户型" panel does and counts what the editor then marks. */
 let lastZones: { polygon: [number, number][] }[] = []
 function measure(nodes: ReturnType<typeof planNodes>): Counts {
@@ -124,8 +128,10 @@ function measure(nodes: ReturnType<typeof planNodes>): Counts {
       },
     )
   }
+  // WALL_ENDS_JOIN=safe: the hint's "Join all", which joins only what closes a room.
+  if (process.env.WALL_ENDS_JOIN === 'safe') joinAllOpenWallEnds(LEVEL)
   // WALL_ENDS_JOIN=1: join what the editor marks, as a person clicking each mark would.
-  if (process.env.WALL_ENDS_JOIN)
+  else if (process.env.WALL_ENDS_JOIN)
     for (let pass = 0; pass < 6; pass++) {
       let joined = 0
       for (const end of marked().filter((e) => e.candidate)) {
@@ -143,9 +149,9 @@ function measure(nodes: ReturnType<typeof planNodes>): Counts {
     n.type === 'zone' && n.parentId === LEVEL ? [{ polygon: n.polygon as [number, number][] }] : [],
   )
   const ends = marked()
-  if (process.env.WALL_ENDS_DUMP_ENDS)
+  if (process.env.WALL_ENDS_DUMP_ENDS || dumpTo)
     writeFileSync(
-      process.env.WALL_ENDS_DUMP_ENDS,
+      dumpTo ?? process.env.WALL_ENDS_DUMP_ENDS!,
       JSON.stringify({
         walls: Object.values(all).filter((n) => n.type === 'wall'),
         zones: Object.values(all)
@@ -279,6 +285,15 @@ if (mode === 'picture') {
       ).metersPerPixel
     if (process.env.WALL_ENDS_DUMP_ENDS) console.error(`metres a pixel ${metersPerPixel}`)
     const traced = [...pictureWalls(picture, metersPerPixel, shade), ...(read?.added ?? [])]
+    if (process.env.WALL_ENDS_DUMP_DIR) {
+      // WALL_ENDS_DUMP_DIR=<folder>: each plan's walls, rooms and marked ends, with its scale and
+      // size, to lay over its picture (in a temporary folder: the plans are not ours).
+      dumpTo = join(process.env.WALL_ENDS_DUMP_DIR, `${plan.id}.json`)
+      writeFileSync(
+        join(process.env.WALL_ENDS_DUMP_DIR, `${plan.id}.scale.json`),
+        JSON.stringify({ metersPerPixel, width, height }),
+      )
+    }
     const counts = measure(
       planNodes(traced, centred(width * metersPerPixel, height * metersPerPixel), 2.7),
     )

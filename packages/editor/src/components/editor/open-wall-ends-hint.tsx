@@ -1,10 +1,16 @@
 'use client'
 
-import { type AnyNodeId, emitter, type OpenWallEnd, usePascalI18n } from '@pascal-app/core'
+import {
+  type AnyNodeId,
+  emitter,
+  type OpenWallEnd,
+  usePascalI18n,
+  useScene,
+} from '@pascal-app/core'
 import { MEASUREMENT_DANGLING_COLOR } from '@pascal-app/viewer'
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { openWallEndsSummary } from '../../lib/floorplan/open-wall-ends'
+import { joinAllOpenWallEnds, openWallEndsSummary } from '../../lib/floorplan/open-wall-ends'
 
 // The viewer area holds the floor plan and the 3D view side by side, so its
 // top centre clears both views' corner controls in 2D, 3D and split alike.
@@ -36,7 +42,9 @@ function useViewerAreaTopCenter(): { left: number; top: number } | null {
  * viewer area. Mounted by one view only (the floor plan when it shows, else
  * the 3D view), so split view shows it once.
  * Show walks the joinable ends one by one: it focuses the 3D camera on the
- * wall and asks the view to pin that end's Join pill.
+ * wall and asks the view to pin that end's Join pill. Join all joins at once
+ * every end that is a near miss and closes a room (one undo); what is left
+ * is for Show.
  */
 export function OpenWallEndsHint({
   ends,
@@ -48,9 +56,19 @@ export function OpenWallEndsHint({
   const i18n = usePascalI18n()
   const anchor = useViewerAreaTopCenter()
   const [cursor, setCursor] = useState(0)
+  const [none, setNone] = useState(false)
   const joinable = ends.filter((end) => end.candidate)
   const summary = openWallEndsSummary(joinable.length, i18n)
+  // A new set of ends (walls moved, joined, drawn) is worth another try.
+  const signature = joinable.map((end) => `${end.wallId}:${end.end}`).join(' ')
+  useEffect(() => setNone(false), [signature])
   if (!(anchor && summary)) return null
+
+  const joinAll = () => {
+    const wall = useScene.getState().nodes[joinable[0]?.wallId as AnyNodeId]
+    if (!wall?.parentId) return
+    setNone(joinAllOpenWallEnds(wall.parentId) === 0)
+  }
 
   const showNext = () => {
     const target = joinable[cursor % joinable.length]
@@ -73,7 +91,27 @@ export function OpenWallEndsHint({
         className="h-2 w-2 shrink-0 rounded-full"
         style={{ backgroundColor: MEASUREMENT_DANGLING_COLOR }}
       />
-      <span className="text-foreground">{summary}</span>
+      <span className="text-foreground">
+        {none
+          ? i18n._({
+              id: 'editor.openWallEnds.joinAllNone',
+              message: 'None of these closes a room on its own: use Show',
+            })
+          : summary}
+      </span>
+      {none ? null : (
+        <button
+          className="rounded-full bg-accent px-3 py-1 font-medium text-foreground transition-colors hover:bg-accent/70"
+          data-testid="join-all-walls"
+          onClick={(event) => {
+            event.stopPropagation()
+            joinAll()
+          }}
+          type="button"
+        >
+          {i18n._({ id: 'editor.openWallEnds.joinAll', message: 'Join all' })}
+        </button>
+      )}
       <button
         className="rounded-full px-3 py-1 font-medium text-foreground transition-colors hover:bg-accent"
         onClick={(event) => {

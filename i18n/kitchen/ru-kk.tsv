@@ -311,3 +311,5 @@ Parallel, {distance} apart	Параллельно, в {distance} от стены
 {count, plural, one {# wall end isn't joined — a room can't close} other {# wall ends aren't joined — rooms can't close}}	{count, plural, one {# конец стены не соединён — комната не замкнётся} few {# конца стен не соединены — комнаты не замкнутся} many {# концов стен не соединены — комнаты не замкнутся} other {# конца стен не соединены — комнаты не замкнутся}}	{count, plural, one {# қабырға ұшы қосылмаған — бөлме тұйықталмайды} other {# қабырға ұшы қосылмаған — бөлмелер тұйықталмайды}}
 Wall end not joined	Конец стены не соединён	Қабырға ұшы қосылмаған
 Join walls	Соединить стены	Қабырғаларды қосу
+Join all	Соединить все	Барлығын қосу
+None of these closes a room on its own: use Show	Ни один из них сам не замыкает комнату: нажмите «Показать»	Олардың ешқайсысы бөлмені өзі тұйықтамайды: «Көрсету» басыңыз

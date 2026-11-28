@@ -10790,6 +10790,20 @@ msgstr "{distance} のすき間"
 msgid "editor.openWallEnds.join"
 msgstr "壁をつなぐ"
 
+# English: "Join all"
+# Review: required
+#: packages/editor/src/components/editor/open-wall-ends-hint.tsx
+#, fuzzy
+msgid "editor.openWallEnds.joinAll"
+msgstr "すべてつなぐ"
+
+# English: "None of these closes a room on its own: use Show"
+# Review: required
+#: packages/editor/src/components/editor/open-wall-ends-hint.tsx
+#, fuzzy
+msgid "editor.openWallEnds.joinAllNone"
+msgstr "どれも単独では部屋を閉じません：「表示」で確認してください"
+
 # Source-Hash: f2a43dfecfce3db5
 # Review: required
 # AI-Provider: claude-code

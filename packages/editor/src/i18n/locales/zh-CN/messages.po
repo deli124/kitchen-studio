@@ -10790,6 +10790,20 @@ msgstr "差 {distance}"
 msgid "editor.openWallEnds.join"
 msgstr "接上"
 
+# English: "Join all"
+# Review: required
+#: packages/editor/src/components/editor/open-wall-ends-hint.tsx
+#, fuzzy
+msgid "editor.openWallEnds.joinAll"
+msgstr "全部接上"
+
+# English: "None of these closes a room on its own: use Show"
+# Review: required
+#: packages/editor/src/components/editor/open-wall-ends-hint.tsx
+#, fuzzy
+msgid "editor.openWallEnds.joinAllNone"
+msgstr "这些都不能单独围成房间：用“显示”逐个看"
+
 # Source-Hash: f2a43dfecfce3db5
 # Review: required
 # AI-Provider: claude-code

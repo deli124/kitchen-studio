@@ -14,9 +14,9 @@ COOHOM-PARITY.md[SW7S]: F:Coohom 功能的完整对标表和补齐计划：按�
 COOHOM-STUDY.md[SU6M]: F:Coohom 登录后界面的交互走查笔记：整体结构、放家具和选中替换等关键交互、提示方式、渲染和 AI 布局入口、归纳出的原则、对照我们的差距和优先级（带完成状态）、没看过的部分 | R:code:HANDOFF.md,code:AGENTS.md,code:COOHOM-PARITY.md | A:- | S:只学做法，不抄它的界面、图标、文案、素材，不放它的截图；做交互或界面任务前先读第 9、10 节；第 11 节列的部分没看过，不能当看过的引用
 DECISIONS.md[SG5T]: F:上游 Pascal 的既定决策：愿景与原则、交给模型自行决定的事、带编号的工程规则 | R:code:AGENTS.md | A:- | S:-
 Dockerfile[OV4T]: F:两段式构建上游 Pascal 编辑器镜像：bun 构建并裁出便携运行时，在 node 镜像里以非 root 运行，数据在 /data | R:code:.dockerignore | A:PORT,PASCAL_DATA_DIR,/api/health | S:本项目上线不用它，用 deploy/build.sh 打包
-HANDOFF.md[SG7L]: F:交接记录：现在的状态（落地页第二轮和灯槽的光；落地页改版；天花板装修和现代款素材；窗帘不穿柜子；照着户型图画的五个问题；推广前收尾三项；推广前两天的五项）和各轮做了什么、改过的上游文件、AOCI 维护、没验证的事、已知的坑 | R:code:ROADMAP.md,code:README-KITCHEN.md,code:AGENTS.md,code:COOHOM-STUDY.md,code:COOHOM-PARITY.md,code:scripts/aoci-call.mjs | A:- | S:绝不 push 到 origin（别人的公开仓库）；部署和 SSH 由用户做，只给命令；全程简体中文；API 密钥由用户自己建、自己写进服务器；同步上游前先看改过的上游文件表；以前建的门店带旧到期日，要管理员逐家取消
+HANDOFF.md[SG7L]: F:交接记录：现在的状态（照图准确率第二轮；落地页第二轮和灯槽的光；落地页改版；天花板装修和现代款素材；窗帘不穿柜子；照着户型图画的五个问题；推广前收尾三项；推广前两天的五项）和各轮做了什么、改过的上游文件、AOCI 维护、没验证的事、已知的坑 | R:code:ROADMAP.md,code:README-KITCHEN.md,code:AGENTS.md,code:COOHOM-STUDY.md,code:COOHOM-PARITY.md,code:scripts/aoci-call.mjs | A:- | S:绝不 push 到 origin（别人的公开仓库）；部署和 SSH 由用户做，只给命令；全程简体中文；API 密钥由用户自己建、自己写进服务器；同步上游前先看改过的上游文件表；以前建的门店带旧到期日，要管理员逐家取消
 LICENSE[SG2T]: F:上游 Pascal 的 MIT 许可全文 | R:code:THIRD_PARTY_NOTICES.md | A:- | S:-
-README-KITCHEN.md[SB7L]: F:产品说明：运行上线、账号、落地页（配色和版式）、入驻方、编辑器（户型页签、天花板饰面和跌级灯槽）、照户型图画、导入 CAD、自动设计、现代款家具、100 种材质、报价、图纸、全景、发布 | R:code:HANDOFF.md,code:deploy/push.sh,code:scripts/verify.sh | A:- | S:-
+README-KITCHEN.md[SB7L]: F:产品说明：运行上线、账号、落地页（配色和版式）、入驻方、编辑器（户型页签、天花板饰面和跌级灯槽）、照户型图画（全部接上）、导入 CAD、自动设计、现代款家具、100 种材质、报价、图纸、全景、发布 | R:code:HANDOFF.md,code:deploy/push.sh,code:scripts/verify.sh | A:- | S:-
 README.md[SG3M]: F:上游 Pascal Editor 的说明：接入 AI 助手（MCP）、本地运行、自托管、已发布的包、从源码开发 | R:code:SETUP.md | A:- | S:-
 ROADMAP.md[SW8S]: F:自动化路线图：目标（Snaptrude 式的自动化，用“自动化率”衡量）、已有的环节、六个阶段和各自可量的验收标准、基线与每一步的实测数字、剩下的失败原因、时间与风险 | R:code:HANDOFF.md,code:benchmark/BASELINE.md,code:scripts/benchmark.sh,code:benchmark/labels.json | A:- | S:今后做什么按这里的顺序；每个阶段达到验收数字才进下一个，做完一项在这里写实测数；参数只按开发半（下标偶数）调，开发半不涨或验收半下降就撤回；进度以逐房间检验为准：2026-11-27 字改由用户浏览器里免费读出（BENCH_OCR）后，112 个房间里 79% 单独找对（开发半 78%，验收半 79%）、74% 已布置，21 套里 4 套全对；松口径的整套全自动反而从 54% 降到 50%；2026-11-28 空心墙只算一道后拿答案当字输入 79%；付费视觉模型只作后备
 SECURITY.md[SS2T]: F:上游的漏洞报告渠道、支持版本与受理范围 | R:- | A:- | S:-
@@ -563,7 +563,7 @@ synth-turn-cues.ts[XU1S]: F:上游的提示音生成脚本：用 ffmpeg 合成�
 synth-viewer-cues.ts[XU1S]: F:上游的提示音生成脚本：用 ffmpeg 合成悬停、选中、开关、开门等界面音效 | R:- | A:- | S:-
 validate-skills.ts[TQ2L]: F:上游的校验：技能包、各家智能体插件清单和 MCP 配置之间要互相一致 | R:code:scripts/claude-mcp-config-policy.ts,code:scripts/cursor-plugin-policy.ts | A:- | S:-
 verify.sh[XQ8T]: F:发布前的全套验证，按最快失败的顺序：检查、构建（含未提交的改动）、越权测试、浏览器场景 | R:code:scripts/check.sh,code:deploy/build.sh,code:scripts/accounts-e2e.ts,code:scripts/e2e.sh,code:deploy/push.sh | A:- | S:第一步失败就停；构建带 KS_BUILD_WORKTREE=1，所以验证的包名带 +，和 push.sh 只打已提交代码的包不是同一个；加 --slow 多跑效果图和漫游，约多 15 分钟
-wall-ends.ts[XB5M]: F:量照图描墙的质量：把墙按户型面板的方式建进编辑器自己的存储，用编辑器自己的检查数生成后会标红的墙头（缺口、重叠、平行、未接）和房间；可跑基准 48 套、给定比例的单张图或 DXF | R:code:apps/editor/lib/plan-image.ts,code:packages/quote/src/dxf-plan.ts,code:packages/quote/src/plan-read.ts,code:scripts/benchmark.ts | A:- | S:要在 packages/quote 下运行；灰度图按应用的尺寸另做（长边不超过 1600）；口径和界面一样只数没围进房间的墙上有接头候选的墙头，成对的算一处；房间数受墙的顺序影响，重跑会差百分之一左右；叠图只放临时目录
+wall-ends.ts[XB5M]: F:量照图描墙的质量：把墙按户型面板的方式建进编辑器自己的存储，用编辑器自己的检查数生成后会标红的墙头（缺口、重叠、平行、未接）和房间；可跑基准 48 套、给定比例的单张图或 DXF；可先按一次全部接上再数，或导出每套明细画叠图 | R:code:apps/editor/lib/plan-image.ts,code:packages/quote/src/dxf-plan.ts,code:packages/quote/src/plan-read.ts,code:scripts/benchmark.ts | A:- | S:要在 packages/quote 下运行；灰度图按应用的尺寸另做（长边不超过 1600）；口径和界面一样只数没围进房间的墙上有接头候选的墙头，成对的算一处；房间数受墙的顺序影响，重跑会差百分之一左右；叠图只放临时目录
 
 ===/<repository>/scripts/biome/===
 cross-package-src-in-tests.grit[FQ2T]: F:上游的检查规则：测试只能经包的导出引入别的包，不能直接伸进它的 src | R:code:biome.jsonc | A:- | S:-

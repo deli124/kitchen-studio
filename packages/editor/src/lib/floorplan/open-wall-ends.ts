@@ -1,4 +1,7 @@
 import {
+  type AnyNode,
+  type AnyNodeId,
+  findOpenWallEnds,
   formatLinearMeasurement,
   type LinearUnit,
   type OpenWallEnd,
@@ -223,4 +226,95 @@ export function openWallEndsSummary(joinableCount: number, i18n: PascalI18n): st
       "{count, plural, one {# wall end isn't joined — a room can't close} other {# wall ends aren't joined — rooms can't close}}",
     values: { count: joinableCount },
   })
+}
+
+/**
+ * The farthest "Join all" reaches without a person looking: a near miss of the tracing, not a
+ * guess at a wall that is not drawn.
+ */
+export const JOIN_ALL_REACH = 0.6
+/** A room "Join all" closes is at least this big; smaller is a sliver cut off by a stray line. */
+const JOIN_ALL_SMALLEST_ROOM = 1.5
+
+function polygonArea(polygon: readonly (readonly [number, number])[]): number {
+  let sum = 0
+  for (let i = 0; i < polygon.length; i++) {
+    const [ax, az] = polygon[i]!
+    const [bx, bz] = polygon[(i + 1) % polygon.length]!
+    sum += ax * bz - bx * az
+  }
+  return Math.abs(sum) / 2
+}
+
+/** The rooms of a level: id and area. */
+function roomsOf(nodes: Readonly<Record<string, AnyNode>>, levelId: string) {
+  const rooms = new Map<string, number>()
+  for (const node of Object.values(nodes))
+    if (node.type === 'zone' && node.parentId === levelId)
+      rooms.set(node.id, polygonArea(node.polygon as [number, number][]))
+  return rooms
+}
+
+/**
+ * Joins every open wall end of a level that can be joined safely, in one step a person undoes at
+ * once: a gap or an overrun of at most `JOIN_ALL_REACH` to the wall the editor would join it to,
+ * and only where the join closes a room of a sensible size. A join that closes none, or only a
+ * sliver, is taken back and left to the person (Show). Needs the rooms found as walls change
+ * (the editor's space detection runs as the scene changes). Returns how many were joined.
+ */
+export function joinAllOpenWallEnds(levelId: string): number {
+  const scene = useScene.getState()
+  if (scene.readOnly) return 0
+  let joined = 0
+  const tried = new Set<string>()
+  runAsSingleSceneHistoryStep(useScene, () => {
+    for (let pass = 0; pass < 4; pass++) {
+      let progress = false
+      const ends = findOpenWallEnds(useScene.getState().nodes, levelId)
+        .filter(
+          (end) =>
+            end.candidate &&
+            (end.reason === 'gap' || end.reason === 'crosses') &&
+            Math.hypot(
+              end.candidate.point[0] - end.point[0],
+              end.candidate.point[1] - end.point[1],
+            ) <= JOIN_ALL_REACH,
+        )
+        .sort(
+          (a, b) =>
+            Math.hypot(a.candidate!.point[0] - a.point[0], a.candidate!.point[1] - a.point[1]) -
+            Math.hypot(b.candidate!.point[0] - b.point[0], b.candidate!.point[1] - b.point[1]),
+        )
+      for (const end of ends) {
+        const key = `${openWallEndKey(end)}@${end.point.join(',')}`
+        if (tried.has(key)) continue
+        tried.add(key)
+        const before = useScene.getState().nodes
+        const result = planJoinOpenWallEnd(before, end)
+        if (!result.ok) continue
+        const roomsBefore = roomsOf(before, levelId)
+        useScene.getState().applyNodeChanges(result.plan.changes)
+        const roomsAfter = roomsOf(useScene.getState().nodes, levelId)
+        const fresh = [...roomsAfter].filter(([id]) => !roomsBefore.has(id))
+        const closes =
+          roomsAfter.size > roomsBefore.size &&
+          fresh.every(([, area]) => area >= JOIN_ALL_SMALLEST_ROOM)
+        if (closes) {
+          joined++
+          progress = true
+          continue
+        }
+        // Taken back: the scene as it was, and what the join touched drawn again.
+        useScene.setState({ nodes: before } as never)
+        const state = useScene.getState()
+        for (const id of [
+          ...result.plan.changes.update.map((change) => change.id),
+          ...result.plan.changes.delete,
+        ])
+          if (before[id]) state.markDirty(id as AnyNodeId)
+      }
+      if (!progress) break
+    }
+  })
+  return joined
 }

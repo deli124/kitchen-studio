@@ -10790,6 +10790,20 @@ msgstr "Hueco de {distance}"
 msgid "editor.openWallEnds.join"
 msgstr "Unir paredes"
 
+# English: "Join all"
+# Review: required
+#: packages/editor/src/components/editor/open-wall-ends-hint.tsx
+#, fuzzy
+msgid "editor.openWallEnds.joinAll"
+msgstr "Unir todas"
+
+# English: "None of these closes a room on its own: use Show"
+# Review: required
+#: packages/editor/src/components/editor/open-wall-ends-hint.tsx
+#, fuzzy
+msgid "editor.openWallEnds.joinAllNone"
+msgstr "Ninguna cierra una habitación por sí sola: usa Mostrar"
+
 # Source-Hash: f2a43dfecfce3db5
 # Review: required
 # AI-Provider: claude-code
