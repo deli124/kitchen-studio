@@ -553,6 +553,40 @@ export const scenarios = {
     await page.screenshot({ path: join(OUT, 'screenshot-built.png') })
   },
 
+  /** Walls that do not all meet: no design and no price are made from them, and it says why. */
+  async openWalls({ page, check }, base) {
+    await newDrawing(page, base)
+    // A room 6 by 4 m drawn in a CAD program, its top wall stopping 35 cm short of the right one.
+    const walls = [
+      [[0, 0], [5.65, 0]],
+      [[0, 4], [6, 4]],
+      [[0, 0], [0, 4]],
+      [[6, 0], [6, 4]],
+      [[3, 0], [3, 4]],
+    ]
+    const t = 0.2
+    const lines = []
+    for (const [a, b] of walls) {
+      const flat = a[1] === b[1]
+      const at = (s, k) => (flat ? [a[0] + s, a[1] + k] : [a[0] + k, a[1] + s])
+      const length = flat ? b[0] - a[0] : b[1] - a[1]
+      for (const [p, q] of [[at(-t / 2, -t / 2), at(length + t / 2, -t / 2)], [at(-t / 2, t / 2), at(length + t / 2, t / 2)], [at(-t / 2, -t / 2), at(-t / 2, t / 2)], [at(length + t / 2, -t / 2), at(length + t / 2, t / 2)]]) lines.push([...p, ...q])
+    }
+    const mm = (n) => Math.round(n * 1000)
+    const dxf = ['0', 'SECTION', '2', 'ENTITIES', ...lines.flatMap(([x1, y1, x2, y2]) => ['0', 'LINE', '8', 'A-WALL', '10', mm(x1), '20', mm(-y1), '11', mm(x2), '21', mm(-y2)]), '0', 'ENDSEC', '0', 'EOF', ''].join('\n')
+    await housePanel(page)
+    await page.locator('[data-testid=cad-file]').setInputFiles({ name: 'open.dxf', mimeType: 'application/dxf', buffer: Buffer.from(dxf) })
+    await page.waitForSelector('[data-open-wall-end]', { timeout: 20_000 }).catch(() => {})
+    check('the editor marks the wall end that is not joined', (await page.locator('[data-open-wall-end]').count()) > 0)
+    const url = page.url()
+    await housePanel(page)
+    await page.locator('[data-testid=auto-design-read]').first().click()
+    const said = page.locator('[data-testid=auto-design-problem]')
+    await said.waitFor({ timeout: 10_000 }).catch(() => {})
+    await page.screenshot({ path: join(OUT, 'open-walls.png') })
+    check('no design is made from it, and it says why and what to do', (await said.innerText().catch(() => '')).includes('墙还没有接好') && (await page.locator('[data-testid=auto-design-make]').count()) === 0 && page.url() === url, await said.innerText().catch(() => ''))
+  },
+
   /**
    * Walls traced off a picture that close no room: the "户型" panel says so in plain words, looks
    * again when asked, and the case is reported with what the walls were, never the picture.

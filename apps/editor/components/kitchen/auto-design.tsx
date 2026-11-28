@@ -10,16 +10,37 @@ import {
   type SceneGraphLike,
   type StyleId,
 } from '@kitchen/quote'
-import { useScene } from '@pascal-app/core'
+import { findOpenWallEnds, useScene } from '@pascal-app/core'
+import { useEditor } from '@pascal-app/editor'
+import { useViewer } from '@pascal-app/viewer'
 import { Sparkles } from 'lucide-react'
 import { useParams } from 'next/navigation'
 import { useEffect, useMemo, useState } from 'react'
+import { planLevel } from '@/lib/plan-level'
 import { ASSETS, KINDS, useCreateProject } from '../work/new-project'
 import { useT } from './lang'
 import { StyleChoice } from './style-picker'
 
 const BUTTON =
   'flex min-h-9 items-center justify-center gap-2 rounded-lg border border-border px-3 text-sm transition-colors hover:bg-accent disabled:opacity-40'
+
+/**
+ * Wall ends the editor marks on this level as not joined: an end with a wall to join it to, on a
+ * wall that bounds no room. While there are any, some room is not closed, and a design and a
+ * price made from the rooms there are would be of a plan that is not the one drawn.
+ */
+function unjoinedEnds(): number {
+  const { nodes } = useScene.getState()
+  const level = planLevel(nodes, useViewer.getState().selection.levelId)
+  if (!level) return 0
+  const inRooms = new Set(
+    Object.values(useEditor.getState().spaces)
+      .filter((space) => space.levelId === level)
+      .flatMap((space) => space.wallIds as string[]),
+  )
+  return findOpenWallEnds(nodes, level).filter((end) => end.candidate && !inRooms.has(end.wallId))
+    .length
+}
 
 /**
  * A whole design for the plan that is open: every empty room is given a use, which the person may
@@ -35,7 +56,9 @@ export function AutoDesign({ next = false }: { next?: boolean }) {
     rooms: DrawnRoom[]
   } | null>(null)
   const [kinds, setKinds] = useState<Record<string, RoomKind | null>>({})
-  const [problem, setProblem] = useState<'ad_none' | 'ad_failed' | 'createFailed' | null>(null)
+  const [problem, setProblem] = useState<
+    'ad_none' | 'ad_open' | 'ad_failed' | 'createFailed' | null
+  >(null)
   const [reading, setReading] = useState(false)
   /** The look the design is made in; null leaves the furnisher's own. */
   const [style, setStyle] = useState<StyleId | null>(null)
@@ -77,6 +100,8 @@ export function AutoDesign({ next = false }: { next?: boolean }) {
   // The plan as the server has it: what was drawn a moment ago is saved within a second or two.
   const read = async () => {
     setProblem(null)
+    // Walls left open would be furnished and priced as if they closed: said, and nothing made.
+    if (unjoinedEnds() > 0) return setProblem('ad_open')
     setReading(true)
     const response = await fetch(`/api/scenes/${id}`, { cache: 'no-store' }).catch(() => null)
     setReading(false)
@@ -181,7 +206,7 @@ export function AutoDesign({ next = false }: { next?: boolean }) {
         </button>
       )}
       {(problem || error) && (
-        <p className="text-red-600 text-xs" role="alert">
+        <p className="text-red-600 text-xs" data-testid="auto-design-problem" role="alert">
           {problem ? t(problem) : error}
         </p>
       )}
