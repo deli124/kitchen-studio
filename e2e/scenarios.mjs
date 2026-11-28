@@ -2219,7 +2219,7 @@ export const scenarios = {
       }
       return images.map((image) => image.naturalWidth)
     })
-    check('five pictures of the product, all of them there', shots.length === 5 && shots.every((width) => width > 300), shots)
+    check('six pictures of the product, all of them there', shots.length === 6 && shots.every((width) => width > 300), shots)
     const doors = await page.locator('[data-door] a').evaluateAll((links) => links.map((link) => link.getAttribute('href')))
     check('three doors: a shop asks, a designer asks, a supplier or a crew joins', JSON.stringify(doors) === JSON.stringify(['#trial', '?kind=designer#trial', '/partners?kind=supplier', '/partners?kind=crew']), doors)
     const accent = await page.locator('[data-testid=landing-hero] a[href="#trial"]').evaluate((a) => getComputedStyle(a).backgroundColor)
@@ -2570,6 +2570,71 @@ export const scenarios = {
   },
 
   /**
+   * Not a check: the traced picture at the top of the public page. The sample flat in warm wood,
+   * modern furniture, satin stretch ceilings and the kitchen-living room's stepped edge with its
+   * cove; a still by day from spot E2E_SPOT (1-based, default 1), and one by evening to see the
+   * cove glow. Every spot's quick preview is saved too, to choose from. Run by name:
+   * `E2E_SPOT=2 bash scripts/e2e.sh heroRender`; pictures in E2E_SHOTS (default e2e/out/landing).
+   */
+  async heroRender({ page, context, check }, base) {
+    const dir = process.env.E2E_SHOTS ?? join(OUT, 'landing')
+    mkdirSync(dir, { recursive: true })
+    await context.addCookies([{ name: 'ks-lang', value: 'ru', url: base }])
+    await page.goto(base, { waitUntil: 'networkidle' })
+    await page.locator('[data-testid=quick-start]').click()
+    await page.waitForURL(/\/project\//, { timeout: 90_000 })
+    await page.waitForSelector('[data-testid=quote-chip]', { timeout: 90_000 })
+    await sleep(12_000)
+    await page.locator('[data-surface=icon-rail] button', { hasText: 'Планировка' }).click()
+    await page.waitForSelector('[data-testid=surface-picker]', { timeout: 15_000 })
+    await page.locator('[data-testid=style-picker] [data-style=warm]').click()
+    await sleep(6000)
+    await page.locator('[data-surface-tab=ceiling]').click()
+    await page.locator('[data-ceiling-finish="ks-stretch-satin"]').click()
+    await page.locator('[data-testid=ceiling-all]').click()
+    await sleep(1500)
+    await page.locator('[data-ceiling-room]').first().locator('[data-ceiling-cove]').check()
+    await sleep(3000)
+    await quotePanel(page, 'docs')
+    await page.getByRole('button', { name: 'Фотореалистичный вид' }).click()
+    await page.waitForSelector('[data-testid=render-aim]', { timeout: 120_000 })
+    const kitchen = await page.locator('[role=dialog] select option', { hasText: 'Кухня' }).first().getAttribute('value')
+    if (kitchen !== null) {
+      await page.locator('[role=dialog] select').selectOption(kitchen)
+      await page.waitForSelector('[data-testid=render-aim]', { timeout: 120_000 })
+      await sleep(3000)
+    }
+    const canvas = page.locator('[data-testid=render-canvas]')
+    const save = (name, quality = 0.86) =>
+      canvas.evaluate((c, q) => c.toDataURL('image/jpeg', q), quality).then((url) =>
+        writeFileSync(join(dir, name), Buffer.from(url.split(',')[1], 'base64')),
+      )
+    const spots = await page.locator('[data-testid=render-aim] button', { hasText: /^\d$/ }).count()
+    for (let i = 0; i < spots; i++) {
+      await page.locator('[data-testid=render-aim] button', { hasText: new RegExp(`^${i + 1}$`) }).click()
+      await sleep(2500)
+      await save(`hero-aim-${i + 1}.jpg`)
+    }
+    const spot = Number(process.env.E2E_SPOT ?? 1)
+    if (spots > 1) await page.locator('[data-testid=render-aim] button', { hasText: new RegExp(`^${spot}$`) }).click()
+    await sleep(2000)
+    for (const [light, name] of [['День', 'hero.jpg'], ['Вечер', 'hero-night.jpg']]) {
+      await page.locator('[data-testid=render-aim] button', { hasText: light }).click()
+      await sleep(1500)
+      await page.getByRole('button', { name: 'Создать изображение' }).click()
+      await page.waitForSelector('[data-testid=render-progress][data-state=done]', { timeout: 600_000 })
+      await sleep(1000)
+      await save(name)
+      if (light === 'День') {
+        await page.locator('[role=dialog] button', { hasText: 'Другой ракурс' }).click()
+        await page.waitForSelector('[data-testid=render-aim]', { timeout: 60_000 })
+        await sleep(1500)
+      }
+    }
+    check('a still by day and one by evening', true)
+  },
+
+  /**
    * Not a check: the public page whole, as wide as a desk and as a phone, to look at a redesign.
    * Run by name (`E2E_SHOT_TAG=after bash scripts/e2e.sh landingPages`); the pictures land in
    * E2E_SHOTS (default e2e/out/landing-review), named by the tag.
@@ -2735,4 +2800,4 @@ export const scenarios = {
 
 export const SLOW = new Set(['still', 'tour'])
 /** Run only when named. */
-export const MANUAL = new Set(['shots', 'landingPages'])
+export const MANUAL = new Set(['shots', 'landingPages', 'heroRender'])

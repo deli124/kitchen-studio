@@ -206,6 +206,21 @@
     0 0 0 1px rgba(255, 255, 255, 0.02);
 }
 
+/* The editor with its price, a small window over the picture's corner. */
+.lp-hero-pic {
+  position: relative;
+}
+
+.lp-inset {
+  position: absolute;
+  right: -2%;
+  bottom: 7%;
+  width: 34%;
+  border-radius: 10px;
+  border-color: rgba(255, 255, 255, 0.22);
+  box-shadow: 0 24px 60px -12px rgba(0, 0, 0, 0.75);
+}
+
 .lp-shot-wide figcaption {
   margin-top: 16px;
   color: var(--lp-faint);
@@ -428,6 +443,15 @@
 
   .lp-doors {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .lp-inset {
+    right: 3%;
+    bottom: 5%;
+    width: 44%;
+    border-radius: 6px;
   }
 }
 

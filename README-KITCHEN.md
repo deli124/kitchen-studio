@@ -75,6 +75,8 @@ ssh -t -i ~/Downloads/密钥.pem ubuntu@服务器IP sudo kitchen-accounts admin 
   入口卡片和申请表是毛玻璃卡片；首屏标题大、留白多。只用 CSS（`apps/editor/app/welcome/landing.css`，类名 `lp-` 开头），不跟编辑器主题走；
   首屏轻微淡入，往下滚的块用浏览器的滚动驱动动画淡入（不支持的浏览器直接显示），系统开了"减少动态效果"就都不动。
   看整页：`E2E_SHOT_TAG=after bash scripts/e2e.sh landingPages`，桌面宽和 375 宽的整页图在 `e2e/out/landing-review/`。
+- **首屏大图**是效果图，不是编辑器截图：`bash deploy/build.sh && E2E_SPOT=1 bash scripts/e2e.sh heroRender` 出图到 `e2e/out/landing/hero.jpg`（另有每个站位的预览 `hero-aim-*.jpg` 和晚上的 `hero-night.jpg`），
+  挑好站位后存成 `public/landing/render.jpg` 和 960 宽的 `render-960.jpg`。编辑器带报价的截图叠在它右下角。
 - **截图**在 `apps/editor/public/landing/`，用浏览器场景在样例项目里截（俄语界面，户型图是场景里用代码画的；先换成暖色风格、拉伸吊顶，客厅做跌级再仰视截天花板）：`bash deploy/build.sh && bash scripts/e2e.sh shots`，
   图在 `e2e/out/landing/`，手动拷进 `public/landing/`。改了界面想换图就重跑一次。
 - **WhatsApp 按钮**：服务器 `/etc/kitchen.env` 里设 `KS_WHATSAPP=+7 7xx xxx xx xx`（任何写法都行，取其中的数字）才显示"在 WhatsApp 上联系"，没设就不显示。

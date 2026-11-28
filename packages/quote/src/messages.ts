@@ -3105,6 +3105,12 @@ const ROWS = {
     '同一个方案直接生成给供应商的采购单',
     'Purchase orders for suppliers, from the same project',
   ],
+  l_shotRender: [
+    'Фотореалистичный вид — из того же проекта, в браузере',
+    'Фотореалистік көрініс — сол жобадан, браузерде',
+    '同一个方案直接在浏览器里出的效果图',
+    'A photoreal view, made from the same project in the browser',
+  ],
   l_shotCeiling: [
     'Потолки: натяжные, гипсокартон с подсветкой по периметру',
     'Төбелер: керме, периметрі бойынша жарығы бар гипсокартон',

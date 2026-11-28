@@ -12,7 +12,18 @@ import './landing.css'
 export const dynamic = 'force-dynamic'
 
 /** The pictures are screenshots of the product itself, made by `e2e` (`shots`) on a sample project. */
-const HERO = { src: '/landing/editor.jpg', caption: 'l_shotEditor', w: 1440, h: 860 } as const
+/**
+ * A traced picture of the sample flat (`e2e` `heroRender`), with a smaller one for phones, and the
+ * editor with its price as a small window over its corner.
+ */
+const EDITOR = { src: '/landing/editor.jpg', caption: 'l_shotEditor', w: 1440, h: 860 } as const
+const HERO = {
+  src: '/landing/render.jpg',
+  small: '/landing/render-960.jpg',
+  caption: 'l_shotRender',
+  w: 1600,
+  h: 900,
+} as const
 const FEATURES = [
   { src: '/landing/plan.jpg', caption: 'l_shotPlan', w: 1440, h: 860 },
   { src: '/landing/ceiling.jpg', caption: 'l_shotCeiling', w: 1440, h: 860 },
@@ -41,7 +52,8 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /**
  * The public page: what this is, who it is for, and where each of them starts. One thing a screen:
- * the promise and the product, three numbers, four things it does, three doors, the form.
+ * the promise and a picture of what it makes, three numbers, four things it does, three doors,
+ * the form.
  */
 export default async function WelcomePage() {
   const { t } = await serverT()
@@ -119,15 +131,29 @@ export default async function WelcomePage() {
               )}
             </div>
             <figure className="lp-shot-wide lp-rise lp-rise-4">
-              <img
-                alt={t(HERO.caption)}
-                className="lp-frame"
-                fetchPriority="high"
-                height={HERO.h}
-                src={HERO.src}
-                width={HERO.w}
-              />
-              <figcaption>{t(HERO.caption)}</figcaption>
+              <div className="lp-hero-pic">
+                <img
+                  alt={t(HERO.caption)}
+                  className="lp-frame"
+                  fetchPriority="high"
+                  height={HERO.h}
+                  sizes="(max-width: 1280px) 100vw, 1200px"
+                  src={HERO.src}
+                  srcSet={`${HERO.small} 960w, ${HERO.src} 1600w`}
+                  width={HERO.w}
+                />
+                <img
+                  alt={t(EDITOR.caption)}
+                  className="lp-frame lp-inset"
+                  height={EDITOR.h}
+                  loading="lazy"
+                  src={EDITOR.src}
+                  width={EDITOR.w}
+                />
+              </div>
+              <figcaption>
+                {t(HERO.caption)} · {t(EDITOR.caption)}
+              </figcaption>
             </figure>
           </section>
 
