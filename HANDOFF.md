@@ -21,7 +21,9 @@ Kitchen Studio：给哈萨克斯坦/中亚定制家具店用的设计 + 报价�
   现在面光放在托板内沿外 1 cm、斜向房间中间朝上（`lookAt` 往里 0.6、往上 0.8），4 cm 宽、强度 25，把中间顶面沿跌级洗出一圈暖光；面光朝上，从下面看不到它本身。
   `coveStrips` 现在分得清灯带哪一边贴着吊带（和吊带的内角重合的那两个角），给出朝房间的方向和顶面高度，房间顺时针、逆时针画都对（单元测试）。
   亮度比过 40 和 25（`E2E_COVE=40|25 E2E_EVENING_ONLY=1 bash scripts/e2e.sh heroRender`，测试浏览器里 `window.__ksCove` 可临时改亮度），40 光带发刺、整屋发亮，取 25。
-  晚上的对比图在 `e2e/out/cove-test/night-40.jpg`、`night-25.jpg`。首屏那张白天效果图没有重出。
+  晚上的对比图在 `e2e/out/cove-test/night-40.jpg`、`night-25.jpg`。
+- **首屏效果图按修好的灯槽重出**：白天 `e2e/out/landing-review/hero-day.jpg`、傍晚 `hero-evening.jpg`（不进 Git）。傍晚那张灯槽暖光明显，但窗外是一整块深蓝，
+  首屏用白天那张（顶上看得到灯槽的光带）。`render.jpg` 115 KB、`render-960.jpg` 48 KB。
 
 ### 落地页改版（2026-11-28，第四十五轮：`1f0b5dec`；收尾上一批 `56145e57`）
 
