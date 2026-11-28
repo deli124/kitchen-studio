@@ -63,6 +63,12 @@ export type User = {
   disabled: boolean
   /** Raised to end every session of this user. */
   version: number
+  /**
+   * The password was made for this person and handed over by someone else (a new account, a
+   * reset): it must be replaced by one of their own before anything else is done. Left out once
+   * they chose their own.
+   */
+  mustChange?: boolean
 }
 export type Invite = {
   tokenHash: string
@@ -323,6 +329,7 @@ export function acceptInvite(
       accounts.invites.splice(index, 1)
       user.password = hashed
       user.version++
+      delete user.mustChange
       return user
     }
     if (accounts.users.some((u) => u.email === invite.email)) return 'taken'
@@ -345,13 +352,15 @@ export function acceptInvite(
   })
 }
 
+/** The password stays what it was; and a password someone else made is not one's own. */
 export function changePassword(
   userId: string,
   current: string,
   next: string,
-): User | PasswordProblem | 'wrong' {
+): User | PasswordProblem | 'wrong' | 'same' {
   const user = readAccounts().users.find((u) => u.id === userId)
   if (!user || !checkPassword(current, user.password)) return 'wrong'
+  if (next.normalize('NFKC') === current.normalize('NFKC')) return 'same'
   const problem = passwordProblem(next, user.email)
   if (problem) return problem
   const hashed = hashPassword(next)
@@ -359,6 +368,7 @@ export function changePassword(
     const own = accounts.users.find((u) => u.id === userId)!
     own.password = hashed
     own.version++
+    delete own.mustChange
     return own
   })
 }
@@ -385,6 +395,7 @@ export function setAdminPassword(login: string, password: string, now = Date.now
       existing.password = hashed
       existing.disabled = false
       existing.version++
+      delete existing.mustChange
       return existing
     }
     const user: User = {
@@ -523,7 +534,10 @@ function makePassword(): string {
   return `${part()}-${part()}-${part()}`
 }
 
-/** A ready account for someone in a shop. The password is given back once and kept only as a hash. */
+/**
+ * A ready account for someone in a shop, a crew or a supplier. The password is given back once,
+ * kept only as a hash, and works only to choose their own at the first sign-in.
+ */
 export function addMember(
   shopId: string,
   login: string,
@@ -546,13 +560,17 @@ export function addMember(
       lastLoginAt: null,
       disabled: false,
       version: 1,
+      mustChange: true,
     }
     accounts.users.push(user)
     return { user, password }
   })
 }
 
-/** A new password for someone in this shop; whatever they have open is signed out. */
+/**
+ * A new password for someone in this shop; whatever they have open is signed out, and they choose
+ * their own at the next sign-in.
+ */
 export function resetMember(
   shopId: string,
   userId: string,
@@ -566,6 +584,7 @@ export function resetMember(
     if (!user) return 'missing'
     user.password = hashed
     user.version++
+    user.mustChange = true
     return { user, password }
   })
 }

@@ -107,9 +107,17 @@ function gateAccounts(request: Request, url: URL): NextResponse | null {
   const inside = (...prefixes: string[]) =>
     prefixes.some((p) => pathname === p || pathname.startsWith(`${p}/`))
   const { role } = session.user
+  // A password someone else handed over opens one page: the one to choose one's own. Signing out
+  // and changing the password are under /api/auth/, open above; saying what broke still works.
+  if (session.user.mustChange && !inside('/password', '/api/diag')) {
+    if (api) return NextResponse.json({ error: 'password_change_required' }, { status: 403 })
+    const to = new URL('/password', request.url)
+    if (pathname !== '/') to.searchParams.set('next', `${pathname}${url.search}`)
+    return NextResponse.redirect(to)
+  }
   // A crew or a supplier has its own desk and nothing of a shop's: no projects, prices or customers.
   if (kindOf(session.shop) !== 'shop') {
-    if (inside('/partner', '/api/market/me', '/account', '/api/inbox')) return null
+    if (inside('/partner', '/api/market/me', '/account', '/api/inbox', '/password')) return null
     if (api) return NextResponse.json({ error: 'forbidden' }, { status: 403 })
     return NextResponse.redirect(new URL('/partner', request.url))
   }

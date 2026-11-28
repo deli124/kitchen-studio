@@ -14,6 +14,7 @@ const KNOWN = [
   'long',
   'guessable',
   'wrong',
+  'same',
   'expired',
   'taken',
   'bad_login',
@@ -197,7 +198,11 @@ export function JoinForm({
   )
 }
 
-export function PasswordForm() {
+/**
+ * `first`: the person signed in with a password someone else gave them, and goes there once they
+ * have chosen their own.
+ */
+export function PasswordForm({ first }: { first?: string } = {}) {
   const { t } = useT()
   const problem = useProblem()
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null)
@@ -211,14 +216,15 @@ export function PasswordForm() {
       current: form.get('current'),
       next: form.get('next'),
     })
+    if (result.ok && first !== undefined) return window.location.assign(first)
     setStatus(
       result.ok ? { ok: true, text: t('saved') } : { ok: false, text: problem(result.error) },
     )
     if (result.ok) element.reset()
   }
   return (
-    <form className="flex max-w-sm flex-col gap-3" onSubmit={submit}>
-      <Field label={t('currentPassword')}>
+    <form className="flex max-w-sm flex-col gap-3" data-testid="password-form" onSubmit={submit}>
+      <Field label={first !== undefined ? t('pw_given') : t('currentPassword')}>
         <input
           autoComplete="current-password"
           className={FIELD}

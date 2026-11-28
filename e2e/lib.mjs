@@ -194,6 +194,15 @@ export async function signIn(page, base, login, password) {
   await page.locator('input[name=email]').fill(login)
   await page.locator('input[name=password]').fill(password)
   await Promise.all([page.waitForURL((url) => !url.pathname.startsWith('/login'), { timeout: 30_000 }), page.locator('form button[type=submit]').click()])
+  if (new URL(page.url()).pathname !== '/password') return { password, changed: false }
+  // A password someone else handed over: the person chooses their own before anything else.
+  const own = testPassword()
+  const form = page.locator('[data-testid=password-form]')
+  await form.locator('input[name=current]').fill(password)
+  await form.locator('input[name=next]').fill(own)
+  await form.locator('input[name=repeat]').fill(own)
+  await Promise.all([page.waitForURL((url) => url.pathname !== '/password', { timeout: 30_000 }), form.locator('button[type=submit]').click()])
+  return { password: own, changed: true }
 }
 
 /** Sets a password through an invitation link, as the person it was made for. */

@@ -1918,16 +1918,16 @@ const ROWS = {
   copyAll: ['Скопировать всё', 'Барлығын көшіру', '复制全部', 'Copy all'],
   copied: ['Скопировано', 'Көшірілді', '已复制', 'Copied'],
   accountText: [
-    'Сайт: {u}\nЛогин: {l}\nПароль: {p}',
-    'Сайт: {u}\nЛогин: {l}\nҚұпиясөз: {p}',
-    '网址：{u}\n账号：{l}\n密码：{p}',
-    'Site: {u}\nLogin: {l}\nPassword: {p}',
+    'Сайт: {u}\nЛогин: {l}\nПароль: {p}\nПри первом входе задайте свой пароль.',
+    'Сайт: {u}\nЛогин: {l}\nҚұпиясөз: {p}\nАлғаш кіргенде өз құпиясөзіңізді қойыңыз.',
+    '网址：{u}\n账号：{l}\n密码：{p}\n第一次登录时要换成自己的密码。',
+    'Site: {u}\nLogin: {l}\nPassword: {p}\nAt the first sign-in you set a password of your own.',
   ],
   accountHint: [
-    'Пароль показан один раз. Передайте его только этому человеку; сменить можно в разделе «Аккаунт».',
-    'Құпиясөз бір рет көрсетіледі. Тек осы адамға беріңіз; «Аккаунт» бөлімінде ауыстыруға болады.',
-    '密码只显示这一次，只发给本人；对方登录后可在“账号”里改。',
-    'The password is shown once. Give it to this person only; they can change it under Account.',
+    'Пароль показан один раз. Передайте его только этому человеку: при первом входе он задаст свой, и этот перестанет работать.',
+    'Құпиясөз бір рет көрсетіледі. Тек осы адамға беріңіз: алғаш кіргенде ол өзінікін қояды, ал бұл жұмыс істемей қалады.',
+    '密码只显示这一次，只发给本人：对方第一次登录时要换成自己的密码，这个密码随即失效。',
+    'The password is shown once. Give it to this person only: at the first sign-in they set their own, and this one stops working.',
   ],
   personAdded: ['Аккаунт готов', 'Аккаунт дайын', '账号已建好', 'The account is ready'],
   passwordReset: [
@@ -3290,6 +3290,30 @@ const ROWS = {
     'The walls are up, but no room was found between them; most likely somewhere they do not meet. Press "Look again"; if that does not help, close the walls in 2D.',
   ],
   h_roomsRetry: ['Искать снова', 'Қайта іздеу', '重新找房间', 'Look again'],
+  pw_firstTitle: [
+    'Задайте свой пароль',
+    'Өз құпиясөзіңізді қойыңыз',
+    '设置你自己的密码',
+    'Set a password of your own',
+  ],
+  pw_firstHint: [
+    'Вы вошли как {l} с паролем, который вам передали. Задайте свой — после этого переданный пароль перестанет работать.',
+    'Сіз {l} ретінде сізге берілген құпиясөзбен кірдіңіз. Өзіңіздікін қойыңыз — содан кейін берілген құпиясөз жұмыс істемейді.',
+    '你用别人发给你的密码登录了 {l}。先设一个自己的密码，之后发给你的那个密码就不能用了。',
+    'You signed in as {l} with a password someone gave you. Set your own; the one you were given stops working then.',
+  ],
+  pw_given: [
+    'Пароль, который вам передали',
+    'Сізге берілген құпиясөз',
+    '发给你的密码',
+    'The password you were given',
+  ],
+  e_same: [
+    'Новый пароль совпадает с прежним. Придумайте другой.',
+    'Жаңа құпиясөз бұрынғымен бірдей. Басқасын ойлап табыңыз.',
+    '新密码和原来的一样，请换一个。',
+    'The new password is the same as the old one. Choose another.',
+  ],
 } satisfies Record<string, Row>
 
 export type MessageKey = keyof typeof ROWS

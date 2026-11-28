@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
   acceptInvite,
+  addMember,
   changeAccounts,
   changeMember,
   changePassword,
@@ -20,6 +21,7 @@ import {
   readAccounts,
   readOnly,
   readSession,
+  resetMember,
   SESSION_SECONDS,
   setAdminPassword,
   setShopSuspended,
@@ -212,6 +214,28 @@ describe('members', () => {
     const two = join_(shop.id, 'b@x.kz')
     expect(changeMember(shop.id, one.id, { role: 'staff' })).toBe('ok')
     expect(changeMember(shop.id, two.id, { disabled: true })).toBe('last_owner')
+  })
+
+  test('a password handed over must be replaced by one of their own, and then works no more', () => {
+    const shop = createShop('A')
+    const owner = join_(shop.id, 'a@x.kz')
+    expect(owner.mustChange).toBeUndefined()
+    const made = addMember(shop.id, 'clerk', 'staff')
+    if (typeof made === 'string') throw new Error(made)
+    expect(made.user.mustChange).toBe(true)
+    const clerk = signIn('clerk', made.password)!
+    expect(clerk.mustChange).toBe(true)
+    expect(changePassword(clerk.id, made.password, made.password)).toBe('same')
+    expect(typeof changePassword(clerk.id, made.password, 'another horse 9')).toBe('object')
+    expect(readAccounts().users.find((u) => u.id === clerk.id)!.mustChange).toBeUndefined()
+    expect(signIn('clerk', made.password)).toBeNull()
+    // A reset hands a password over again; a reset link lets them choose it themselves.
+    const reset = resetMember(shop.id, clerk.id)
+    if (typeof reset === 'string') throw new Error(reset)
+    expect(reset.user.mustChange).toBe(true)
+    const token = createInvite({ shopId: shop.id, role: 'staff', userId: clerk.id, email: 'clerk' })
+    expect(typeof acceptInvite(token, '', 'a third horse 7')).toBe('object')
+    expect(readAccounts().users.find((u) => u.id === clerk.id)!.mustChange).toBeUndefined()
   })
 
   test('folder names cannot leave the shops folder', () => {

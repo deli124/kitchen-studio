@@ -881,6 +881,42 @@ try {
       ? { cookie: response.headers.get('set-cookie')!.split(';')[0]! }
       : null
   }
+  // ── A password someone else handed over opens nothing but the page to choose one's own ──
+  const OWN = 'own choice 4711'
+  /** Signs in with a handed-over password and chooses one's own, as the page makes them do. */
+  const chooseOwn = async (login: string, given: string, from: string): Promise<Who> => {
+    const headers = { 'x-forwarded-for': from }
+    const first = await call(
+      NOBODY,
+      'POST',
+      '/api/auth/login',
+      { email: login, password: given },
+      headers,
+    )
+    const handed: Who = { cookie: first.headers.get('set-cookie')?.split(';')[0] ?? '' }
+    const held = await call(handed, 'GET', '/api/inbox')
+    const changed = await call(
+      handed,
+      'POST',
+      '/api/auth/password',
+      { current: given, next: OWN },
+      headers,
+    )
+    const own: Who = { cookie: changed.headers.get('set-cookie')?.split(';')[0] ?? '' }
+    check(
+      `${login}: the handed password signs in to nothing but changing it, then works no more`,
+      first.status === 204 &&
+        held.status === 403 &&
+        ((await held.json()) as { error?: string }).error === 'password_change_required' &&
+        changed.status === 204 &&
+        (await call(own, 'GET', '/api/inbox')).status === 200 &&
+        (await call(handed, 'GET', '/api/inbox')).status === 401 &&
+        (await call(NOBODY, 'POST', '/api/auth/login', { email: login, password: given }, headers))
+          .status === 401,
+      [first.status, held.status, changed.status],
+    )
+    return own
+  }
   for (const page of ['/', '/orders', '/prices', '/team', '/admin', '/account'])
     check(`administrator opens ${page}`, (await call(admin, 'GET', page)).status === 200)
   const own = await call(admin, 'POST', '/api/scenes', { name: 'Own kitchen of admin', graph })
@@ -924,10 +960,55 @@ try {
       /^([a-z2-9]{4}-){2}[a-z2-9]{4}$/.test(anna.password),
     anna.login,
   )
-  const ownerC = (await signInAs('anna', anna.password))!
+  const handedC = (await signInAs('anna', anna.password))!
+  const goesTo = async (path: string) =>
+    (await call(handedC, 'GET', path)).headers.get('location') ?? ''
   check(
-    'and it works at once',
-    ownerC !== null && (await call(ownerC, 'GET', '/prices')).status === 200,
+    'a handed-over password signs in, and every page leads to choosing one’s own',
+    handedC !== null &&
+      new URL(await goesTo('/'), 'http://x').pathname === '/password' &&
+      (await goesTo('/prices')).endsWith('/password?next=%2Fprices') &&
+      (await call(handedC, 'GET', '/password')).status === 200,
+  )
+  for (const [method, path, body] of [
+    ['GET', '/api/scenes', undefined],
+    ['POST', '/api/scenes', { name: 'Before the password', graph }],
+    ['GET', '/api/kitchen/prices', undefined],
+    ['GET', '/api/inbox', undefined],
+    ['POST', '/api/team', { action: 'add', login: 'sneaky', role: 'staff' }],
+    ['POST', '/api/admin', { action: 'create', name: 'X', login: 'sneakier' }],
+  ] as const)
+    check(
+      `nothing else answers before it is changed: ${method} ${path}`,
+      (await call(handedC, method, path, body)).status === 403,
+    )
+  check(
+    'the handed password again is not one’s own',
+    (
+      await call(handedC, 'POST', '/api/auth/password', {
+        current: anna.password,
+        next: anna.password,
+      })
+    ).status === 400,
+  )
+  const changedC = await call(handedC, 'POST', '/api/auth/password', {
+    current: anna.password,
+    next: OWN,
+  })
+  const ownerC: Who = { cookie: changedC.headers.get('set-cookie')?.split(';')[0] ?? '' }
+  check(
+    'once changed it all opens; the handed password and the session it opened are dead',
+    changedC.status === 204 &&
+      (await call(ownerC, 'GET', '/prices')).status === 200 &&
+      (await call(ownerC, 'GET', '/password')).headers.get('location')?.endsWith('/') === true &&
+      (await call(handedC, 'GET', '/api/scenes')).status === 401 &&
+      (await signInAs('anna', anna.password)) === null &&
+      readAccounts().users.find((u) => u.email === 'anna')?.mustChange === undefined,
+  )
+  check(
+    'and nothing was made before it',
+    !(await (await call(ownerC, 'GET', '/')).text()).includes('Before the password') &&
+      !readAccounts().users.some((u) => u.email === 'sneaky' || u.email === 'sneakier'),
   )
   check(
     'and shows nothing of others',
@@ -949,14 +1030,13 @@ try {
     (await call(ownerC, 'GET', '/api/scenes')).status === 401 &&
       (await signInAs('anna', anna.password)) === null,
   )
-  const ownerC2 = (await signInAs('anna', reset.password))!
-  check('and the new password works', ownerC2 !== null)
+  const ownerC2 = await chooseOwn('anna', reset.password, '10.9.0.1')
   const boris = (
     (await (
       await call(ownerC2, 'POST', '/api/team', { action: 'add', login: 'boris', role: 'staff' })
     ).json()) as Ready
   ).account
-  const staffC = (await signInAs('boris', boris.password))!
+  const staffC = await chooseOwn('boris', boris.password, '10.9.0.2')
   check(
     'an owner adds staff the same way',
     staffC !== null &&
@@ -969,7 +1049,7 @@ try {
       await call(admin, 'POST', '/api/team', { action: 'add', login: 'helper', role: 'owner' })
     ).json()) as Ready
   ).account
-  const helperWho = (await signInAs('helper', helper.password))!
+  const helperWho = await chooseOwn('helper', helper.password, '10.9.0.3')
   for (const action of ['reset', 'disable', 'remove', 'role'] as const)
     check(
       `a co-owner cannot ${action} the administrator`,
@@ -1496,6 +1576,7 @@ try {
         })
       ).status === status,
     )
+  let approved = 0
   const letIn = async (name: string, login: string): Promise<Who> => {
     const response = await call(admin, 'POST', '/api/market/admin', {
       action: 'approve',
@@ -1503,11 +1584,7 @@ try {
       login,
     })
     const { account } = (await response.json()) as { account: { password: string } }
-    const signedIn = await call(NOBODY, 'POST', '/api/auth/login', {
-      email: login,
-      password: account.password,
-    })
-    return { cookie: signedIn.headers.get('set-cookie')!.split(';')[0]! }
+    return chooseOwn(login, account.password, `10.9.1.${++approved}`)
   }
   const crewOne = await letIn('Crew One', 'crewone')
   const crewTwo = await letIn('Crew Two', 'crewtwo')
@@ -1852,15 +1929,7 @@ try {
   const hired = (await (
     await call(ownerA, 'POST', '/api/team', { action: 'add', login: 'clerka', role: 'staff' })
   ).json()) as { account: { password: string } }
-  const clerkIn = await call(
-    NOBODY,
-    'POST',
-    '/api/auth/login',
-    { email: 'clerka', password: hired.account.password },
-    { 'x-forwarded-for': '10.8.0.1' },
-  )
-  check('a new clerk of shop A signs in', clerkIn.status === 204, clerkIn.status)
-  const clerkA: Who = { cookie: clerkIn.headers.get('set-cookie')?.split(';')[0] ?? '' }
+  const clerkA = await chooseOwn('clerka', hired.account.password, '10.8.0.1')
   const clerkName = readAccounts().users.find((u) => u.email === 'clerka')?.name ?? 'clerka'
   check('staff who were let go see no orders', (await call(staffA, 'GET', po)).status === 401)
   for (const [name, who, status] of [
