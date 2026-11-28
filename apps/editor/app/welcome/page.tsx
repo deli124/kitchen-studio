@@ -16,7 +16,7 @@ const HERO = { src: '/landing/editor.jpg', caption: 'l_shotEditor', w: 1440, h: 
 const FEATURES = [
   { src: '/landing/plan.jpg', caption: 'l_shotPlan', w: 1440, h: 860 },
   { src: '/landing/ceiling.jpg', caption: 'l_shotCeiling', w: 1440, h: 860 },
-  { src: '/landing/proposal.jpg', caption: 'l_shotProposal', w: 1440, h: 860 },
+  { src: '/landing/proposal.jpg', caption: 'l_shotProposal', w: 900, h: 900 },
   { src: '/landing/purchase.jpg', caption: 'l_shotPurchase', w: 1440, h: 860 },
 ] as const
 
