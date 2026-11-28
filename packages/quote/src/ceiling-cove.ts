@@ -218,32 +218,66 @@ export function coveLength(polygon: Point[], width: number): number {
 
 /**
  * Where a cove's strips are, for a traced picture to light: the middle of each run, the way it
- * runs and its length. The strip shines up, at the middle of the ceiling and the band's edge.
+ * runs, which way is in towards the room, its length, and the ceiling's height over it. The strip's
+ * light goes up and in, over the ledge, onto the middle of the ceiling.
  */
 export function coveStrips(
   nodes: Record<string, { type?: unknown; metadata?: unknown; topology?: unknown }>,
-): { position: [number, number, number]; along: Point; length: number }[] {
+): {
+  position: [number, number, number]
+  along: Point
+  inward: Point
+  length: number
+  ceiling: number
+}[] {
+  const corners = (node: { topology?: unknown }) =>
+    ((node.topology as CoveTopology | undefined)?.vertices ?? []).map((v) => v.position)
+  const key = (p: number[]) => `${Math.round(p[0]! * 1000)} ${Math.round(p[2]! * 1000)}`
+  // The band's inner corners are the strip's outer ones: that tells the strip's two sides apart.
+  const bands = new Map<string, { keys: Set<string>; top: number }>()
+  for (const node of Object.values(nodes)) {
+    const tag = coveTag(node)
+    if (tag?.part !== 'band') continue
+    const band = bands.get(tag.zoneId) ?? { keys: new Set<string>(), top: -Infinity }
+    for (const p of corners(node)) {
+      band.keys.add(key(p))
+      band.top = Math.max(band.top, p[1]!)
+    }
+    bands.set(tag.zoneId, band)
+  }
   const strips: ReturnType<typeof coveStrips> = []
   for (const node of Object.values(nodes)) {
     const tag = coveTag(node)
     if (tag?.part !== 'strip') continue
-    const vertices = (node.topology as CoveTopology | undefined)?.vertices ?? []
-    if (vertices.length < 8) continue
-    const under = vertices.slice(0, 4).map((v) => v.position)
-    const top = Math.max(...vertices.map((v) => v.position[1]))
-    // The strip's underside goes round two corners on one long side, then two on the other.
-    const [a, b] = under as [[number, number, number], [number, number, number]]
-    const along: Point = [b[0] - a[0], b[2] - a[2]]
+    const band = bands.get(tag.zoneId)
+    const under = corners(node).slice(0, 4)
+    if (!band || under.length < 4) continue
+    const top = Math.max(...corners(node).map((p) => p[1]!))
+    // The underside goes round two corners on one long side, then two on the other.
+    const [a, b, c, d] = under as number[][] as [number[], number[], number[], number[]]
+    const [outer, inner] =
+      band.keys.has(key(a)) && band.keys.has(key(b))
+        ? [
+            [a, b],
+            [d, c],
+          ]
+        : [
+            [d, c],
+            [a, b],
+          ]
+    const along: Point = [outer[1]![0]! - outer[0]![0]!, outer[1]![2]! - outer[0]![2]!]
     const length = Math.hypot(along[0], along[1])
     if (length < 0.05) continue
+    const mid = (p: number[], q: number[]): Point => [(p[0]! + q[0]!) / 2, (p[2]! + q[2]!) / 2]
+    const o = mid(outer[0]!, outer[1]!)
+    const i = mid(inner[0]!, inner[1]!)
+    const across = Math.hypot(i[0] - o[0], i[1] - o[1]) || 1
     strips.push({
-      position: [
-        under.reduce((sum, p) => sum + p[0], 0) / 4,
-        top + 0.004,
-        under.reduce((sum, p) => sum + p[2], 0) / 4,
-      ],
+      position: [(o[0] + i[0]) / 2, top, (o[1] + i[1]) / 2],
       along: [along[0] / length, along[1] / length],
+      inward: [(i[0] - o[0]) / across, (i[1] - o[1]) / across],
       length,
+      ceiling: band.top,
     })
   }
   return strips

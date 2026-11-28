@@ -131,6 +131,12 @@ const SKY_WIDTH = 64
 const SKY_HEIGHT = 32
 /** Ceiling lights are set about this far apart, in metres. */
 const LAMP_SPACING = 1.5
+/** A cove's LED strip: warm white, and how bright it is in the traced picture. */
+const COVE_LIGHT = { color: 0xffd6a0, strength: 25 }
+
+/** The strip's brightness; a browser driven by a test may set another, to compare pictures. */
+const coveStrength = () =>
+  (navigator.webdriver && Number((window as { __ksCove?: number }).__ksCove)) || COVE_LIGHT.strength
 
 /**
  * The widest panorama a 2D canvas here still draws: a browser can hand out a canvas too large to
@@ -355,11 +361,20 @@ export async function openRenderStudio(options: Options): Promise<RenderStudio> 
       led.rotation.set(-Math.PI / 2, 0, strip.angle, 'YXZ')
       scene.add(led)
     }
-    // A stepped ceiling's strips, on the ledge in the cove, shining up at the ceiling's middle.
+    // A stepped ceiling's cove: the strip's light comes out over the ledge, up and in, and washes
+    // the middle of the ceiling along the step. Shone from the ledge's edge, tilted towards the
+    // room, so the panel itself is never seen from below; from where the strip lies it would only
+    // light the ledge's back.
     for (const strip of coveStrips(options.graph.nodes)) {
-      const led = new THREE.RectAreaLight(0xffd9a8, 12, strip.length, 0.03)
-      led.position.set(...strip.position)
-      led.rotation.set(Math.PI / 2, 0, Math.atan2(strip.along[1], strip.along[0]), 'YXZ')
+      const out = COVE_LEDGE.reach + 0.01
+      const at = new THREE.Vector3(
+        strip.position[0] + strip.inward[0] * out,
+        strip.position[1] + 0.005,
+        strip.position[2] + strip.inward[1] * out,
+      )
+      const led = new THREE.RectAreaLight(COVE_LIGHT.color, coveStrength(), strip.length, 0.04)
+      led.position.copy(at)
+      led.lookAt(at.x + strip.inward[0] * 0.6, at.y + 0.8, at.z + strip.inward[1] * 0.6)
       scene.add(led)
     }
     // The tracer reads a sky only when it is handed a new one, so each change of light makes one.

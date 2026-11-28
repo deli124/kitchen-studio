@@ -2604,6 +2604,8 @@ export const scenarios = {
       await page.waitForSelector('[data-testid=render-aim]', { timeout: 120_000 })
       await sleep(3000)
     }
+    // E2E_COVE compares brightnesses of the cove's strip without a new build.
+    if (process.env.E2E_COVE) await page.evaluate((n) => { window.__ksCove = n }, Number(process.env.E2E_COVE))
     const canvas = page.locator('[data-testid=render-canvas]')
     const save = (name, quality = 0.86) =>
       canvas.evaluate((c, q) => c.toDataURL('image/jpeg', q), quality).then((url) =>
@@ -2618,7 +2620,8 @@ export const scenarios = {
     const spot = Number(process.env.E2E_SPOT ?? 1)
     if (spots > 1) await page.locator('[data-testid=render-aim] button', { hasText: new RegExp(`^${spot}$`) }).click()
     await sleep(2000)
-    for (const [light, name] of [['День', 'hero.jpg'], ['Вечер', 'hero-night.jpg']]) {
+    const times = process.env.E2E_EVENING_ONLY ? [['Вечер', 'hero-night.jpg']] : [['День', 'hero.jpg'], ['Вечер', 'hero-night.jpg']]
+    for (const [light, name] of times) {
       await page.locator('[data-testid=render-aim] button', { hasText: light }).click()
       await sleep(1500)
       await page.getByRole('button', { name: 'Создать изображение' }).click()

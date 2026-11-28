@@ -116,8 +116,33 @@ describe('a stepped ceiling', () => {
     expect(strips).toHaveLength(4)
     const total = strips.reduce((sum, s) => sum + s.length, 0)
     expect(total).toBeCloseTo(coveLength(room, 0.4), 6)
-    for (const strip of strips) expect(strip.position[1]).toBeGreaterThan(2.58 + COVE_LEDGE.height)
+    for (const strip of strips) {
+      expect(strip.position[1]).toBeGreaterThan(2.58 + COVE_LEDGE.height)
+      expect(strip.ceiling).toBeCloseTo(2.7, 6)
+      // In towards the room: from the strip, half a metre on is nearer the middle (2, 1.5).
+      const [x, , z] = strip.position
+      const before = Math.hypot(x - 2, z - 1.5)
+      const after = Math.hypot(x + strip.inward[0] * 0.5 - 2, z + strip.inward[1] * 0.5 - 1.5)
+      expect(after).toBeLessThan(before)
+    }
     expect(coveTag({ type: 'item', metadata: { [COVE_TAG]: {} } })).toBeNull()
+    // Drawn the other way round, the strips still face the room.
+    const reversed = Object.fromEntries(
+      covePieces([...room].reverse(), 2.7, cove)!.map((piece, i) => [
+        `block_${i}`,
+        {
+          type: 'block',
+          topology: piece.topology,
+          metadata: { [COVE_TAG]: { zoneId: 'zone_b', ...cove, part: piece.part } },
+        },
+      ]),
+    )
+    for (const strip of coveStrips(reversed)) {
+      const [x, , z] = strip.position
+      expect(
+        Math.hypot(x + strip.inward[0] * 0.5 - 2, z + strip.inward[1] * 0.5 - 1.5),
+      ).toBeLessThan(Math.hypot(x - 2, z - 1.5))
+    }
   })
 })
 
