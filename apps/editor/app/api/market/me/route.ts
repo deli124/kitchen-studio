@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { sameOrigin } from '@/lib/account-http'
 import {
   agreeInDeal,
-  type Deal,
+  dealForCrew,
   dealsOfCrew,
   declineDeal,
   deleteProduct,
@@ -40,7 +40,6 @@ const answer = (body: unknown, status = 200) =>
   NextResponse.json(body, { status, headers: { 'Cache-Control': 'no-store' } })
 
 /** What the crew sees of a conversation: the customer's link is not part of it. */
-const dealForCrew = ({ customerKey: _key, ...deal }: Deal) => deal
 const productForOwner = (product: Product) => ({
   ...product,
   photoUrl: product.photo ? marketFileUrl(product.partnerId, product.photo) : null,

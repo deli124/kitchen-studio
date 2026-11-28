@@ -1610,6 +1610,12 @@ try {
     'a crew cannot agree to its own price either',
     (await call(crewOne, 'POST', '/api/market/me', { action: 'agree', dealId })).status === 409,
   )
+  const jobPage = `/partner/job/${dealId}`
+  check(
+    'before a deal is agreed the crew has no drawings of the job',
+    (await call(crewOne, 'GET', jobPage)).status === 404 &&
+      !(await desk(crewOne)).deals[0]!.drawings,
+  )
   check(
     "the customer shakes on the crew's price",
     (await call(NOBODY, 'POST', crewsUrl, { action: 'agree', dealId })).status === 200,
@@ -1625,6 +1631,42 @@ try {
     (await call(NOBODY, 'POST', crewsUrl, { action: 'rate', dealId, stars: 1, text: 'no' }))
       .status === 409,
   )
+  // Agreed: the crew reads the job's drawings and quantities, and nothing of the shop's money.
+  const agreedDesk = await desk(crewOne)
+  check(
+    'once agreed the crew is told it may read the drawings, not where the job is kept',
+    agreedDesk.deals[0]!.drawings === true && !JSON.stringify(agreedDesk).includes('"job"'),
+  )
+  const job = await call(crewOne, 'GET', jobPage)
+  const jobText = await job.text()
+  check(
+    'the crew opens the job, and no purchase price or margin of the shop is in it',
+    job.status === 200 &&
+      jobText.includes('Secret kitchen of A') &&
+      !jobText.includes('7777') &&
+      !jobText.includes('marginPercent'),
+    [job.status, jobText.match(/.{40}7777.{20}/)?.[0]],
+  )
+  check(
+    "the customer's page does not say where the job is kept",
+    !(await (await call(NOBODY, 'GET', crewsUrl)).text()).includes('"job"'),
+  )
+  for (const [name, who, status] of [
+    ['another crew', crewTwo, 404],
+    ['a supplier', tilesTwo, 404],
+  ] as const)
+    check(`${name} cannot open the job`, (await call(who, 'GET', jobPage)).status === status)
+  for (const [name, who, to] of [
+    ['nobody', NOBODY, '/login'],
+    ["the shop's owner", ownerA, '/'],
+  ] as const) {
+    const sent = await call(who, 'GET', jobPage)
+    check(
+      `${name} is sent away from the crew's job page`,
+      sent.status === 307 && new URL(sent.headers.get('location') ?? '', BASE).pathname === to,
+      [sent.status, sent.headers.get('location')],
+    )
+  }
   check(
     'crew pages from another site are refused',
     (

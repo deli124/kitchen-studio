@@ -189,6 +189,15 @@ const DealSchema = z.object({
     .object({ stars: z.number().int().min(1).max(5), text: text(600), at: z.string().max(40) })
     .nullable(),
   createdAt: z.string().max(40),
+  /**
+   * Which shop's project the job is, so that once it is agreed the crew can read its drawings and
+   * quantities (never its prices). The customer's link itself is never kept. Left out by deals made
+   * before there was this; `shop` is null without accounts.
+   */
+  job: z
+    .object({ shop: z.string().max(20).nullable(), project: z.string().max(64) })
+    .nullable()
+    .optional(),
 })
 export type Deal = z.infer<typeof DealSchema>
 export type DealProblem = 'missing' | 'closed' | 'no_price' | 'full' | 'rated' | 'not_agreed'
@@ -217,6 +226,23 @@ export async function dealsOfCrew(crewId: string): Promise<Deal[]> {
   return (await readDeals()).filter((d) => d.crewId === crewId)
 }
 
+/** What a crew's desk is told about a deal: not the customer's key, and not where the job is kept. */
+export type CrewDeal = Omit<Deal, 'customerKey' | 'job'> & { drawings: boolean }
+export const dealForCrew = ({ customerKey: _key, job, ...deal }: Deal): CrewDeal => ({
+  ...deal,
+  drawings: deal.status === 'agreed' && !!job,
+})
+
+/** The job behind a deal this crew has agreed on, or null for anything else. */
+export async function agreedJob(
+  crewId: string,
+  dealId: string,
+): Promise<{ deal: Deal; job: NonNullable<Deal['job']> } | null> {
+  if (!ID.test(dealId)) return null
+  const deal = (await readDeals()).find((d) => d.id === dealId && d.crewId === crewId)
+  return deal?.status === 'agreed' && deal.job ? { deal, job: deal.job } : null
+}
+
 export type Word = { text: string; price: number | null }
 
 /** The customer writes to a crew for the first time. One conversation per crew. */
@@ -226,6 +252,7 @@ export async function askCrew(
   about: Pick<Deal, 'projectName' | 'shopName' | 'customerName' | 'customerPhone'>,
   word: Word,
   now = Date.now(),
+  job: Deal['job'] = null,
 ): Promise<Deal | DealProblem> {
   if (!(await approvedPartners('crew')).some((p) => p.id === crewId)) return 'missing'
   const key = customerKeyOf(token)
@@ -245,6 +272,7 @@ export async function askCrew(
       agreed: null,
       rating: null,
       createdAt: at,
+      job,
     }
     deals.push(deal)
     return deal

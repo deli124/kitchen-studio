@@ -49,6 +49,7 @@ export function SupplierOrders() {
       {orders?.map((order) => (
         <details
           className="rounded-xl border border-border/60 p-3 text-sm"
+          data-number={order.number}
           data-status={order.status}
           key={order.id}
         >
@@ -105,7 +106,12 @@ export function SupplierOrders() {
                 placeholder={t('po_confirmNote')}
                 value={notes[order.id] ?? ''}
               />
-              <button className={PRIMARY_PILL} onClick={() => void confirm(order.id)} type="button">
+              <button
+                className={PRIMARY_PILL}
+                data-testid="supplier-confirm"
+                onClick={() => void confirm(order.id)}
+                type="button"
+              >
                 {t('po_confirm')}
               </button>
             </div>

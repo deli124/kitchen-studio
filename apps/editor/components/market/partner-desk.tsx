@@ -1,7 +1,7 @@
 'use client'
 
 import { formatDate, formatMoney, type MessageKey } from '@kitchen/quote/messages'
-import { Box, Camera, Plus, Sparkles, Star, Trash2 } from 'lucide-react'
+import { Box, Camera, FileText, Plus, Sparkles, Star, Trash2 } from 'lucide-react'
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import type { PartnerDesk as Desk } from '@/app/api/market/me/route'
 import { PRIMARY_PILL, SECONDARY_PILL } from '@/components/app-shell'
@@ -230,6 +230,15 @@ function DealCard({ deal, act }: { deal: Deal; act: (body: object) => Promise<un
             </span>
           )}
         </p>
+      )}
+      {deal.drawings && (
+        <a
+          className={`${SECONDARY_PILL} self-start`}
+          data-testid="deal-drawings"
+          href={`/partner/job/${deal.id}`}
+        >
+          <FileText className="h-4 w-4" /> {t('m_jobOpen')}
+        </a>
       )}
       {deal.status === 'declined' && <p className="text-muted-foreground">{t('m_declined')}</p>}
       {deal.status === 'talking' && (

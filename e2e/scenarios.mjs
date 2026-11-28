@@ -32,6 +32,96 @@ const played = (page, bytes) =>
     return { duration: video.duration, width: video.videoWidth, first: await at(1.5), last: await at(Math.max(0, video.duration - 1.5)) }
   }, bytes.toString('base64'))
 
+/** A square picture drawn in the page, as PNG bytes: a photo for a product. */
+const squarePng = async (page, colour) =>
+  Buffer.from(
+    await page.evaluate(async (colour) => {
+      const canvas = document.createElement('canvas')
+      canvas.width = canvas.height = 400
+      const pen = canvas.getContext('2d')
+      pen.fillStyle = colour
+      pen.fillRect(0, 0, 400, 400)
+      pen.fillStyle = '#e8dccb'
+      for (let i = 0; i < 400; i += 100) pen.fillRect(i, 0, 3, 400)
+      const blob = await new Promise((done) => canvas.toBlob(done, 'image/png'))
+      return [...new Uint8Array(await blob.arrayBuffer())]
+    }, colour),
+  )
+
+/** What a new-account card says: the login and the password shown once. */
+async function madeAccount(page) {
+  const card = page.locator('[data-testid=new-account]').last()
+  await card.waitFor({ timeout: 15_000 })
+  const values = await card.locator('dd').allInnerTexts()
+  return { login: values[1].trim(), password: values[2].trim() }
+}
+
+/** A shop the administrator opens, and its owner signed in in a window of their own. */
+async function newShopOwner(browser, base, admin, name) {
+  const desk = await person(browser, { state: admin })
+  await desk.page.goto(`${base}/admin`, { waitUntil: 'networkidle' })
+  const form = desk.page.locator('form:has(input[name=login]):has(input[name=name])')
+  await form.locator('input[name=name]').fill(name)
+  await form.locator('input[name=login]').fill(`owner${Date.now() % 10_000_000}`)
+  await form.locator('button[type=submit]').click()
+  const account = await madeAccount(desk.page)
+  await desk.context.close()
+  const owner = await person(browser)
+  await signIn(owner.page, base, account.login, account.password)
+  return owner
+}
+
+/** Asks to join at /partners, is let in by the administrator, and signs in to its desk. */
+async function joinedPartner(browser, base, admin, kind, name, check) {
+  const visitor = await person(browser)
+  await visitor.page.goto(`${base}/partners?kind=${kind}`, { waitUntil: 'networkidle' })
+  const form = visitor.page.locator('[data-testid=join-form]')
+  const fields = form.locator('input:not([type=radio]):not([type=checkbox])')
+  await fields.nth(0).fill(name)
+  await fields.nth(1).fill('Алматы')
+  await fields.nth(2).fill('+7 701 555 00 11')
+  if (kind === 'crew') {
+    await form.locator('label', { hasText: '橱柜安装' }).click()
+    await form.locator('label', { hasText: '贴砖' }).click()
+  }
+  await form.locator('textarea').fill(kind === 'crew' ? 'Бригада из трёх человек' : 'Керамогранит со склада в Алматы')
+  await form.locator('button[type=submit]').click()
+  await visitor.page.waitForSelector('[data-testid=join-sent]', { timeout: 15_000 }).catch(() => {})
+  check(`the ${kind} asks to join`, (await visitor.page.locator('[data-testid=join-sent]').count()) === 1)
+  await visitor.context.close()
+  const desk = await person(browser, { state: admin })
+  await desk.page.goto(`${base}/admin`, { waitUntil: 'networkidle' })
+  const card = desk.page.locator(`[data-partner="${name}"]`)
+  await card.locator('input').fill(`${kind}${Date.now() % 10_000_000}`)
+  await card.locator('button[type=submit]').click()
+  const account = await madeAccount(desk.page)
+  check(`the administrator lets the ${kind} in and gets its account`, account.password.length >= 10)
+  await desk.context.close()
+  const partner = await person(browser)
+  await signIn(partner.page, base, account.login, account.password)
+  return partner
+}
+
+/** The furnished flat from the first page's main button, opened in the editor. Returns its id. */
+async function quickProject(page, base) {
+  await page.goto(base, { waitUntil: 'networkidle' })
+  await page.locator('[data-testid=quick-start]').click()
+  await page.waitForURL(/\/project\//, { timeout: 90_000 })
+  await page.waitForSelector('[data-testid=quote-chip]', { timeout: 90_000 })
+  await sleep(8000)
+  return new URL(page.url()).pathname.split('/').pop()
+}
+
+/** A customer link for the project, made from the quote panel as a shop does. */
+async function proposalLink(page, id) {
+  await quotePanel(page, 'customer')
+  const make = page.locator('[data-testid=proposal-new]')
+  await make.scrollIntoViewIfNeeded()
+  await make.click()
+  await page.waitForSelector('[data-testid=proposals] article', { timeout: 30_000 }).catch(() => {})
+  return page.evaluate(async (id) => (await fetch(`/api/kitchen/proposals/${id}`).then((r) => r.json())).proposals?.[0]?.url ?? null, id)
+}
+
 export const scenarios = {
   /** From the first page to a priced kitchen, and one change that moves the price. */
   async kitchen({ page, check }, base) {
@@ -1824,6 +1914,230 @@ export const scenarios = {
       await one.context.close()
     }
     void base0
+  },
+
+  /**
+   * A supplier's way through, as real people in their own windows on the server with accounts:
+   * asks to join, is let in, signs in, puts up a tile with its photo; a shop sees it in its
+   * materials, lays it on a floor, makes the purchase orders and sends the supplier its own; the
+   * supplier confirms it on the desk and the shop sees it confirmed.
+   */
+  async supplierLine({ check, browser }) {
+    const { base, admin } = await accounts(browser)
+    const stamp = Date.now() % 100000
+    const name = `Плитка Тест ${stamp}`
+    const supplier = await joinedPartner(browser, base, admin, 'supplier', name, check)
+    check('the supplier lands on its own desk', new URL(supplier.page.url()).pathname === '/partner', supplier.page.url())
+    const tile = `Керамогранит ${stamp}`
+    await supplier.page.getByRole('button', { name: '添加产品' }).click()
+    const form = supplier.page.locator('[data-testid=product-form]')
+    await form.locator('input').first().fill(tile)
+    await form.locator('input[inputmode=numeric]').nth(2).fill('7500')
+    await form.locator('input[type=file]').setInputFiles({ name: 'tile.png', mimeType: 'image/png', buffer: await squarePng(supplier.page, '#8a5a3c') })
+    await supplier.page.waitForSelector('[data-testid=photo-chosen]', { timeout: 15_000 })
+    await form.locator('button[type=submit]').click()
+    await supplier.page.waitForSelector(`[data-product="${tile}"] img`, { timeout: 30_000 }).catch(() => {})
+    check('a product is put up with its photo', (await supplier.page.locator(`[data-product="${tile}"] img`).count()) === 1)
+
+    const owner = await newShopOwner(browser, base, admin, `Салон ${stamp}`)
+    await owner.page.goto(`${base}/materials`, { waitUntil: 'networkidle' })
+    // The third tab: the suppliers' products.
+    await owner.page.locator('[role=tablist] [role=tab]').nth(2).click()
+    await owner.page.waitForSelector(`[data-testid=supplier-catalog] [data-product="${tile}"]`, { timeout: 20_000 }).catch(() => {})
+    check("the shop sees the supplier's product in its materials", (await owner.page.locator(`[data-testid=supplier-catalog] [data-product="${tile}"]`).count()) === 1)
+    const id = await quickProject(owner.page, base)
+    await owner.page.locator('[data-surface=icon-rail] button', { hasText: '户型' }).click()
+    await owner.page.waitForSelector('[data-testid=surface-picker]', { timeout: 15_000 })
+    await owner.page.locator('[data-surface-tab=suppliers]').click()
+    await owner.page.locator(`[data-surface-product="${tile}"]`).click()
+    const box = await owner.page.locator('canvas').first().boundingBox()
+    const at = [box.x + box.width * 0.38, box.y + box.height * 0.305]
+    await owner.page.mouse.move(...at)
+    await sleep(500)
+    await owner.page.mouse.click(...at)
+    await sleep(1200)
+    await owner.page.getByRole('button', { name: '铺好了' }).click()
+    await sleep(4500)
+    const product = await owner.page.evaluate((tile) => fetch('/api/market/catalog').then((r) => r.json()).then((all) => (all.products ?? all).find((p) => p.name === tile)), tile)
+    const floors = Object.values((await savedScene(owner.page, id)).graph.nodes).filter((node) => node.type === 'zone').map((node) => node.floor?.finish)
+    check("a floor is laid with the supplier's tile", !!product && floors.includes(`library:market-${product.id}`), [product?.id, floors])
+    await quotePanel(owner.page, 'price')
+    await owner.page.locator('label', { hasText: '含装修施工' }).click()
+    await sleep(1500)
+    await quotePanel(owner.page, 'customer')
+    const make = owner.page.locator('[data-testid=po-make]')
+    await make.scrollIntoViewIfNeeded()
+    await owner.page.waitForFunction(() => !document.querySelector('[data-testid=po-make]')?.disabled, null, { timeout: 20_000 })
+    await make.click()
+    await owner.page.waitForSelector('[data-testid=po-order]', { timeout: 20_000 })
+    const order = owner.page.locator('[data-testid=po-order][data-category=surfaces]')
+    check("the tile is on an order of its own, made out to that supplier", (await order.count()) === 1 && (await order.innerText()).includes(name), await owner.page.locator('[data-testid=po-order]').allInnerTexts())
+    await order.locator('[data-move=sent]').click()
+    await owner.page.waitForFunction(() => document.querySelector('[data-testid=po-order][data-category=surfaces]')?.dataset.status === 'sent', null, { timeout: 20_000 }).catch(() => {})
+    const made = await owner.page.evaluate((id) => fetch(`/api/kitchen/purchases/${id}`).then((r) => r.json()), id)
+    const number = made.orders.find((o) => o.category === 'surfaces')?.number
+
+    await supplier.page.reload({ waitUntil: 'networkidle' })
+    const mine = supplier.page.locator(`[data-testid=supplier-orders] [data-number="${number}"]`)
+    await mine.waitFor({ timeout: 20_000 }).catch(() => {})
+    check('the supplier sees the order on its desk', (await mine.count()) === 1 && (await mine.getAttribute('data-status')) === 'sent', number)
+    check('and which shop it is from, though the shop has not filled in its company name', (await mine.locator('summary').innerText()).includes(`Салон ${stamp}`), await mine.locator('summary').innerText())
+    const seen = (await supplier.page.locator('body').innerText()).replace(/ /g, ' ')
+    check("with no project name and no customer's price", !seen.includes((await savedScene(owner.page, id)).name))
+    await mine.locator('summary').click()
+    await mine.locator('[data-testid=supplier-confirm]').click()
+    await supplier.page.waitForFunction((n) => document.querySelector(`[data-number="${n}"]`)?.dataset.status === 'confirmed', number, { timeout: 20_000 }).catch(() => {})
+    check('and confirms it', (await mine.getAttribute('data-status')) === 'confirmed')
+    await owner.page.evaluate(() => window.dispatchEvent(new Event('focus')))
+    await owner.page.waitForFunction(() => document.querySelector('[data-testid=po-order][data-category=surfaces]')?.dataset.status === 'confirmed', null, { timeout: 20_000 }).catch(() => {})
+    check('the shop sees it confirmed', (await order.getAttribute('data-status')) === 'confirmed')
+    await supplier.page.screenshot({ path: join(OUT, 'line-supplier.png'), fullPage: true })
+    for (const one of [supplier, owner]) {
+      check('no page reported an error', one.problems.length === 0, one.problems)
+      await one.context.close()
+    }
+  },
+
+  /**
+   * A crew's way through: asks to join, is let in, fills in its profile; a shop's customer opens
+   * the proposal link, picks the crew and names a price, the crew answers with its own, the
+   * customer agrees and rates. Once agreed the crew reads the job's drawings and quantities, and
+   * nothing of the shop's prices.
+   */
+  async crewLine({ check, browser }) {
+    const { base, admin } = await accounts(browser)
+    const stamp = Date.now() % 100000
+    const name = `Бригада Тест ${stamp}`
+    const crew = await joinedPartner(browser, base, admin, 'crew', name, check)
+    check('the crew lands on its own desk', new URL(crew.page.url()).pathname === '/partner', crew.page.url())
+    const profile = crew.page.locator('form:has(textarea)').last()
+    await profile.locator('textarea').fill('Монтаж кухонь, плитка. Опыт 10 лет.')
+    await profile.locator('button[type=submit]').click()
+    await crew.page.waitForSelector('text=已保存', { timeout: 10_000 }).catch(() => {})
+    check('the crew fills in its profile', (await crew.page.locator('text=已保存').count()) === 1)
+
+    const owner = await newShopOwner(browser, base, admin, `Салон ${stamp}`)
+    const id = await quickProject(owner.page, base)
+    const link = await proposalLink(owner.page, id)
+    check('the shop sends the customer a link', /\/p\/[\w-]+$/.test(link ?? ''), link)
+    const customer = await person(browser, { locale: 'zh-CN', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
+    await customer.page.goto(`${base}${new URL(link).pathname}`, { waitUntil: 'networkidle' })
+    const card = customer.page.locator(`[data-crew="${name}"]`)
+    await card.waitFor({ timeout: 20_000 }).catch(() => {})
+    check("the customer's page carries the shop's name", (await customer.page.locator('body').innerText()).includes(`Салон ${stamp}`))
+    check('the customer sees the crew on the proposal, with its profile', (await card.count()) === 1 && (await card.innerText()).includes('Опыт 10 лет'))
+    await card.getByRole('button', { name: '联系' }).click()
+    await card.locator('textarea').fill('Здравствуйте, нужна установка кухни')
+    await card.locator('input[type=number]').fill('250000')
+    await card.locator('input[type=tel]').fill('+7 701 999 88 77')
+    await card.locator('button[type=submit]').click()
+    await customer.page.waitForSelector(`[data-crew="${name}"] [data-testid=kp-thread]`, { timeout: 15_000 }).catch(() => {})
+    check('the customer writes with a price', (await card.locator('[data-testid=kp-thread] li').count()) === 1)
+
+    await crew.page.reload({ waitUntil: 'networkidle' })
+    const deal = crew.page.locator('[data-deal]').first()
+    await deal.waitFor({ timeout: 15_000 }).catch(() => {})
+    check('the crew sees the request, with the phone', (await deal.count()) === 1 && (await deal.innerText()).includes('+7 701 999 88 77'))
+    await deal.locator('input').first().fill('Можем за 280 000, с вывозом мусора')
+    await deal.locator('input[type=number]').fill('280000')
+    await deal.locator('button[type=submit]').click()
+    await sleep(1500)
+    await customer.page.evaluate(() => window.dispatchEvent(new Event('focus')))
+    const agree = card.getByRole('button', { name: /同意/ })
+    await agree.waitFor({ timeout: 15_000 }).catch(() => {})
+    check("the customer can agree to the crew's price", (await agree.count()) === 1 && (await agree.innerText()).includes('280'), await card.innerText())
+    await agree.click()
+    await customer.page.waitForSelector('[data-testid=kp-agreed]', { timeout: 15_000 }).catch(() => {})
+    check('and they have a deal', (await customer.page.locator('[data-testid=kp-agreed]').count()) === 1)
+    await card.getByRole('button', { name: '5 / 5' }).click()
+    await card.locator('textarea').fill('Всё сделали в срок')
+    await card.locator('button[type=submit]').click()
+    await customer.page.waitForSelector('[data-testid=kp-rated]', { timeout: 15_000 }).catch(() => {})
+    check('the customer rates the crew', (await customer.page.locator('[data-testid=kp-rated]').count()) === 1)
+
+    await crew.page.reload({ waitUntil: 'networkidle' })
+    check('the crew sees the deal and its rating', (await crew.page.locator('[data-testid=deal-agreed]').count()) === 1 && (await crew.page.locator('[data-testid=deal-agreed]').innerText()).includes('Всё сделали в срок'))
+    const drawings = crew.page.locator('[data-testid=deal-drawings]')
+    check('once agreed, the crew has a way to the drawings', (await drawings.count()) === 1)
+    await drawings.click()
+    await crew.page.waitForSelector('[data-testid=crew-job-works] [data-work]', { timeout: 30_000 }).catch(() => {})
+    const works = await crew.page.locator('[data-testid=crew-job-works] [data-work]').evaluateAll((rows) => rows.map((row) => row.dataset.work))
+    check('the quantities of work are there', works.length >= 4, works)
+    check('under the name of the shop the job is for', (await crew.page.locator('.kd-stamp').first().innerText()).includes(`Салон ${stamp}`))
+    const sheets = await crew.page.locator('[data-drawing]').evaluateAll((pages) => pages.map((page) => page.dataset.drawing))
+    check('with the site drawings: sizes, ceiling, electrics, wiring, water', sheets.length >= 4 && (await crew.page.locator('[data-drawing] svg').count()) >= 4, sheets)
+    const text = (await crew.page.locator('body').innerText()).replace(/ /g, ' ')
+    check("and no money at all: none of the shop's prices or costs", !/₸|\d \d{3} ₸/.test(text), text.match(/.{20}₸.{5}/)?.[0])
+    await crew.page.screenshot({ path: join(OUT, 'line-crew-job.png'), fullPage: true })
+    const [file] = await Promise.all([crew.page.waitForEvent('download', { timeout: 20_000 }), crew.page.locator('[data-testid=crew-job-dxf]').click()])
+    check('and the site drawing as a CAD file', /\.dxf$/.test(file.suggestedFilename()), file.suggestedFilename())
+    await crew.page.goto(`${base}/partner/job/AAAAAAAAAAAA`, { waitUntil: 'networkidle' })
+    check('a made-up job leads nowhere', (await crew.page.locator('[data-testid=crew-job]').count()) === 0)
+    for (const one of [crew, owner, customer]) {
+      check('no page reported an error', one.problems.length === 0, one.problems)
+      await one.context.close()
+    }
+  },
+
+  /**
+   * A designer in a shop: the owner adds them to the team and sends the account, they sign in,
+   * make a flat and send it to a customer; the owner sees their project. They see the purchase
+   * orders but no purchase prices, and cannot open what is the owner's.
+   */
+  async designerLine({ check, browser }) {
+    const { base, admin } = await accounts(browser)
+    const stamp = Date.now() % 100000
+    const owner = await newShopOwner(browser, base, admin, `Салон ${stamp}`)
+    await owner.page.goto(`${base}/team`, { waitUntil: 'networkidle' })
+    const add = owner.page.locator('form:has(select[name=role])').first()
+    await add.locator('input[name=login]').fill(`designer${stamp}`)
+    await add.locator('select[name=role]').selectOption('staff')
+    await add.locator('button[type=submit]').click()
+    const account = await madeAccount(owner.page)
+    check('the owner adds a designer and gets the account to send', account.login === `designer${stamp}` && account.password.length >= 10, account.login)
+    const whatsapp = await owner.page.locator('[data-testid=new-account] a[href^="https://wa.me/"]').getAttribute('href')
+    check('with the login, the password and the address in one WhatsApp message', decodeURIComponent(whatsapp ?? '').includes(account.password) && decodeURIComponent(whatsapp ?? '').includes('/login'))
+
+    const designer = await person(browser)
+    await signIn(designer.page, base, account.login, account.password)
+    check('the designer signs in to the shop', new URL(designer.page.url()).pathname === '/', designer.page.url())
+    const id = await quickProject(designer.page, base)
+    const link = await proposalLink(designer.page, id)
+    check('the designer makes a flat and sends it to a customer', /\/p\/[\w-]+$/.test(link ?? ''), link)
+    const name = (await savedScene(designer.page, id)).name
+
+    await owner.page.goto(`${base}/projects`, { waitUntil: 'networkidle' })
+    check("the owner sees the designer's project", (await owner.page.locator(`a[href="/project/${id}"]`).count()) >= 1, name)
+    // The owner makes the purchase orders; the designer sees them, but not what they cost.
+    await owner.page.goto(`${base}/project/${id}`, { waitUntil: 'networkidle' })
+    await owner.page.waitForSelector('[data-testid=quote-chip]', { timeout: 90_000 })
+    await sleep(5000)
+    await quotePanel(owner.page, 'customer')
+    await owner.page.waitForFunction(() => !document.querySelector('[data-testid=po-make]')?.disabled, null, { timeout: 20_000 })
+    await owner.page.locator('[data-testid=po-make]').click()
+    await owner.page.waitForSelector('[data-testid=po-order]', { timeout: 20_000 })
+    const costs = await owner.page.evaluate((id) => fetch(`/api/kitchen/purchases/${id}`).then((r) => r.json()), id)
+    await designer.page.reload({ waitUntil: 'networkidle' })
+    await designer.page.waitForSelector('[data-testid=quote-chip]', { timeout: 90_000 })
+    await sleep(5000)
+    await quotePanel(designer.page, 'customer')
+    await designer.page.waitForSelector('[data-testid=po-order]', { timeout: 20_000 }).catch(() => {})
+    const rows = designer.page.locator('[data-testid=po-order]')
+    const shown = (await designer.page.locator('[data-testid=purchases]').innerText()).replace(/ /g, ' ')
+    const prices = costs.orders.map((o) => String(o.total).replace(/\B(?=(\d{3})+$)/g, ' '))
+    check('the designer sees the purchase orders', (await rows.count()) === costs.orders.length, [await rows.count(), costs.orders.length])
+    check('but no purchase price on them', costs.orders.length > 0 && !prices.some((p) => shown.includes(p)), shown.slice(0, 300))
+    check('and cannot make them again or send one', (await designer.page.locator('[data-testid=po-make]').count()) === 0 && (await designer.page.locator('[data-move=sent]').count()) === 0)
+    const own = await designer.page.evaluate((id) => fetch(`/api/kitchen/purchases/${id}`).then((r) => r.text()), id)
+    check('nor read the costs from the server', !costs.orders.some((o) => own.includes(`"total":${o.total}`)), own.slice(0, 200))
+    for (const path of ['/prices', '/team', '/admin']) {
+      await designer.page.goto(`${base}${path}`, { waitUntil: 'networkidle' })
+      check(`the designer cannot open ${path}`, new URL(designer.page.url()).pathname !== path || (await designer.page.locator('h1').count()) === 0, designer.page.url())
+    }
+    for (const one of [owner, designer]) {
+      check('no page reported an error', one.problems.length === 0, one.problems)
+      await one.context.close()
+    }
   },
 
   /**

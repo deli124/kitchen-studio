@@ -113,3 +113,9 @@
 .kd-legend th { text-align: left; font-weight: 600; white-space: nowrap; padding: 1px 8px 1px 0; vertical-align: top; }
 .kd-legend td { padding: 1px 0; border-bottom: 1px solid #ece7dd; }
 @media print { .kd-setting { display: none; } }
+
+/* A crew's list of work on a job: what and how much, no prices. */
+.kd-title { font-size: 18px; font-weight: 600; margin-bottom: 4mm; }
+.kd-works { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 6mm; }
+.kd-works td { border-bottom: 1px solid #ddd6c8; padding: 1.5mm 2mm; }
+.kd-works .kd-num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }

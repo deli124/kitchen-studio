@@ -11,8 +11,8 @@ import {
   SAMPLE_PRICE_BOOK,
 } from '@kitchen/quote/price-book'
 import { z } from 'zod'
-import { shopDataDir } from './accounts'
-import { currentDataDir, isOwner } from './shop-context'
+import { readAccounts, shopDataDir } from './accounts'
+import { currentDataDir, currentSession, isOwner } from './shop-context'
 
 export async function kitchenDataDir() {
   return join(/*turbopackIgnore: true*/ await currentDataDir(), 'kitchen')
@@ -45,9 +45,21 @@ export async function writeJson(file: string, value: unknown) {
 const parseBook = (stored: unknown) =>
   stored === null ? SAMPLE_PRICE_BOOK : PriceBookSchema.parse(stored)
 
+/**
+ * A shop that has not written its company's name yet is still called something: the name its
+ * account was opened under. Otherwise its customers' proposals and its suppliers' orders carry the
+ * app's own name, and a supplier cannot tell who ordered.
+ */
+function named(book: PriceBook, shopName: string | undefined): PriceBook {
+  return book.company.name.trim() || !shopName
+    ? book
+    : { ...book, company: { ...book.company, name: shopName } }
+}
+
 /** Purchase prices and margin. Only for owners, and for work done on the server. */
 export async function readPriceBook(): Promise<PriceBook> {
-  return parseBook(await readJson(await dataFile('prices.json')))
+  const book = parseBook(await readJson(await dataFile('prices.json')))
+  return named(book, (await currentSession())?.shop.name)
 }
 
 /** What the person asking may see: staff get selling prices, with no way back to the purchase price. */
@@ -59,7 +71,10 @@ export async function visiblePriceBook(): Promise<PriceBook> {
 /** The name and phone on a customer's AR page, where nobody is signed in. */
 export async function shopContact(shopId: string | null): Promise<PriceBook['company']> {
   const dir = shopId === null ? await currentDataDir() : shopDataDir(shopId)
-  return parseBook(await readJson(join(/*turbopackIgnore: true*/ dir, 'kitchen', 'prices.json')))
+  const book = parseBook(
+    await readJson(join(/*turbopackIgnore: true*/ dir, 'kitchen', 'prices.json')),
+  )
+  return named(book, shopId ? readAccounts().shops.find((s) => s.id === shopId)?.name : undefined)
     .company
 }
 

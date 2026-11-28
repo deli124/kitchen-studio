@@ -3188,6 +3188,31 @@ const ROWS = {
     '找不到这条申请。',
     'Request not found.',
   ],
+  m_jobOpen: [
+    'Чертежи и объёмы работ',
+    'Сызбалар мен жұмыс көлемі',
+    '图纸和工程量',
+    'Drawings and quantities',
+  ],
+  m_jobWorks: ['Объёмы работ', 'Жұмыс көлемі', '工程量', 'Quantities of work'],
+  m_jobNote: [
+    'Только для чтения. Размеры проверьте на объекте перед началом работ.',
+    'Тек оқу үшін. Жұмыс бастамас бұрын өлшемдерді объектіде тексеріңіз.',
+    '只读。开工前到现场核对尺寸。',
+    'Read only. Check the sizes on site before work starts.',
+  ],
+  m_jobGone: [
+    'Проект больше недоступен: салон удалил его или приостановил работу.',
+    'Жоба енді қолжетімсіз: салон оны жойған немесе жұмысын тоқтатқан.',
+    '这个项目已经看不到了：门店删了它，或者门店已暂停。',
+    'The project is no longer available: the shop deleted it or is paused.',
+  ],
+  m_jobFailed: [
+    'Не удалось построить чертежи этого проекта.',
+    'Бұл жобаның сызбаларын салу мүмкін болмады.',
+    '这个项目的图纸生成失败。',
+    'The drawings of this project could not be made.',
+  ],
 } satisfies Record<string, Row>
 
 export type MessageKey = keyof typeof ROWS

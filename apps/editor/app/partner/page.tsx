@@ -6,6 +6,7 @@ import { MeMenu } from '@/components/kitchen/me'
 import { PartnerDesk } from '@/components/market/partner-desk'
 import { kindOf } from '@/lib/accounts'
 import {
+  dealForCrew,
   dealsOfCrew,
   marketFileUrl,
   partnerOfShop,
@@ -27,10 +28,7 @@ export default async function PartnerPage() {
   if (!partner || partner.status !== 'approved') notFound()
   const first = {
     partner: { ...publicPartner(partner), status: partner.status },
-    deals:
-      partner.kind === 'crew'
-        ? (await dealsOfCrew(partner.id)).map(({ customerKey: _key, ...deal }) => deal)
-        : [],
+    deals: partner.kind === 'crew' ? (await dealsOfCrew(partner.id)).map(dealForCrew) : [],
     reviews: partner.kind === 'crew' ? await reviewsOf(partner.id) : [],
     products:
       partner.kind === 'supplier'

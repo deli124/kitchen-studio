@@ -3,12 +3,14 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
+  agreedJob,
   agreeInDeal,
   applyToJoin,
   approvedPartners,
   approvePartner,
   askCrew,
   catalog,
+  dealForCrew,
   dealsOfCrew,
   dealsOfCustomer,
   declineDeal,
@@ -100,6 +102,35 @@ describe('joining', () => {
 })
 
 describe('agreeing on a price', () => {
+  test("the job is the crew's to read once agreed, and only that crew's; where it is kept stays hidden", async () => {
+    const crew = await joined('crew', 'Бригада', 'shop00000001')
+    const other = await joined('crew', 'Другая', 'shop00000002')
+    const job = { shop: 'shopaaaaaaaa', project: 'proj-1' }
+    const deal = await askCrew(
+      TOKEN,
+      crew.id,
+      about,
+      { text: 'За 100?', price: 100_000 },
+      Date.now(),
+      job,
+    )
+    if (typeof deal === 'string') throw new Error(deal)
+    expect(await agreedJob(crew.id, deal.id)).toBeNull()
+    expect(dealForCrew(deal).drawings).toBe(false)
+    const agreed = await agreeInDeal({ by: 'crew', crewId: crew.id }, deal.id)
+    if (typeof agreed === 'string') throw new Error(agreed)
+    expect((await agreedJob(crew.id, deal.id))?.job).toEqual(job)
+    expect(await agreedJob(other.id, deal.id)).toBeNull()
+    expect(await agreedJob(crew.id, '../../etc/x')).toBeNull()
+    const told = dealForCrew(agreed)
+    expect(told.drawings).toBe(true)
+    expect('job' in told || 'customerKey' in told).toBe(false)
+    // A deal made before there were jobs has none, and no drawings.
+    const old = await askCrew(OTHER, crew.id, about, { text: 'x', price: 5 })
+    if (typeof old === 'string') throw new Error(old)
+    expect(old.job).toBeNull()
+  })
+
   test('either side takes the price the other named, never its own', async () => {
     const crew = await joined('crew', 'Бригада', 'shop00000001')
     const deal = await askCrew(TOKEN, crew.id, about, { text: 'Сколько за монтаж?', price: null })

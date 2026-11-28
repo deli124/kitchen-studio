@@ -1,6 +1,6 @@
 import type { SceneOperations } from '@pascal-app/mcp/operations'
 import type { SceneStore } from '@pascal-app/mcp/storage'
-import { accountsEnabled } from './accounts'
+import { accountsEnabled, shopDataDir } from './accounts'
 import { currentDataDir } from './shop-context'
 
 /**
@@ -22,7 +22,18 @@ async function openStore(env: NodeJS.ProcessEnv): Promise<SceneStore> {
 }
 
 async function operationsForShop(): Promise<SceneOperations> {
-  const dir = await currentDataDir()
+  return operationsAt(await currentDataDir())
+}
+
+/**
+ * The scenes of one named shop, whoever is asking. Only for a page that has already decided the
+ * caller may read one of them (a crew reading the drawings of a job it agreed on).
+ */
+export function sceneOperationsOfShop(shopId: string): Promise<SceneOperations> {
+  return operationsAt(shopDataDir(shopId))
+}
+
+async function operationsAt(dir: string): Promise<SceneOperations> {
   let operations = shopOperations.get(dir)
   if (!operations) {
     operations = (async () => {

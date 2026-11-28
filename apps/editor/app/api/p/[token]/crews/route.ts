@@ -12,7 +12,7 @@ import {
   rateCrew,
   sayInDeal,
 } from '@/lib/market'
-import { PROPOSAL_TOKEN, proposalForCustomer } from '@/lib/proposal-store'
+import { PROPOSAL_TOKEN, proposalForCustomer, proposalJob } from '@/lib/proposal-store'
 
 export const dynamic = 'force-dynamic'
 
@@ -41,7 +41,7 @@ async function page(token: string) {
   const [crews, deals] = await Promise.all([approvedPartners('crew'), dealsOfCustomer(token)])
   return {
     crews: crews.map(publicPartner),
-    deals: deals.map(({ customerKey: _key, ...deal }: Deal) => deal),
+    deals: deals.map(({ customerKey: _key, job: _job, ...deal }: Deal) => deal),
   }
 }
 export type CustomerCrews = Awaited<ReturnType<typeof page>>
@@ -85,6 +85,8 @@ export async function POST(request: Request, { params }: Params) {
               customerPhone: body.phone,
             },
             { text: body.text, price: body.price },
+            undefined,
+            await proposalJob(token),
           )
       : body.action === 'say'
         ? empty(body)

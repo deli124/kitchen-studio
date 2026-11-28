@@ -253,6 +253,14 @@ async function find(token: string): Promise<Found | null> {
   return { shop: accountsEnabled() ? shop : null, dir, kitchenDir, stored, project }
 }
 
+/** Which shop's project a customer's link is about, for a crew the customer agrees with. */
+export async function proposalJob(
+  token: string,
+): Promise<{ shop: string | null; project: string } | null> {
+  const found = await find(token)
+  return found ? { shop: found.shop, project: found.project } : null
+}
+
 /** Whose customer page a link is, for counting what breaks there; the link itself is not kept. */
 export async function proposalShop(token: string): Promise<string | null> {
   if (!accountsEnabled() || !PROPOSAL_TOKEN.test(token)) return null
