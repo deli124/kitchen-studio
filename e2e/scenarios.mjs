@@ -578,6 +578,8 @@ export const scenarios = {
     await page.locator('[data-testid=cad-file]').setInputFiles({ name: 'open.dxf', mimeType: 'application/dxf', buffer: Buffer.from(dxf) })
     await page.waitForSelector('[data-open-wall-end]', { timeout: 20_000 }).catch(() => {})
     check('the editor marks the wall end that is not joined', (await page.locator('[data-open-wall-end]').count()) > 0)
+    const note = (await page.locator('[data-open-wall-end]').allInnerTexts()).join(' ')
+    check('and says so in the page language, not in English', note.includes('个墙头没接上') && note.includes('显示') && !/wall end|Show/.test(note), note)
     const url = page.url()
     await housePanel(page)
     await page.locator('[data-testid=auto-design-read]').first().click()

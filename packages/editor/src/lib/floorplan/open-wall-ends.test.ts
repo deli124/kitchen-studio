@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test'
+import { afterAll, describe, expect, test } from 'bun:test'
 import {
   findOpenWallEnds,
   LevelNode,
@@ -9,6 +9,8 @@ import {
   useScene,
   WallNode,
 } from '@pascal-app/core'
+import { createI18n } from '@pascal-app/editor'
+import { registerBundledLocales } from '../../i18n/locales'
 import {
   collapseMutualOpenWallEnds,
   formatOpenWallEndDistance,
@@ -17,6 +19,9 @@ import {
   openWallEndsSummary,
   visibleOpenWallEnds,
 } from './open-wall-ends'
+
+const i18n = createI18n({ locale: 'en' })
+afterAll(() => i18n.destroy())
 
 const end = (overrides: Partial<OpenWallEnd>): OpenWallEnd => ({
   wallId: 'wall_a',
@@ -28,8 +33,8 @@ const end = (overrides: Partial<OpenWallEnd>): OpenWallEnd => ({
 
 describe('open wall end labels', () => {
   test('name the problem with the distance a person would say', () => {
-    expect(openWallEndLabel(end({ reason: 'gap', gap: 0.04 }), 'metric')).toBe('4 cm gap')
-    expect(openWallEndLabel(end({ reason: 'gap', gap: 0.004 }), 'metric')).toBe('4 mm gap')
+    expect(openWallEndLabel(end({ reason: 'gap', gap: 0.04 }), 'metric', i18n)).toBe('4 cm gap')
+    expect(openWallEndLabel(end({ reason: 'gap', gap: 0.004 }), 'metric', i18n)).toBe('4 mm gap')
     expect(
       openWallEndLabel(
         end({
@@ -38,27 +43,29 @@ describe('open wall end labels', () => {
           candidate: { wallId: 'wall_b', point: [0.12, 0], kind: 'body' },
         }),
         'metric',
+        i18n,
       ),
     ).toBe('Overlaps by 12 cm')
-    expect(openWallEndLabel(end({ reason: 'parallel', gap: 0.05 }), 'metric')).toBe(
+    expect(openWallEndLabel(end({ reason: 'parallel', gap: 0.05 }), 'metric', i18n)).toBe(
       'Parallel, 5 cm apart',
     )
-    expect(openWallEndLabel(end({ reason: 'rejected' }), 'metric')).toBe('Not joined')
-    expect(openWallEndLabel(end({ reason: 'isolated' }), 'metric')).toBeNull()
+    expect(openWallEndLabel(end({ reason: 'rejected' }), 'metric', i18n)).toBe('Not joined')
+    expect(openWallEndLabel(end({ reason: 'isolated' }), 'metric', i18n)).toBeNull()
   })
 
   test('falls back to the distance to the candidate when the gap is not given', () => {
     const label = openWallEndLabel(
       end({ reason: 'gap', candidate: { wallId: 'wall_b', point: [0, 0.03], kind: 'endpoint' } }),
       'metric',
+      i18n,
     )
     expect(label).toBe('3 cm gap')
   })
 
   test('imperial distances read in inches below a foot', () => {
-    expect(formatOpenWallEndDistance(0.0381, 'imperial')).toBe('1.5"')
-    expect(formatOpenWallEndDistance(0.2, 'imperial')).toBe('7.9"')
-    expect(formatOpenWallEndDistance(1.2, 'metric')).toBe('1.2m')
+    expect(formatOpenWallEndDistance(0.0381, 'imperial', i18n)).toBe('1.5"')
+    expect(formatOpenWallEndDistance(0.2, 'imperial', i18n)).toBe('7.9"')
+    expect(formatOpenWallEndDistance(1.2, 'metric', i18n)).toBe('1.2m')
   })
 })
 
@@ -84,8 +91,8 @@ describe('which open ends the floor plan marks', () => {
   })
 
   test('a summary only when something is left to join', () => {
-    expect(openWallEndsSummary(0)).toBeNull()
-    expect(openWallEndsSummary(2)).toBe("2 wall ends aren't joined — rooms can't close")
+    expect(openWallEndsSummary(0, i18n)).toBeNull()
+    expect(openWallEndsSummary(2, i18n)).toBe("2 wall ends aren't joined — rooms can't close")
   })
 })
 
@@ -150,7 +157,7 @@ test('Join emits one scene commit and one undo step, restoring both wall endpoin
       reason: 'gap',
       candidate: { wallId: target.id, point: target.start, kind: 'endpoint' },
     } satisfies OpenWallEnd
-    expect(joinOpenWallEnd(diagnostic)).toBeNull()
+    expect(joinOpenWallEnd(diagnostic, i18n)).toBeNull()
     expect(useScene.temporal.getState().pastStates).toHaveLength(1)
     expect(commits).toHaveLength(1)
     expect(commits[0]?.origin).toBe('local')
@@ -163,13 +170,15 @@ test('Join emits one scene commit and one undo step, restoring both wall endpoin
     })
     expect(useScene.getState().nodes[target.id]).toEqual(target)
     commits.length = 0
-    expect(joinOpenWallEnd({ ...diagnostic, point: [1, 0] })).toBe('This wall end has changed')
-    expect(joinOpenWallEnd({ ...diagnostic, candidate: undefined })).toBe(
+    expect(joinOpenWallEnd({ ...diagnostic, point: [1, 0] }, i18n)).toBe(
+      'This wall end has changed',
+    )
+    expect(joinOpenWallEnd({ ...diagnostic, candidate: undefined }, i18n)).toBe(
       'The other wall has moved or is no longer available',
     )
     expect(commits).toHaveLength(0)
     useScene.setState({ readOnly: true })
-    expect(joinOpenWallEnd(diagnostic)).toBe('This scene is read-only')
+    expect(joinOpenWallEnd(diagnostic, i18n)).toBe('This scene is read-only')
     expect(useScene.getState().nodes[source.id]).toMatchObject({ end: source.end })
     expect(commits).toHaveLength(0)
   } finally {
@@ -265,4 +274,30 @@ test.each([
   })
   expect(collapsed).toHaveLength(1)
   expect(collapsed[0]?.wallId).toBe(marker)
+})
+
+describe('in the languages of the shops', () => {
+  test('the note, the labels and the buttons are in Russian, Kazakh and Chinese too', () => {
+    registerBundledLocales()
+    const say = (locale: string) => {
+      const local = createI18n({ locale })
+      try {
+        return [
+          openWallEndsSummary(12, local),
+          openWallEndLabel(end({ reason: 'parallel', gap: 0.18 }), 'metric', local),
+          local._({ id: 'editor.openWallEnds.show', message: 'Show' }),
+        ]
+      } finally {
+        local.destroy()
+      }
+    }
+    expect(say('ru')).toEqual([
+      '12 концов стен не соединены — комнаты не замкнутся',
+      'Параллельно, в 18 см от стены',
+      'Показать',
+    ])
+    expect(say('kk')[0]).toBe('12 қабырға ұшы қосылмаған — бөлмелер тұйықталмайды')
+    expect(say('zh-CN')).toEqual(['12 个墙头没接上，房间围不起来', '平行，相距 18 厘米', '显示'])
+    expect(say('en')[0]).toBe("12 wall ends aren't joined — rooms can't close")
+  })
 })

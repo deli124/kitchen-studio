@@ -1,6 +1,12 @@
 'use client'
 
-import { type AnyNode, findOpenWallEnds, type OpenWallEnd, useScene } from '@pascal-app/core'
+import {
+  type AnyNode,
+  findOpenWallEnds,
+  type OpenWallEnd,
+  usePascalI18n,
+  useScene,
+} from '@pascal-app/core'
 import { useViewer } from '@pascal-app/viewer'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
@@ -173,6 +179,7 @@ function clearReleaseTimer(timer: { current: ReturnType<typeof setTimeout> | nul
  * `[data-open-wall-end]` element.
  */
 export function useOpenWallEndFocus(ends: readonly OpenWallEnd[], drafting: boolean) {
+  const i18n = usePascalI18n()
   const [hoveredKey, setHoveredKey] = useState<string | null>(null)
   const [pinnedKey, setPinnedKey] = useState<string | null>(null)
   const [refusal, setRefusal] = useState<{ key: string; message: string } | null>(null)
@@ -227,7 +234,7 @@ export function useOpenWallEndFocus(ends: readonly OpenWallEnd[], drafting: bool
     pin: (key: string) => setPinnedKey(key),
     join: (end: OpenWallEnd) => {
       const key = openWallEndKey(end)
-      const message = joinOpenWallEnd(end)
+      const message = joinOpenWallEnd(end, i18n)
       setRefusal(message ? { key, message } : null)
       if (message) return
       sfxEmitter.emit('sfx:structure-build')

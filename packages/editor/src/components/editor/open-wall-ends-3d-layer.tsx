@@ -1,6 +1,6 @@
 'use client'
 
-import { type OpenWallEnd, sceneRegistry } from '@pascal-app/core'
+import { type OpenWallEnd, sceneRegistry, usePascalI18n } from '@pascal-app/core'
 import { MEASUREMENT_DANGLING_COLOR, useViewer } from '@pascal-app/viewer'
 import { LocalizedHtml as Html } from '@pascal-app/viewer/ui'
 import { useFrame } from '@react-three/fiber'
@@ -74,6 +74,7 @@ export const OpenWallEnds3DLayer = memo(function OpenWallEnds3DLayer() {
 const ActiveOpenWallEnds3DLayer = memo(function ActiveOpenWallEnds3DLayer() {
   const levelId = useViewer((state) => state.selection.levelId)
   const unit = useViewer((state) => state.unit)
+  const i18n = usePascalI18n()
   const { drafting, ends } = useOpenWallEnds()
   // Split view shows the hint once, over the floor plan.
   const hintHere = useEditor((state) => visibleScene(state) === '3d')
@@ -108,7 +109,7 @@ const ActiveOpenWallEnds3DLayer = memo(function ActiveOpenWallEnds3DLayer() {
             end={end}
             interactive={!!end.candidate && !drafting}
             key={key}
-            label={openWallEndLabel(end, unit)}
+            label={openWallEndLabel(end, unit, i18n)}
             onHoverEnd={focus.releaseHover}
             onHoverStart={() => focus.keepHover(key)}
             onJoin={() => focus.join(end)}
@@ -152,6 +153,7 @@ function OpenWallEndMarker3D({
   refusal: string | null
   resources: MarkerResources
 }) {
+  const i18n = usePascalI18n()
   const { dashGeometry, discGeometry, ringGeometry, redMaterial, outlineMaterial } = resources
   const [x, z] = end.point
   const target = end.candidate?.point
@@ -244,7 +246,9 @@ function OpenWallEndMarker3D({
             ) : null}
           </div>
           <button
-            aria-label={label ?? 'Wall end not joined'}
+            aria-label={
+              label ?? i18n._({ id: 'editor.openWallEnds.marker', message: 'Wall end not joined' })
+            }
             className={cn(
               'h-3.5 w-3.5 rounded-full border-2 border-white shadow-sm transition-transform',
               interactive

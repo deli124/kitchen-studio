@@ -45,8 +45,9 @@ step "Types" bash -c 'cd apps/editor && tsc --noEmit'
 step "Unit tests: quote engine" bash -c 'cd packages/quote && bun test --timeout 30000'
 step "Unit tests: app" bash -c 'cd apps/editor && bun test lib proxy.test.ts'
 # Upstream editor code changed here runs its own tests: the autosave guard (an undo back to the empty
-# plan is saved) and direct dragging (the one selected piece of furniture drags without a modifier).
-step "Unit tests: editor (what we changed)" bash -c 'cd packages/editor && bun test src/hooks/use-auto-save.test.ts src/lib/direct-manipulation.test.ts'
+# plan is saved), direct dragging (the one selected piece of furniture drags without a modifier) and
+# the open wall ends' notes, now in the shops' languages.
+step "Unit tests: editor (what we changed)" bash -c 'cd packages/editor && bun test src/hooks/use-auto-save.test.ts src/lib/direct-manipulation.test.ts src/lib/floorplan/open-wall-ends.test.ts'
 # The plan's furniture move asks our placement advisor (snap to a wall, refuse a spot, report it).
 step "Unit tests: nodes (what we changed)" bash -c 'cd packages/nodes && bun test src/item/floorplan-move-advisor.test.ts'
 if [ "${1:-}" != "quick" ]; then

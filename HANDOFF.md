@@ -44,12 +44,22 @@ Kitchen Studio：给哈萨克斯坦/中亚定制家具店用的设计 + 报价�
 - 验证：`bash scripts/verify.sh`：单元全过；越权 1707 项 0 失败；浏览器 28 个场景 25 个一次过；`models`、`supplierLine` 是点击超时（当时我在同机跑类型检查），对同一个包单独重跑都过（`models` 连过两次）；`furniture` 是第 2 项记下的那个偶发。
 - 没验证的：用户真图；竖排尺寸在真图上读不读得出来（测试图里竖排的 OCR 读到了）；尺寸以厘米或米标的图（只认毫米整数）；带标题栏、图框的施工图怎么裁。
 
-**第 4 项 墙没闭合时不进自动设计**：用户那次墙有 12 个墙头没接上，自动设计照样摆了家具、给了 452 600 ₸。自动设计本来就只布置编辑器认出的房间（存下来的 zone），但没闭合的墙会让房间少了或并错，报价就是错的。
+**第 4 项 墙没闭合时不进自动设计**（提交 `9e9d1d7d`）：用户那次墙有 12 个墙头没接上，自动设计照样摆了家具、给了 452 600 ₸。自动设计本来就只布置编辑器认出的房间（存下来的 zone），但没闭合的墙会让房间少了或并错，报价就是错的。
 - `auto-design.tsx`：点"认出房间，开始自动设计"时先数编辑器在这一层会标红的墙头（`findOpenWallEnds`，有接头候选、所在的墙不围任何房间——和顶上红色提示同一口径，没做成对去重，只看有没有）；有就不读、不设计，按钮下说明：
   "墙还没有接好（画面顶上有红色提示），房间没有全部围起来，这时自动设计摆的家具和报价都会不对。先点提示里的'显示'逐个接上，或在 2D 里把墙接好；也可以重新读图。"（`ad_open`，四种语言）。一个房间都没认出时原来的 `ad_none` 也改成说原因和怎么办。
 - 浏览器场景 `openWalls`：在页面里生成一个 6×4 m 房间的 DXF，顶墙离右墙中线差 0.35 m（DXF 导入自己会补 0.18 m 以内的缺口），导入后编辑器标出一个墙头，点自动设计被拦下、说明那句话、没出现"生成"按钮、地址没变（截图 `e2e/out/open-walls.png`）。
 - 验证：`bash scripts/verify.sh`：单元全过；越权 1707 项 0 失败；浏览器 29 个场景 28 个过，`mep` 拖面板那项没过，对同一个包单独重跑通过。
 - 没验证的：只按"有没有标红"拦，不管标红的那道墙是不是在要布置的房间旁边；墙头接好后要再点一次按钮。
+
+**第 5 项 墙头提示是英文的**：来自上游编辑器的检查（`packages/editor`），按 `i18n/README.md` 的办法改，只把字符串换成 `i18n._({ id, message })`，逻辑没动：
+- 改的上游文件：`lib/floorplan/open-wall-ends.ts`（`openWallEndLabel`、`openWallEndsSummary`、`formatOpenWallEndDistance`、`joinOpenWallEnd` 多一个 `i18n` 参数；汇总句用 ICU 复数；"mm/cm"也走词表）、`components/editor/open-wall-ends-hint.tsx`（Show）、`components/editor/join-walls-pill.tsx`（Join walls）、
+  `components/editor-2d/floorplan-open-wall-ends-layer.tsx` 和 `components/editor/open-wall-ends-3d-layer.tsx`（标记的无障碍名）、`hooks/use-open-wall-ends.ts`（传 i18n）。18 条新 id 都在 `editor.openWallEnds.*` 下。
+- 翻译：`bun run i18n:extract` 后，中文写进 `zh-CN/messages.po`、法西日也补了（上游编译要求它的五种语言都有；都标成 `fuzzy` + `Review: required` 的待审草稿，和库里其余中文一样），俄语和哈萨克语加进 `i18n/kitchen/ru-kk.tsv`（17 行，"Show"原来就有），然后 `bun run i18n:compile` 和 `bun scripts/compile-kitchen-locales.ts`。俄语复数写了 one/few/many/other。
+- 测试：`open-wall-ends.test.ts` 改成传英文 i18n，新增一项：俄语"12 концов стен не соединены — комнаты не замкнутся""Параллельно, в 18 см от стены""Показать"，哈萨克语、中文"12 个墙头没接上，房间围不起来""平行，相距 18 厘米""显示"，英文原句不变；这个测试文件加进了 `check.sh`。
+  浏览器场景 `openWalls` 多查一项：顶上的提示是中文、没有英文。
+- `bun run i18n:check` 本来就不过（应用自己的界面字面量不走上游词表，几百条），这次没有新增那类问题；新条目只有"中文包里带着未审草稿"这一类，和库里已有的中文一样。
+- 验证：`bash scripts/verify.sh` 全过：单元全过；越权 1707 项 0 失败；浏览器 29 个场景 364 项一次全过。
+- 没验证的：俄语、哈萨克语的措辞没请本地人看；英制单位（英寸）的显示没改。
 
 ### 推广前收尾（2026-11-28，第四十一轮：第 1 项 三方通知 `86327fe0`，第 2 项 生成墙后没有房间 `1bd666bf`，第 3 项 首次登录改密码 `be882b01`）
 
@@ -536,6 +546,7 @@ Snaptrude 那一侧（设计时数据是活的）：实时报价 ✅、三档对
 
 | 文件（`packages/…`） | 改了什么 | 为什么 | 轮次 |
 |---|---|---|---|
+| `editor/src/lib/floorplan/open-wall-ends.ts`、`components/editor/open-wall-ends-hint.tsx`、`components/editor/join-walls-pill.tsx`、`components/editor-2d/floorplan-open-wall-ends-layer.tsx`、`components/editor/open-wall-ends-3d-layer.tsx`、`hooks/use-open-wall-ends.ts`，以及各语言的 `i18n/locales/*/messages.po`、`.ts` | 墙头提示的英文换成 `i18n._`（`editor.openWallEnds.*`），几个函数多一个 `i18n` 参数 | 用户看到的"wall ends aren't joined""Overlaps by""Parallel … apart""Show"是写死的英文；逻辑没动 | 42 |
 | `editor/src/lib/direct-manipulation.ts` | `shouldStartDirectMoveDrag` 加 `dragWhenSelected` | 唯一选中的家具按住就拖；原来只有声明 `directDrag` 的柜子能 | 36 |
 | `editor/src/components/editor/selection-manager.tsx` | 3D 按下时对 `item` 传 `dragWhenSelected`；`STAYS_PUT` 加 `item` | 同上；简洁模式第二次单击不再"拿起"家具。`STAYS_PUT` 和 `isHiddenFromPaint` 是更早几轮加的（简洁模式点选、刷子穿过剖开的墙） | 36（及更早） |
 | `editor/src/components/editor-2d/renderers/floorplan-registry-layer.tsx` | 2D 按下时对 `item` 传 `dragWhenSelected` | 2D 和 3D 一致 | 36 |

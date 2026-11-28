@@ -2,26 +2,53 @@ import {
   formatLinearMeasurement,
   type LinearUnit,
   type OpenWallEnd,
+  type PascalI18n,
   planJoinOpenWallEnd,
   runAsSingleSceneHistoryStep,
   useScene,
   type WallJoinResult,
 } from '@pascal-app/core'
 
-const JOIN_REFUSALS: Record<Extract<WallJoinResult, { ok: false }>['reason'], string> = {
-  'covered-existing-wall': 'An existing wall already covers this span',
-  'segment-too-short': 'Joining would make the wall too short',
-  'stale-end': 'This wall end has changed',
-  'no-target': 'The other wall has moved or is no longer available',
-  'attachment-outside-wall': 'A door or window is in the way',
-  'attachment-straddles-junction': 'A door or window is in the way',
+function joinRefusal(
+  reason: Extract<WallJoinResult, { ok: false }>['reason'],
+  i18n: PascalI18n,
+): string {
+  switch (reason) {
+    case 'covered-existing-wall':
+      return i18n._({
+        id: 'editor.openWallEnds.refusal.covered',
+        message: 'An existing wall already covers this span',
+      })
+    case 'segment-too-short':
+      return i18n._({
+        id: 'editor.openWallEnds.refusal.tooShort',
+        message: 'Joining would make the wall too short',
+      })
+    case 'stale-end':
+      return i18n._({
+        id: 'editor.openWallEnds.refusal.stale',
+        message: 'This wall end has changed',
+      })
+    case 'no-target':
+      return i18n._({
+        id: 'editor.openWallEnds.refusal.noTarget',
+        message: 'The other wall has moved or is no longer available',
+      })
+    case 'attachment-outside-wall':
+    case 'attachment-straddles-junction':
+      return i18n._({
+        id: 'editor.openWallEnds.refusal.opening',
+        message: 'A door or window is in the way',
+      })
+  }
 }
 
-export function joinOpenWallEnd(end: OpenWallEnd): string | null {
+export function joinOpenWallEnd(end: OpenWallEnd, i18n: PascalI18n): string | null {
   const scene = useScene.getState()
-  if (scene.readOnly) return 'This scene is read-only'
+  if (scene.readOnly)
+    return i18n._({ id: 'editor.openWallEnds.readOnly', message: 'This scene is read-only' })
   const result = planJoinOpenWallEnd(scene.nodes, end)
-  if (!result.ok) return JOIN_REFUSALS[result.reason]
+  if (!result.ok) return joinRefusal(result.reason, i18n)
   runAsSingleSceneHistoryStep(useScene, () =>
     useScene.getState().applyNodeChanges(result.plan.changes),
   )
@@ -34,7 +61,11 @@ export function openWallEndKey(end: Pick<OpenWallEnd, 'wallId' | 'end'>): string
 }
 
 /** Short distances read in the unit a person would say out loud: "4 cm", "8 mm", `1.5"`. */
-export function formatOpenWallEndDistance(meters: number, unit: LinearUnit): string {
+export function formatOpenWallEndDistance(
+  meters: number,
+  unit: LinearUnit,
+  i18n: PascalI18n,
+): string {
   const value = Math.abs(meters)
   if (unit === 'imperial') {
     const inches = value / 0.0254
@@ -42,8 +73,17 @@ export function formatOpenWallEndDistance(meters: number, unit: LinearUnit): str
     return `${Number.parseFloat(inches.toFixed(inches < 1 ? 2 : 1))}"`
   }
   if (value >= 1) return formatLinearMeasurement(value, unit)
-  if (value < 0.01) return `${Math.max(1, Math.round(value * 1000))} mm`
-  return `${Math.round(value * 100)} cm`
+  if (value < 0.01)
+    return i18n._({
+      id: 'editor.openWallEnds.millimetres',
+      message: '{value} mm',
+      values: { value: Math.max(1, Math.round(value * 1000)) },
+    })
+  return i18n._({
+    id: 'editor.openWallEnds.centimetres',
+    message: '{value} cm',
+    values: { value: Math.round(value * 100) },
+  })
 }
 
 function candidateDistance(end: OpenWallEnd): number | null {
@@ -52,23 +92,43 @@ function candidateDistance(end: OpenWallEnd): number | null {
 }
 
 /** What is wrong at this end, in a few words. Null when there is nothing to name. */
-export function openWallEndLabel(end: OpenWallEnd, unit: LinearUnit): string | null {
+export function openWallEndLabel(
+  end: OpenWallEnd,
+  unit: LinearUnit,
+  i18n: PascalI18n,
+): string | null {
   const gap = end.gap ?? candidateDistance(end)
+  const notJoined = () => i18n._({ id: 'editor.openWallEnds.notJoined', message: 'Not joined' })
+  const distance = (meters: number) => formatOpenWallEndDistance(meters, unit, i18n)
   switch (end.reason) {
     case 'gap':
-      return gap === null ? 'Not joined' : `${formatOpenWallEndDistance(gap, unit)} gap`
+      return gap === null
+        ? notJoined()
+        : i18n._({
+            id: 'editor.openWallEnds.gap',
+            message: '{distance} gap',
+            values: { distance: distance(gap) },
+          })
     case 'crosses': {
       const overlap = candidateDistance(end)
       return overlap === null
-        ? 'Walls cross'
-        : `Overlaps by ${formatOpenWallEndDistance(overlap, unit)}`
+        ? i18n._({ id: 'editor.openWallEnds.cross', message: 'Walls cross' })
+        : i18n._({
+            id: 'editor.openWallEnds.overlaps',
+            message: 'Overlaps by {distance}',
+            values: { distance: distance(overlap) },
+          })
     }
     case 'parallel':
       return gap === null
-        ? 'Runs alongside a wall'
-        : `Parallel, ${formatOpenWallEndDistance(gap, unit)} apart`
+        ? i18n._({ id: 'editor.openWallEnds.alongside', message: 'Runs alongside a wall' })
+        : i18n._({
+            id: 'editor.openWallEnds.parallel',
+            message: 'Parallel, {distance} apart',
+            values: { distance: distance(gap) },
+          })
     case 'rejected':
-      return 'Not joined'
+      return notJoined()
     case 'isolated':
       return null
   }
@@ -155,9 +215,12 @@ export function collapseMutualOpenWallEnds(
 }
 
 /** "2 wall ends aren't joined — rooms can't close", or null when every end is joined. */
-export function openWallEndsSummary(joinableCount: number): string | null {
+export function openWallEndsSummary(joinableCount: number, i18n: PascalI18n): string | null {
   if (joinableCount === 0) return null
-  return joinableCount === 1
-    ? "1 wall end isn't joined — a room can't close"
-    : `${joinableCount} wall ends aren't joined — rooms can't close`
+  return i18n._({
+    id: 'editor.openWallEnds.summary',
+    message:
+      "{count, plural, one {# wall end isn't joined — a room can't close} other {# wall ends aren't joined — rooms can't close}}",
+    values: { count: joinableCount },
+  })
 }

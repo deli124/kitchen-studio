@@ -1,7 +1,7 @@
 {
   "version": 1,
   "created_at": "2026-11-26T01:53:58Z",
-  "updated_at": "2026-11-28T12:43:03Z",
+  "updated_at": "2026-11-28T13:09:27Z",
   "files": {
     ".claude/settings.json": {
       "role": "index",
@@ -119,9 +119,9 @@
     },
     "HANDOFF.md": {
       "role": "index",
-      "sha256": "46042506e3488a9a09503ffb43f391704daf2071421215f58b20ee683efe6495",
-      "size": 100507,
-      "normalized_sha256": "46042506e3488a9a09503ffb43f391704daf2071421215f58b20ee683efe6495"
+      "sha256": "c5492720fbd217f6e9f6cb05b10627be8445ad6d2c38584a3c179cb7f8d4a5a7",
+      "size": 103289,
+      "normalized_sha256": "c5492720fbd217f6e9f6cb05b10627be8445ad6d2c38584a3c179cb7f8d4a5a7"
     },
     "LICENSE": {
       "role": "index",
@@ -131,9 +131,9 @@
     },
     "README-KITCHEN.md": {
       "role": "index",
-      "sha256": "d5f1c4627ffc73bfd6e977d441eecdc8a4c33eeb421b0d54422a1f3bebb2a280",
-      "size": 60636,
-      "normalized_sha256": "d5f1c4627ffc73bfd6e977d441eecdc8a4c33eeb421b0d54422a1f3bebb2a280"
+      "sha256": "2dc064246b2f802d6c93bee94c4199f83dde9419137ffb153d048b457500e5d6",
+      "size": 60903,
+      "normalized_sha256": "2dc064246b2f802d6c93bee94c4199f83dde9419137ffb153d048b457500e5d6"
     },
     "README.md": {
       "role": "index",
@@ -173,9 +173,9 @@
     },
     "aoci.code.txt": {
       "role": "index",
-      "sha256": "cbafdbf6a1beec2e26c0014b130132f64be4a6f1a7e351276752bc89e12592fb",
-      "size": 173365,
-      "normalized_sha256": "cbafdbf6a1beec2e26c0014b130132f64be4a6f1a7e351276752bc89e12592fb"
+      "sha256": "dea0d6b15a2aa33fbe1d5e56d788357c86faaadfd32ab8e8897ad45a46b632bc",
+      "size": 173326,
+      "normalized_sha256": "dea0d6b15a2aa33fbe1d5e56d788357c86faaadfd32ab8e8897ad45a46b632bc"
     },
     "aoci.meta.txt": {
       "role": "index",
@@ -2167,9 +2167,9 @@
     },
     "e2e/scenarios.mjs": {
       "role": "index",
-      "sha256": "90461960e9735e3919a0a490d4550c5b3409a79f174bb761df9a9ca4123bbf44",
-      "size": 179304,
-      "normalized_sha256": "90461960e9735e3919a0a490d4550c5b3409a79f174bb761df9a9ca4123bbf44"
+      "sha256": "9b95dbb233e6524ca4f0214cb98fa57bbbaf425adbc69d6d8c85d88abc67456f",
+      "size": 179555,
+      "normalized_sha256": "9b95dbb233e6524ca4f0214cb98fa57bbbaf425adbc69d6d8c85d88abc67456f"
     },
     "gemini-extension.json": {
       "role": "index",
@@ -2761,9 +2761,9 @@
     },
     "scripts/check.sh": {
       "role": "index",
-      "sha256": "5aa3c735aa8fc8939f43692a2f4f7727e481288e1fda9d80df503c55a18ca8ee",
-      "size": 3106,
-      "normalized_sha256": "5aa3c735aa8fc8939f43692a2f4f7727e481288e1fda9d80df503c55a18ca8ee"
+      "sha256": "5be8c231d1266b1f8e898426240042204b45d578f11709c600f48dcb5bee6338",
+      "size": 3205,
+      "normalized_sha256": "5be8c231d1266b1f8e898426240042204b45d578f11709c600f48dcb5bee6338"
     },
     "scripts/claude-mcp-config-policy.test.ts": {
       "role": "observe",

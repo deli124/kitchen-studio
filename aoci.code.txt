@@ -16,7 +16,7 @@ DECISIONS.md[SG5T]: F:上游 Pascal 的既定决策：愿景与原则、交给�
 Dockerfile[OV4T]: F:两段式构建上游 Pascal 编辑器镜像：bun 构建并裁出便携运行时，在 node 镜像里以非 root 运行，数据在 /data | R:code:.dockerignore | A:PORT,PASCAL_DATA_DIR,/api/health | S:本项目上线不用它，用 deploy/build.sh 打包
 HANDOFF.md[SG7L]: F:交接记录：现在的状态（照着户型图画的五个问题逐项修；推广前收尾三项及提交号；推广前两天的五项；全景清晰度；第三批）和各轮做了什么、改过的上游文件、AOCI 维护、没验证的事、已知的坑 | R:code:ROADMAP.md,code:README-KITCHEN.md,code:AGENTS.md,code:COOHOM-STUDY.md,code:COOHOM-PARITY.md,code:scripts/aoci-call.mjs | A:- | S:绝不 push 到 origin（别人的公开仓库）；部署和 SSH 由用户做，只给命令；全程简体中文；API 密钥由用户自己建、自己写进服务器；同步上游前先看改过的上游文件表；以前建的门店带旧到期日，要管理员逐家取消
 LICENSE[SG2T]: F:上游 Pascal 的 MIT 许可全文 | R:code:THIRD_PARTY_NOTICES.md | A:- | S:-
-README-KITCHEN.md[SB7L]: F:产品说明：运行上线、账号（门店免费不到期、别人给的密码首次登录必须换）、落地页和开通、入驻方（图纸和工程量、三方新消息和告诉对方）、编辑器（两种模式都有户型页签）、照户型图画（双线墙算一道、墙头对中线、截屏裁边、尺寸线定比例）、导入 CAD、自动设计（墙没接好不做）、工作台、采购单、报价、方案、图纸、全景漫游、发布 | R:code:HANDOFF.md,code:deploy/push.sh,code:scripts/verify.sh | A:- | S:-
+README-KITCHEN.md[SB7L]: F:产品说明：运行上线、账号（门店免费不到期、首次登录换密码）、落地页、入驻方（图纸和工程量、三方新消息和告诉对方）、编辑器（户型页签、墙头提示的语言）、照户型图画（双线墙算一道、墙头对中线、截屏裁边、尺寸线定比例）、导入 CAD、自动设计（墙没接好不做）、工作台、采购单、报价、方案、图纸、全景漫游、发布 | R:code:HANDOFF.md,code:deploy/push.sh,code:scripts/verify.sh | A:- | S:-
 README.md[SG3M]: F:上游 Pascal Editor 的说明：接入 AI 助手（MCP）、本地运行、自托管、已发布的包、从源码开发 | R:code:SETUP.md | A:- | S:-
 ROADMAP.md[SW8S]: F:自动化路线图：目标（Snaptrude 式的自动化，用“自动化率”衡量）、已有的环节、六个阶段和各自可量的验收标准、基线与每一步的实测数字、剩下的失败原因、时间与风险 | R:code:HANDOFF.md,code:benchmark/BASELINE.md,code:scripts/benchmark.sh,code:benchmark/labels.json | A:- | S:今后做什么按这里的顺序；每个阶段达到验收数字才进下一个，做完一项在这里写实测数；参数只按开发半（下标偶数）调，开发半不涨或验收半下降就撤回；进度以逐房间检验为准：2026-11-27 字改由用户浏览器里免费读出（BENCH_OCR）后，112 个房间里 79% 单独找对（开发半 78%，验收半 79%）、74% 已布置，21 套里 4 套全对；松口径的整套全自动反而从 54% 降到 50%；2026-11-28 空心墙只算一道后拿答案当字输入 79%；付费视觉模型只作后备
 SECURITY.md[SS2T]: F:上游的漏洞报告渠道、支持版本与受理范围 | R:- | A:- | S:-
@@ -460,7 +460,7 @@ demo-drawing.mjs[TB4T]: F:演示用的那张 CAD 户型图：四个房间，墙�
 demo.mjs[XU7M]: F:生成演示：浏览器把整条流程走一遍（从首页“照着户型图画”导入 CAD、自动设计、报价预算、图纸、效果图、漫游、视频、客户手机），截图并录屏，拼成一个演示页 | R:code:e2e/demo-drawing.mjs,code:e2e/lib.mjs,code:scripts/demo.sh | A:- | S:前半段录屏，后半段等渲染所以只截图；每一步都自查（房间都布置了、用途分得出客厅卧室、总价合理），不合格就停，不产出不合格的演示；界面按中文文字找按钮，换语言要改选择器；产物在 demo/out，不进 Git
 lib.mjs[TQ6M]: F:浏览器场景测试的公共部分：带真显卡的浏览器、断言记录、新建户型厨房或空项目、打开户型页和报价栏；开账号服务上的管理员会话、各自窗口的人、登录（落到改密码页就换成自己的）和凭邀请加入 | R:code:e2e/run.mjs,code:e2e/scenarios.mjs,code:scripts/e2e.sh | A:launch,session,newHome,quotePanel,accounts,signIn | S:必须用有界面的 Chrome（无头时 WebGPU 是黑的）；开发服务发 restart 是它坏了，重启它；开账号的场景要 E2E_ACCOUNTS 和 E2E_ADMIN_LINK（e2e.sh 给），管理员一次性链接只用一次，会话缓存在进程里；signIn 返回此后有效的密码和是否改过
 run.mjs[TQ6T]: F:对一个运行中的应用跑浏览器场景，可只跑指定的或加上慢的；只在点名时跑的（shots）默认不跑 | R:code:e2e/lib.mjs,code:e2e/scenarios.mjs,code:scripts/e2e.sh | A:- | S:失败的截图放在 e2e/out
-scenarios.mjs[TQ7L]: F:浏览器场景：厨房报价、家具、水电、手机看方案、CAD、户型图片、双线墙独栋生成后无墙头标记、手机截屏的独栋不点任何东西自动出墙、两种模式下的户型页签、墙不围合时的提示、墙没接好不自动设计、读字、自动设计、风格、预算、施工图、饰面、模型、视频、BIM、效果图、漫游、采购单、价格 Excel、落地页、三条线、落地页截图 | R:code:e2e/lib.mjs,code:e2e/run.mjs,code:scripts/verify.sh | A:scenarios,SLOW,MANUAL | S:场景各自建项目；still、tour 要 --slow；shots 只点名跑，图手动拷到 public/landing；landing 和三条线跑在开账号的服务上，每人一个窗口；priceExcel 在 finally 里 PUT 回原价格表；supplierLine 店主先离开项目再等确认；houseTab 改 ks-all-tools 后在 finally 删；户型面板开着再点页签会收起
+scenarios.mjs[TQ7L]: F:浏览器场景：厨房报价、家具、水电、手机方案、CAD、户型图片、双线墙独栋无墙头标记、手机截屏独栋自动出墙、两种模式下的户型页签、墙不围合时的提示、墙没接好不自动设计、读字、自动设计、风格、预算、施工图、饰面、模型、视频、BIM、效果图、漫游、采购单、价格 Excel、落地页、三条线、落地页截图 | R:code:e2e/lib.mjs,code:e2e/run.mjs,code:scripts/verify.sh | A:scenarios,SLOW,MANUAL | S:场景各自建项目；still、tour 要 --slow；shots 只点名跑，图手动拷到 public/landing；landing 和三条线跑在开账号的服务上，每人一个窗口；priceExcel 在 finally 里 PUT 回原价格表；supplierLine 店主先离开项目再等确认；houseTab 改 ks-all-tools 后在 finally 删；户型面板开着再点页签会收起
 
 ===/<repository>/gpu-server/===
 requirements.txt[FV2T]: F:可选 GPU 服务器的 Python 依赖 | R:code:gpu-server/server.py | A:- | S:转三维还需从源码另装 TRELLIS.2
@@ -532,7 +532,7 @@ benchmark.ts[TQ7L]: F:基准跑分：每套户型图依次读墙、定比例、�
 bun-preload-three.ts[TQ5T]: F:测试前先加载 React 和 three，避开 bun 下 CommonJS 与 ESM 混用的加载竞争 | R:code:bunfig.toml,code:apps/editor/bunfig.toml | A:- | S:不预加载时同时引入两种写法的测试会以“require() async module is unsupported”失败；要从被测的包里解析 three，而不是从本文件所在目录
 check-render-bundle.ts[TQ4M]: F:上游的打包检查：渲染用的包不得直接或间接引入编辑器和 Next 的代码，也不得用检查不到的动态加载 | R:- | A:- | S:-
 check-viewer-live-fixture.ts[TQ3M]: F:上游的检查：把视图包按发布形态装进一个独立项目，用浏览器验证能画出示例场景 | R:- | A:- | S:-
-check.sh[XQ8T]: F:提交和部署前的一条命令检查：代码规则、类型、单元测试（含上游编辑器和 nodes 包里我们改过的部分），结尾给一张结果表 | R:code:deploy/push.sh,code:scripts/verify.sh,code:biome.jsonc,code:e2e/scenarios.mjs | A:- | S:在 /tmp 的副本里跑，因为带中文和空格的目录名会让工具和测试无故失败；类型检查前先让 Next 生成页面类型；报价包测试要带 --timeout 30000；上游编辑器包只跑我们改过的自动保存和直接拖动两个测试，nodes 包只跑 2D 拖动问放置顾问的测试；加 quick 跳过上游包较慢的测试；任何一项失败整体以错误结束
+check.sh[XQ8T]: F:提交和部署前的一条命令检查：代码规则、类型、单元测试（含上游编辑器和 nodes 包里我们改过的部分），结尾给一张结果表 | R:code:deploy/push.sh,code:scripts/verify.sh,code:biome.jsonc,code:e2e/scenarios.mjs | A:- | S:在 /tmp 的副本里跑，因为带中文和空格的目录名会让工具和测试无故失败；类型检查前先让 Next 生成页面类型；报价包测试要带 --timeout 30000；上游编辑器包只跑我们改过的自动保存、直接拖动、墙头提示三个测试，nodes 包只跑 2D 拖动问放置顾问的测试；加 quick 跳过上游包较慢的测试；任何一项失败整体以错误结束
 claude-mcp-config-policy.ts[TQ2S]: F:上游的策略检查：插件里的 MCP 配置形状固定，授权头必须引用用户配置而不能写死令牌 | R:- | A:validateClaudeMcpPolicy | S:-
 clawhub-ignore-policy.ts[TQ1T]: F:上游的策略检查：发布到技能市场时必须忽略的文件清单 | R:- | A:validateClawHubIgnorePolicy | S:-
 compile-kitchen-locales.ts[XL6T]: F:为编辑器自带界面编译本产品要用的语言包：中文草稿全部编入，俄语和哈萨克语来自一份对照表 | R:code:lingui.config.ts | A:- | S:俄哈译文在 i18n/kitchen/ru-kk.tsv，按英文原文匹配，缺的保持英文；中文是机器翻译未校对；上游升级改了英文原文后要重跑

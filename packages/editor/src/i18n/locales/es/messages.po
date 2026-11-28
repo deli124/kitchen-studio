@@ -13,16 +13,6 @@ msgstr ""
 "Language-Team: \n"
 "Plural-Forms: \n"
 
-# Source-Hash: 8ffb1c5066e53a8d
-# Review: required
-# AI-Provider: claude-code
-# AI-Model: claude-opus-5-5
-# English: "Pascal home"
-#: apps/editor/components/app-home-link.tsx
-#, fuzzy
-msgid "app.appShell.pascalHome"
-msgstr "Inicio de Pascal"
-
 # Source-Hash: 534540df302975a6
 # Review: required
 # AI-Provider: claude-code
@@ -252,16 +242,6 @@ msgstr "Ancho de la abertura (m)"
 #, fuzzy
 msgid "app.buildTab.openRails"
 msgstr "Barandas abiertas"
-
-# Source-Hash: a5a7af5e5fff1c81
-# Review: required
-# AI-Provider: claude-code
-# AI-Model: claude-opus-5-5
-# English: "Outdoor"
-#: apps/editor/components/build-tab.tsx
-#, fuzzy
-msgid "app.buildTab.outdoor"
-msgstr "Exterior"
 
 # Source-Hash: 9295ddc2805b21e2
 # Review: required
@@ -752,236 +732,6 @@ msgstr "Muro"
 #, fuzzy
 msgid "app.lib.buildPalette.window"
 msgstr "Ventana"
-
-# Source-Hash: d40c50013043284f
-# Review: required
-# AI-Provider: claude-code
-# AI-Model: claude-opus-5-5
-# English: "Add Fitting"
-#: apps/editor/lib/build-panel-model.ts
-#, fuzzy
-msgid "app.lib.buildPanelModel.addFitting"
-msgstr "Añadir accesorio"
-
-# Source-Hash: 534540df302975a6
-# Review: required
-# AI-Provider: claude-code
-# AI-Model: claude-opus-5-5
-# English: "Add Gate"
-#: apps/editor/lib/build-panel-model.ts
-#, fuzzy
-msgid "app.lib.buildPanelModel.addGate"
-msgstr "Añadir puerta de valla"
-
-# Source-Hash: 8b9110c4e72f2db2
-# Review: required
-# AI-Provider: claude-code
-# AI-Model: claude-opus-5-5
-# English: "Add Open Passage"
-#: apps/editor/lib/build-panel-model.ts
-#, fuzzy
-msgid "app.lib.buildPanelModel.addOpenPassage"
-msgstr "Añadir paso abierto"
-
-# Source-Hash: 7136b5836de6e69f
-# Review: required
-# AI-Provider: claude-code
-# AI-Model: claude-opus-5-5
-# English: "Add Trap"
-#: apps/editor/lib/build-panel-model.ts
-#, fuzzy
-msgid "app.lib.buildPanelModel.addTrap"
-msgstr "Añadir sifón"
-
-# Source-Hash: 8f4b2028ad75465d
-# Review: required
-# AI-Provider: claude-code
-# AI-Model: claude-opus-5-5
-# English: "Build"
-#: apps/editor/lib/build-panel-model.ts
-#, fuzzy
-msgid "app.lib.buildPanelModel.build"
-msgstr "Construir"
-
-# Source-Hash: a23831beeb35ad3a
-# Review: required
-# AI-Provider: claude-code
-# AI-Model: claude-opus-5-5
-# English: "Create from"
-#: apps/editor/lib/build-panel-model.ts
-#, fuzzy
-msgid "app.lib.buildPanelModel.createFrom"
-msgstr "Crear a partir de"
-
-# Source-Hash: 8146c309bd8326f6
-# Review: required
-# AI-Provider: claude-code
-# AI-Model: claude-opus-5-5
-# English: "Draw the roof footprint with two corner clicks."
-#: apps/editor/lib/build-panel-model.ts
-#, fuzzy
-msgid "app.lib.buildPanelModel.drawTheRoofFootprintWithTwo"
-msgstr "Dibuja la planta de la cubierta con dos clics en esquinas."
-
-# Source-Hash: e971d82044e2f48e
-# Review: required
-# AI-Provider: claude-code
-# AI-Model: claude-opus-5-5
-# English: "Duct"
-#: apps/editor/lib/build-panel-model.ts
-#, fuzzy
-msgid "app.lib.buildPanelModel.duct"
-msgstr "Conducto"
-
-# Source-Hash: 457155657704f7cc
-# Review: required
-# AI-Provider: claude-code
-# AI-Model: claude-opus-5-5
-# English: "DWV Pipe"
-#: apps/editor/lib/build-panel-model.ts
-#, fuzzy
-msgid "app.lib.buildPanelModel.dwvPipe"
-msgstr "Tubería de desagüe"
-
-# Source-Hash: 281d63a4b3e2de4d
-# Review: required
-# AI-Provider: claude-code
-# AI-Model: claude-opus-5-5
-# English: "Features & extensions"
-#: apps/editor/lib/build-panel-model.ts
-#, fuzzy
-msgid "app.lib.buildPanelModel.featuresExtensions"
-msgstr "Elementos y ampliaciones"
-
-# Source-Hash: 02042fde61b5aa11
-# Review: required
-# AI-Provider: claude-code
-# AI-Model: claude-opus-5-5
-# English: "Fence"
-#: apps/editor/lib/build-panel-model.ts
-#, fuzzy
-msgid "app.lib.buildPanelModel.fence"
-msgstr "Valla"
-
-# Source-Hash: 62803100bd6e7cc2
-# Review: required
-# AI-Provider: claude-code
-# AI-Model: claude-opus-5-5
-# English: "Follow lineset"
-#: apps/editor/lib/build-panel-model.ts
-#, fuzzy
-msgid "app.lib.buildPanelModel.followLineset"
-msgstr "Seguir la línea frigorífica"
-
-# Source-Hash: c80972ec078ac551
-# Review: required
-# AI-Provider: claude-code
-# AI-Model: claude-opus-5-5
-# English: "Gates & openings"
-#: apps/editor/lib/build-panel-model.ts
-#, fuzzy
-msgid "app.lib.buildPanelModel.gatesOpenings"
-msgstr "Puertas y aberturas"
-
-# Source-Hash: 3720347aa16ee777
-# Review: required
-# AI-Provider: claude-code
-# AI-Model: claude-opus-5-5
-# English: "Hover a room to preview its boundary, then click to place."
-#: apps/editor/lib/build-panel-model.ts
-#, fuzzy
-msgid "app.lib.buildPanelModel.hoverARoomToPreviewIts"
-msgstr "Pasa el cursor por una estancia para ver su contorno y haz clic para colocar."
-
-# Source-Hash: 1176d2568d093bf1
-# Review: required
-# AI-Provider: claude-code
-# AI-Model: claude-opus-5-5
-# English: "Kitchen"
-#: apps/editor/lib/build-panel-model.ts
-#, fuzzy
-msgid "app.lib.buildPanelModel.kitchen"
-msgstr "Cocina"
-
-# Source-Hash: 95057eef5cd69340
-# Review: required
-# AI-Provider: claude-code
-# AI-Model: claude-opus-5-5
-# English: "MEP"
-#: apps/editor/lib/build-panel-model.ts
-#, fuzzy
-msgid "app.lib.buildPanelModel.mep"
-msgstr "Instalaciones"
-
-# Source-Hash: 2e6d8cda361c648d
-# Review: required
-# AI-Provider: claude-code
-# AI-Model: claude-opus-5-5
-# English: "Modular Cabinet"
-#: apps/editor/lib/build-panel-model.ts
-#, fuzzy
-msgid "app.lib.buildPanelModel.modularCabinet"
-msgstr "Mueble modular"
-
-# Source-Hash: 50accd740fa2e736
-# Review: required
-# AI-Provider: claude-code
-# AI-Model: claude-opus-5-5
-# English: "Off"
-#: apps/editor/lib/build-panel-model.ts
-#, fuzzy
-msgid "app.lib.buildPanelModel.off"
-msgstr "Desactivado"
-
-# Source-Hash: 9cc01faad79c28da
-# Review: required
-# AI-Provider: claude-code
-# AI-Model: claude-opus-5-5
-# English: "On"
-#: apps/editor/lib/build-panel-model.ts
-#, fuzzy
-msgid "app.lib.buildPanelModel.on"
-msgstr "Activado"
-
-# Source-Hash: 3fafdc69e7756f19
-# Review: required
-# AI-Provider: claude-code
-# AI-Model: claude-opus-5-5
-# English: "Painting"
-#: apps/editor/lib/build-panel-model.ts
-#, fuzzy
-msgid "app.lib.buildPanelModel.painting"
-msgstr "Pintura"
-
-# Source-Hash: f5f730969df63d1d
-# Review: required
-# AI-Provider: claude-code
-# AI-Model: claude-opus-5-5
-# English: "Roof"
-#: apps/editor/lib/build-panel-model.ts
-#, fuzzy
-msgid "app.lib.buildPanelModel.roof"
-msgstr "Cubierta"
-
-# Source-Hash: 3a08ede9e51d5395
-# Review: required
-# AI-Provider: claude-code
-# AI-Model: claude-opus-5-5
-# English: "Roof type"
-#: apps/editor/lib/build-panel-model.ts
-#, fuzzy
-msgid "app.lib.buildPanelModel.roofType"
-msgstr "Tipo de cubierta"
-
-# Source-Hash: 0c35bee851cc57a2
-# Review: required
-# AI-Provider: claude-code
-# AI-Model: claude-opus-5-5
-# English: "{count, plural, one {# tool} other {# tools}}"
-#: apps/editor/lib/build-panel-model.ts
-#, fuzzy
-msgid "app.lib.buildPanelModel.toolCount"
-msgstr "{count, plural, one {# herramienta} many {# herramientas} other {# herramientas}}"
 
 # AI-Provider: claude-code
 # AI-Model: claude-opus-5-5
@@ -10990,6 +10740,187 @@ msgstr "Ventana"
 msgid "editor.nodeDisplay.zone"
 msgstr "Zona"
 
+# Source-Hash: 180599dd324aae84
+# Review: required
+# AI-Provider: claude-code
+# AI-Model: claude-opus-5-5
+# English: "Runs alongside a wall"
+#: packages/editor/src/lib/floorplan/open-wall-ends.ts
+#, fuzzy
+msgid "editor.openWallEnds.alongside"
+msgstr "Va junto a otra pared"
+
+# Source-Hash: 6fb49a6fbde00c4b
+# Review: required
+# AI-Provider: claude-code
+# AI-Model: claude-opus-5-5
+# English: "{value} cm"
+#: packages/editor/src/lib/floorplan/open-wall-ends.ts
+#, fuzzy
+msgid "editor.openWallEnds.centimetres"
+msgstr "{value} cm"
+
+# Source-Hash: cab1e87b3a3d758e
+# Review: required
+# AI-Provider: claude-code
+# AI-Model: claude-opus-5-5
+# English: "Walls cross"
+#: packages/editor/src/lib/floorplan/open-wall-ends.ts
+#, fuzzy
+msgid "editor.openWallEnds.cross"
+msgstr "Las paredes se cruzan"
+
+# Source-Hash: d40a1b699dec78a0
+# Review: required
+# AI-Provider: claude-code
+# AI-Model: claude-opus-5-5
+# English: "{distance} gap"
+#: packages/editor/src/lib/floorplan/open-wall-ends.ts
+#, fuzzy
+msgid "editor.openWallEnds.gap"
+msgstr "Hueco de {distance}"
+
+# Source-Hash: e03aabb05a637f6a
+# Review: required
+# AI-Provider: claude-code
+# AI-Model: claude-opus-5-5
+# English: "Join walls"
+#: packages/editor/src/components/editor/join-walls-pill.tsx
+#, fuzzy
+msgid "editor.openWallEnds.join"
+msgstr "Unir paredes"
+
+# Source-Hash: f2a43dfecfce3db5
+# Review: required
+# AI-Provider: claude-code
+# AI-Model: claude-opus-5-5
+# English: "Wall end not joined"
+#: packages/editor/src/components/editor-2d/floorplan-open-wall-ends-layer.tsx
+#: packages/editor/src/components/editor/open-wall-ends-3d-layer.tsx
+#, fuzzy
+msgid "editor.openWallEnds.marker"
+msgstr "Extremo de pared sin unir"
+
+# Source-Hash: 84a379e3457a0a36
+# Review: required
+# AI-Provider: claude-code
+# AI-Model: claude-opus-5-5
+# English: "{value} mm"
+#: packages/editor/src/lib/floorplan/open-wall-ends.ts
+#, fuzzy
+msgid "editor.openWallEnds.millimetres"
+msgstr "{value} mm"
+
+# Source-Hash: 8bc1e76041c51c23
+# Review: required
+# AI-Provider: claude-code
+# AI-Model: claude-opus-5-5
+# English: "Not joined"
+#: packages/editor/src/lib/floorplan/open-wall-ends.ts
+#, fuzzy
+msgid "editor.openWallEnds.notJoined"
+msgstr "Sin unir"
+
+# Source-Hash: 4be1e0d86a1809d7
+# Review: required
+# AI-Provider: claude-code
+# AI-Model: claude-opus-5-5
+# English: "Overlaps by {distance}"
+#: packages/editor/src/lib/floorplan/open-wall-ends.ts
+#, fuzzy
+msgid "editor.openWallEnds.overlaps"
+msgstr "Sobresale {distance}"
+
+# Source-Hash: 8cce2df52ce35415
+# Review: required
+# AI-Provider: claude-code
+# AI-Model: claude-opus-5-5
+# English: "Parallel, {distance} apart"
+#: packages/editor/src/lib/floorplan/open-wall-ends.ts
+#, fuzzy
+msgid "editor.openWallEnds.parallel"
+msgstr "Paralela, a {distance}"
+
+# Source-Hash: c9fe0406eeaf153a
+# Review: required
+# AI-Provider: claude-code
+# AI-Model: claude-opus-5-5
+# English: "This scene is read-only"
+#: packages/editor/src/lib/floorplan/open-wall-ends.ts
+#, fuzzy
+msgid "editor.openWallEnds.readOnly"
+msgstr "Esta escena es de solo lectura"
+
+# Source-Hash: bfca294667331453
+# Review: required
+# AI-Provider: claude-code
+# AI-Model: claude-opus-5-5
+# English: "An existing wall already covers this span"
+#: packages/editor/src/lib/floorplan/open-wall-ends.ts
+#, fuzzy
+msgid "editor.openWallEnds.refusal.covered"
+msgstr "Ya hay una pared que cubre este tramo"
+
+# Source-Hash: ec9386f54d4dc7e5
+# Review: required
+# AI-Provider: claude-code
+# AI-Model: claude-opus-5-5
+# English: "The other wall has moved or is no longer available"
+#: packages/editor/src/lib/floorplan/open-wall-ends.ts
+#, fuzzy
+msgid "editor.openWallEnds.refusal.noTarget"
+msgstr "La otra pared se ha movido o ya no está"
+
+# Source-Hash: ec21af1697f9e776
+# Review: required
+# AI-Provider: claude-code
+# AI-Model: claude-opus-5-5
+# English: "A door or window is in the way"
+#: packages/editor/src/lib/floorplan/open-wall-ends.ts
+#, fuzzy
+msgid "editor.openWallEnds.refusal.opening"
+msgstr "Hay una puerta o ventana en medio"
+
+# Source-Hash: 56c86edf754f45e8
+# Review: required
+# AI-Provider: claude-code
+# AI-Model: claude-opus-5-5
+# English: "This wall end has changed"
+#: packages/editor/src/lib/floorplan/open-wall-ends.ts
+#, fuzzy
+msgid "editor.openWallEnds.refusal.stale"
+msgstr "Este extremo de pared ha cambiado"
+
+# Source-Hash: 787760582ed21fda
+# Review: required
+# AI-Provider: claude-code
+# AI-Model: claude-opus-5-5
+# English: "Joining would make the wall too short"
+#: packages/editor/src/lib/floorplan/open-wall-ends.ts
+#, fuzzy
+msgid "editor.openWallEnds.refusal.tooShort"
+msgstr "Al unirlas, la pared quedaría demasiado corta"
+
+# Source-Hash: 827e0c6ac9936b69
+# Review: required
+# AI-Provider: claude-code
+# AI-Model: claude-opus-5-5
+# English: "Show"
+#: packages/editor/src/components/editor/open-wall-ends-hint.tsx
+#, fuzzy
+msgid "editor.openWallEnds.show"
+msgstr "Mostrar"
+
+# Source-Hash: 6f46a2e1761b7f33
+# Review: required
+# AI-Provider: claude-code
+# AI-Model: claude-opus-5-5
+# English: "{count, plural, one {# wall end isn't joined — a room can't close} other {# wall ends aren't joined — rooms can't close}}"
+#: packages/editor/src/lib/floorplan/open-wall-ends.ts
+#, fuzzy
+msgid "editor.openWallEnds.summary"
+msgstr "{count, plural, one {# extremo de pared sin unir: una estancia no puede cerrarse} other {# extremos de pared sin unir: las estancias no pueden cerrarse} many {# extremos de pared sin unir: las estancias no pueden cerrarse}}"
+
 # Source-Hash: c0774c185060fc13
 # Review: required
 # AI-Provider: claude-code
@@ -13842,17 +13773,17 @@ msgstr "Longitud"
 msgid "editor.placementTyping.offset"
 msgstr "Desplazamiento"
 
-# English: "Colour map & scene layers captured"
 # Source-Hash: 39096017e54e1b02
 # Review: required
+# English: "Colour map & scene layers captured"
 #: packages/editor/src/components/point-ask/bubble.tsx
 #, fuzzy
 msgid "editor.pointAsk.bubble.colourMapCaptured"
 msgstr "Mapa de colores y capas de la escena capturados"
 
-# English: "Click anywhere or drag an area to comment"
 # Source-Hash: c0276310a9eaec76
 # Review: required
+# English: "Click anywhere or drag an area to comment"
 #: packages/editor/src/components/point-ask/mode-pill.tsx
 #, fuzzy
 msgid "editor.pointAsk.modePill.clickOrDragToComment"

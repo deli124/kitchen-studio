@@ -7,10 +7,6 @@ msgstr ""
 "X-Generator: @lingui/cli\n"
 "Language: en\n"
 
-#: apps/editor/components/app-home-link.tsx
-msgid "app.appShell.pascalHome"
-msgstr "Pascal home"
-
 #: apps/editor/components/build-tab.tsx
 msgid "app.buildTab.addGate"
 msgstr "Add Gate"
@@ -102,10 +98,6 @@ msgstr "Opening width (m)"
 #: apps/editor/components/build-tab.tsx
 msgid "app.buildTab.openRails"
 msgstr "Open rails"
-
-#: apps/editor/components/build-tab.tsx
-msgid "app.buildTab.outdoor"
-msgstr "Outdoor"
 
 #: apps/editor/components/build-tab.tsx
 msgid "app.buildTab.picket"
@@ -302,98 +294,6 @@ msgstr "Wall"
 #: apps/editor/lib/build-palette.ts
 msgid "app.lib.buildPalette.window"
 msgstr "Window"
-
-#: apps/editor/lib/build-panel-model.ts
-msgid "app.lib.buildPanelModel.addFitting"
-msgstr "Add Fitting"
-
-#: apps/editor/lib/build-panel-model.ts
-msgid "app.lib.buildPanelModel.addGate"
-msgstr "Add Gate"
-
-#: apps/editor/lib/build-panel-model.ts
-msgid "app.lib.buildPanelModel.addOpenPassage"
-msgstr "Add Open Passage"
-
-#: apps/editor/lib/build-panel-model.ts
-msgid "app.lib.buildPanelModel.addTrap"
-msgstr "Add Trap"
-
-#: apps/editor/lib/build-panel-model.ts
-msgid "app.lib.buildPanelModel.build"
-msgstr "Build"
-
-#: apps/editor/lib/build-panel-model.ts
-msgid "app.lib.buildPanelModel.createFrom"
-msgstr "Create from"
-
-#: apps/editor/lib/build-panel-model.ts
-msgid "app.lib.buildPanelModel.drawTheRoofFootprintWithTwo"
-msgstr "Draw the roof footprint with two corner clicks."
-
-#: apps/editor/lib/build-panel-model.ts
-msgid "app.lib.buildPanelModel.duct"
-msgstr "Duct"
-
-#: apps/editor/lib/build-panel-model.ts
-msgid "app.lib.buildPanelModel.dwvPipe"
-msgstr "DWV Pipe"
-
-#: apps/editor/lib/build-panel-model.ts
-msgid "app.lib.buildPanelModel.featuresExtensions"
-msgstr "Features & extensions"
-
-#: apps/editor/lib/build-panel-model.ts
-msgid "app.lib.buildPanelModel.fence"
-msgstr "Fence"
-
-#: apps/editor/lib/build-panel-model.ts
-msgid "app.lib.buildPanelModel.followLineset"
-msgstr "Follow lineset"
-
-#: apps/editor/lib/build-panel-model.ts
-msgid "app.lib.buildPanelModel.gatesOpenings"
-msgstr "Gates & openings"
-
-#: apps/editor/lib/build-panel-model.ts
-msgid "app.lib.buildPanelModel.hoverARoomToPreviewIts"
-msgstr "Hover a room to preview its boundary, then click to place."
-
-#: apps/editor/lib/build-panel-model.ts
-msgid "app.lib.buildPanelModel.kitchen"
-msgstr "Kitchen"
-
-#: apps/editor/lib/build-panel-model.ts
-msgid "app.lib.buildPanelModel.mep"
-msgstr "MEP"
-
-#: apps/editor/lib/build-panel-model.ts
-msgid "app.lib.buildPanelModel.modularCabinet"
-msgstr "Modular Cabinet"
-
-#: apps/editor/lib/build-panel-model.ts
-msgid "app.lib.buildPanelModel.off"
-msgstr "Off"
-
-#: apps/editor/lib/build-panel-model.ts
-msgid "app.lib.buildPanelModel.on"
-msgstr "On"
-
-#: apps/editor/lib/build-panel-model.ts
-msgid "app.lib.buildPanelModel.painting"
-msgstr "Painting"
-
-#: apps/editor/lib/build-panel-model.ts
-msgid "app.lib.buildPanelModel.roof"
-msgstr "Roof"
-
-#: apps/editor/lib/build-panel-model.ts
-msgid "app.lib.buildPanelModel.roofType"
-msgstr "Roof type"
-
-#: apps/editor/lib/build-panel-model.ts
-msgid "app.lib.buildPanelModel.toolCount"
-msgstr "{count, plural, one {# tool} other {# tools}}"
 
 #: apps/editor/lib/build-tab-state.ts
 msgid "app.lib.buildTabState.barrel"
@@ -4425,6 +4325,79 @@ msgstr "Window"
 #: packages/editor/src/components/ui/panels/node-display.ts
 msgid "editor.nodeDisplay.zone"
 msgstr "Zone"
+
+#: packages/editor/src/lib/floorplan/open-wall-ends.ts
+msgid "editor.openWallEnds.alongside"
+msgstr "Runs alongside a wall"
+
+#: packages/editor/src/lib/floorplan/open-wall-ends.ts
+msgid "editor.openWallEnds.centimetres"
+msgstr "{value} cm"
+
+#: packages/editor/src/lib/floorplan/open-wall-ends.ts
+msgid "editor.openWallEnds.cross"
+msgstr "Walls cross"
+
+#: packages/editor/src/lib/floorplan/open-wall-ends.ts
+msgid "editor.openWallEnds.gap"
+msgstr "{distance} gap"
+
+#: packages/editor/src/components/editor/join-walls-pill.tsx
+msgid "editor.openWallEnds.join"
+msgstr "Join walls"
+
+#: packages/editor/src/components/editor-2d/floorplan-open-wall-ends-layer.tsx
+#: packages/editor/src/components/editor/open-wall-ends-3d-layer.tsx
+msgid "editor.openWallEnds.marker"
+msgstr "Wall end not joined"
+
+#: packages/editor/src/lib/floorplan/open-wall-ends.ts
+msgid "editor.openWallEnds.millimetres"
+msgstr "{value} mm"
+
+#: packages/editor/src/lib/floorplan/open-wall-ends.ts
+msgid "editor.openWallEnds.notJoined"
+msgstr "Not joined"
+
+#: packages/editor/src/lib/floorplan/open-wall-ends.ts
+msgid "editor.openWallEnds.overlaps"
+msgstr "Overlaps by {distance}"
+
+#: packages/editor/src/lib/floorplan/open-wall-ends.ts
+msgid "editor.openWallEnds.parallel"
+msgstr "Parallel, {distance} apart"
+
+#: packages/editor/src/lib/floorplan/open-wall-ends.ts
+msgid "editor.openWallEnds.readOnly"
+msgstr "This scene is read-only"
+
+#: packages/editor/src/lib/floorplan/open-wall-ends.ts
+msgid "editor.openWallEnds.refusal.covered"
+msgstr "An existing wall already covers this span"
+
+#: packages/editor/src/lib/floorplan/open-wall-ends.ts
+msgid "editor.openWallEnds.refusal.noTarget"
+msgstr "The other wall has moved or is no longer available"
+
+#: packages/editor/src/lib/floorplan/open-wall-ends.ts
+msgid "editor.openWallEnds.refusal.opening"
+msgstr "A door or window is in the way"
+
+#: packages/editor/src/lib/floorplan/open-wall-ends.ts
+msgid "editor.openWallEnds.refusal.stale"
+msgstr "This wall end has changed"
+
+#: packages/editor/src/lib/floorplan/open-wall-ends.ts
+msgid "editor.openWallEnds.refusal.tooShort"
+msgstr "Joining would make the wall too short"
+
+#: packages/editor/src/components/editor/open-wall-ends-hint.tsx
+msgid "editor.openWallEnds.show"
+msgstr "Show"
+
+#: packages/editor/src/lib/floorplan/open-wall-ends.ts
+msgid "editor.openWallEnds.summary"
+msgstr "{count, plural, one {# wall end isn't joined — a room can't close} other {# wall ends aren't joined — rooms can't close}}"
 
 #: packages/editor/src/components/ui/panels/collections/collections-popover.tsx
 msgid "editor.panels.collections.collectionsPopover.cancel"

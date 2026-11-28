@@ -1,6 +1,6 @@
 'use client'
 
-import type { AnyNodeId, OpenWallEnd } from '@pascal-app/core'
+import { type AnyNodeId, type OpenWallEnd, usePascalI18n } from '@pascal-app/core'
 import { MEASUREMENT_DANGLING_COLOR, useViewer } from '@pascal-app/viewer'
 import { resolveFloorplanLabelAngle } from '@pascal-app/viewer/ui'
 import { memo, useEffect, useState } from 'react'
@@ -44,6 +44,7 @@ export const FloorplanOpenWallEndsLayer = memo(function FloorplanOpenWallEndsLay
 
 const ActiveOpenWallEndsLayer = memo(function ActiveOpenWallEndsLayer() {
   const unit = useViewer((state) => state.unit)
+  const i18n = usePascalI18n()
   const renderContext = useFloorplanRender()
   const { drawing, drafting, ends: visibleEnds, roomlessWallIds, shown } = useOpenWallEnds()
   const focus = useOpenWallEndFocus(visibleEnds, drafting)
@@ -73,7 +74,7 @@ const ActiveOpenWallEndsLayer = memo(function ActiveOpenWallEndsLayer() {
             end={end}
             interactive={!!end.candidate && !drafting}
             key={key}
-            label={openWallEndLabel(end, unit)}
+            label={openWallEndLabel(end, unit, i18n)}
             onHoverEnd={focus.releaseHover}
             onHoverStart={() => focus.keepHover(key)}
             onPin={() => {
@@ -124,6 +125,7 @@ function OpenWallEndMarker({
   sceneRotationDeg: number
   unitsPerPixel: number
 }) {
+  const i18n = usePascalI18n()
   const [x, z] = end.point
   const candidate = end.candidate
   const labelAnchor = candidate
@@ -168,7 +170,9 @@ function OpenWallEndMarker({
       />
       {/* Hit target larger than the dot so it is easy to catch at any zoom. */}
       <circle
-        aria-label={label ?? 'Wall end not joined'}
+        aria-label={
+          label ?? i18n._({ id: 'editor.openWallEnds.marker', message: 'Wall end not joined' })
+        }
         cx={x}
         cy={z}
         data-open-wall-end=""
