@@ -1990,6 +1990,63 @@ try {
       (await call(ownerA, 'POST', po, { action: 'move', order: order.id, to: 'sent' })).status ===
         200,
     )
+  // ── What is new: each person counts only what they can open themselves ──
+  type InboxNow = { count: number; fresh: { key: string; project?: string }[] }
+  const inboxOf = async (who: Who) =>
+    (await (await call(who, 'GET', '/api/inbox')).json()) as InboxNow
+  const keysOf = (box: InboxNow) =>
+    box.fresh
+      .map((f) => f.key)
+      .sort()
+      .join()
+  check(
+    'each supplier is told of the order sent to it, and of no other',
+    keysOf(await inboxOf(tilesTwo)) === `po:${boardOrder.id}` &&
+      keysOf(await inboxOf(tilesOne)) === `po:${tileOrder.id}`,
+  )
+  const crewBox = await inboxOf(crewOne)
+  check(
+    "a crew is told only of its own customers' words",
+    crewBox.fresh.length > 0 &&
+      crewBox.fresh.every((f) => f.key === `deal:${dealId}`) &&
+      (await inboxOf(crewTwo)).count === 0,
+    crewBox,
+  )
+  check(
+    'a shop has nothing new before a supplier does anything, and another shop never anything',
+    (await inboxOf(ownerA)).count === 0 && (await inboxOf(ownerB)).count === 0,
+  )
+  check(
+    'a stranger has no list, and none is marked from another site',
+    (await call(NOBODY, 'GET', '/api/inbox')).status === 401 &&
+      (await call(NOBODY, 'POST', '/api/inbox', { all: true })).status === 401 &&
+      (
+        await call(
+          tilesTwo,
+          'POST',
+          '/api/inbox',
+          { all: true },
+          { origin: 'https://evil.example' },
+        )
+      ).status === 403 &&
+      (await call(tilesTwo, 'POST', '/api/inbox', { keys: [] })).status === 400,
+  )
+  const marked = (await (
+    await call(tilesOne, 'POST', '/api/inbox', { keys: [`po:${boardOrder.id}`, 'po:../../x'] })
+  ).json()) as InboxNow
+  check(
+    "marking another supplier's order changes nothing, for either, and leaves no trace",
+    keysOf(marked) === `po:${tileOrder.id}` &&
+      keysOf(await inboxOf(tilesTwo)) === `po:${boardOrder.id}` &&
+      !readdirSync(join(data, 'inbox')).some((name) =>
+        readFileSync(join(data, 'inbox', name), 'utf8').includes(boardOrder.id),
+      ),
+  )
+  check(
+    'marking every item of one shop leaves the other alone',
+    (await call(ownerB, 'POST', '/api/inbox', { all: true })).status === 200 &&
+      (await inboxOf(crewOne)).count === crewBox.count,
+  )
   const outNow = await poList(ownerA)
   const linkOf = (orderId: string) =>
     new URL(outNow.orders.find((o) => o.id === orderId)!.url!).pathname
@@ -2085,6 +2142,26 @@ try {
     'an order is confirmed by its link alone',
     (await call(NOBODY, 'POST', `/api/po/${keyOf(tileLink)}`, { action: 'confirm', note: '' }))
       .status === 200,
+  )
+  const shopBox = await inboxOf(ownerA)
+  check(
+    "the shop is told of both confirmations, with the project they are in; another shop isn't",
+    keysOf(shopBox) === [`po:${boardOrder.id}`, `po:${tileOrder.id}`].sort().join() &&
+      shopBox.fresh.every((f) => f.project === id) &&
+      (await inboxOf(ownerB)).count === 0 &&
+      (await inboxOf(admin)).count === 0,
+    shopBox,
+  )
+  check(
+    'staff of the shop are told too, and what the owner opened stays new for them',
+    (await call(ownerA, 'POST', '/api/inbox', { keys: [`po:${boardOrder.id}`] })).status === 200 &&
+      keysOf(await inboxOf(ownerA)) === `po:${tileOrder.id}` &&
+      (await inboxOf(clerkA)).count === 2,
+  )
+  check(
+    'a supplier that opened its order has nothing new, and confirming is not news to itself',
+    (await call(tilesTwo, 'POST', '/api/inbox', { keys: [`po:${boardOrder.id}`] })).status ===
+      200 && (await inboxOf(tilesTwo)).count === 0,
   )
   check(
     'staff take the boards in, but cannot take an order back',

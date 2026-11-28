@@ -1,9 +1,10 @@
 'use client'
 
-import { formatDate, formatMoney } from '@kitchen/quote/messages'
+import { formatDate, formatMoney, translate } from '@kitchen/quote/messages'
 import { Check, Phone, Star } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import type { CustomerCrews } from '@/app/api/p/[token]/crews/route'
+import { TellThem } from '../kitchen/inbox'
 import { useT } from '../kitchen/lang'
 
 const CURRENCY = 'KZT'
@@ -181,6 +182,26 @@ function WordForm({
   )
 }
 
+/** What the customer can tell the crew by hand: that they wrote, or that they took its price. */
+function toldCrew(deal: Deal): string | null {
+  const last = deal.messages.at(-1)
+  const named = [...deal.messages].reverse().find((m) => m.price !== null)
+  const about = {
+    c: deal.customerName || deal.customerPhone,
+    p: deal.projectName,
+    h: deal.shopName,
+    u: `${window.location.origin}/partner`,
+  }
+  if (deal.status === 'agreed' && deal.agreed && named?.from === 'crew')
+    return translate('ru', 'n_customerAgreed', {
+      ...about,
+      m: formatMoney('ru', deal.agreed.price, CURRENCY),
+    })
+  if (deal.status === 'talking' && last?.from === 'customer')
+    return translate('ru', 'n_customerWrote', about)
+  return null
+}
+
 function Conversation({
   crew,
   deal,
@@ -196,6 +217,7 @@ function Conversation({
   const offered = [...deal.messages].reverse().find((m) => m.price !== null)
   const [stars, setStars] = useState(5)
   const [review, setReview] = useState('')
+  const tell = toldCrew(deal)
   return (
     <div className="kp-deal">
       <ol className="kp-thread" data-testid="kp-thread">
@@ -213,6 +235,12 @@ function Conversation({
           </li>
         ))}
       </ol>
+      {tell && (
+        <>
+          <p className="kp-dim">{t('n_tellHint')}</p>
+          <TellThem className="kp-button kp-quiet" phone={crew.phone} text={tell} />
+        </>
+      )}
       {deal.status === 'talking' && (
         <>
           {offered?.from === 'crew' && (

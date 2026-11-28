@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
+import { TitleCount, useInbox } from '../kitchen/inbox'
 import { useT } from '../kitchen/lang'
 import { useMe } from '../kitchen/me'
 import { useNewActivity } from './activity'
@@ -47,6 +48,9 @@ export function WorkNav({ phone = false }: { phone?: boolean }) {
   const me = useMe()
   const path = usePathname()
   const fresh = useNewActivity()
+  // What suppliers did to the shop's orders, beside what customers did to its proposals.
+  const orders = useInbox().count
+  const badge = (href: string) => (href === '/' ? fresh : href === '/orders' ? orders : 0)
   const entries = ENTRIES.filter(
     (e) =>
       (!e.owner || me.role === 'owner') &&
@@ -69,7 +73,7 @@ export function WorkNav({ phone = false }: { phone?: boolean }) {
           >
             <span className="relative">
               <Icon className="h-5 w-5" />
-              {href === '/' && fresh > 0 && (
+              {badge(href) > 0 && (
                 <span className="-top-1 -right-1 absolute h-2 w-2 rounded-full bg-amber-400" />
               )}
             </span>
@@ -80,6 +84,7 @@ export function WorkNav({ phone = false }: { phone?: boolean }) {
     )
   return (
     <nav className="flex flex-col gap-0.5">
+      <TitleCount count={fresh + orders} />
       {entries.map(({ href, label, icon: Icon }) => (
         <Link
           aria-current={active(href) ? 'page' : undefined}
@@ -89,9 +94,12 @@ export function WorkNav({ phone = false }: { phone?: boolean }) {
         >
           <Icon className="h-4.5 w-4.5 shrink-0" />
           {t(label)}
-          {href === '/' && fresh > 0 && (
-            <span className="ml-auto rounded-full bg-amber-400 px-1.5 font-medium text-black text-xs tabular-nums">
-              {fresh}
+          {badge(href) > 0 && (
+            <span
+              className="ml-auto rounded-full bg-amber-400 px-1.5 font-medium text-black text-xs tabular-nums"
+              data-testid={`nav-count-${label}`}
+            >
+              {badge(href)}
             </span>
           )}
         </Link>

@@ -109,7 +109,7 @@ function gateAccounts(request: Request, url: URL): NextResponse | null {
   const { role } = session.user
   // A crew or a supplier has its own desk and nothing of a shop's: no projects, prices or customers.
   if (kindOf(session.shop) !== 'shop') {
-    if (inside('/partner', '/api/market/me', '/account')) return null
+    if (inside('/partner', '/api/market/me', '/account', '/api/inbox')) return null
     if (api) return NextResponse.json({ error: 'forbidden' }, { status: 403 })
     return NextResponse.redirect(new URL('/partner', request.url))
   }
@@ -126,9 +126,9 @@ function gateAccounts(request: Request, url: URL): NextResponse | null {
     if (api) return NextResponse.json({ error: 'forbidden' }, { status: 403 })
     return NextResponse.redirect(new URL('/', request.url))
   }
-  // A trial that is over leaves everything to look at and nothing to change. Saying what broke
-  // or asking for more time still has to work.
-  if (readOnly(session) && !LOOKING.has(request.method) && !inside('/api/diag'))
+  // A trial that is over leaves everything to look at and nothing to change. Saying what broke,
+  // asking for more time and marking a thing read still have to work.
+  if (readOnly(session) && !LOOKING.has(request.method) && !inside('/api/diag', '/api/inbox'))
     return NextResponse.json({ error: 'trial_ended' }, { status: 403 })
   return null
 }

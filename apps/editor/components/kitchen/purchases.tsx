@@ -1,16 +1,16 @@
 'use client'
 
 import type { Quote } from '@kitchen/quote'
-import { formatMoney, type MessageKey } from '@kitchen/quote/messages'
-import { whatsappNumber } from '@kitchen/quote/proposal'
+import { formatMoney, type MessageKey, translate } from '@kitchen/quote/messages'
 import {
   movesFrom,
   type PurchaseCategory,
   type PurchaseProgress,
   type PurchaseState,
 } from '@kitchen/quote/purchase'
-import { Copy, MessageCircle, Printer, RefreshCw, ShoppingCart } from 'lucide-react'
+import { Copy, Printer, RefreshCw, ShoppingCart } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
+import { FreshMark, seeInbox, TellThem, useFreshOnArrival, useInbox } from './inbox'
 import { useT } from './lang'
 import { useMe } from './me'
 import type { SheetOrder } from './purchase-sheet'
@@ -72,6 +72,15 @@ export function Purchases({
     window.addEventListener('focus', load)
     return () => window.removeEventListener('focus', load)
   }, [load])
+  // What a supplier did to this project's orders is seen once the orders are on screen.
+  const isFresh = useFreshOnArrival()
+  const fresh = useInbox()
+    .fresh.filter((item) => item.project === projectId)
+    .map((item) => item.key)
+    .join(' ')
+  useEffect(() => {
+    if (fresh) void load().then(() => seeInbox(fresh.split(' ')))
+  }, [fresh, load])
 
   const call = async (body: object) => {
     setState('busy')
@@ -147,7 +156,6 @@ export function Purchases({
       )}
       {orders.map((row) => {
         const moves = movesFrom(owner ? 'owner' : 'staff', row.status)
-        const phone = row.supplier ? whatsappNumber(row.supplier.phone) : null
         return (
           <article
             className="flex flex-col gap-2 rounded-lg border border-border p-2.5"
@@ -169,11 +177,14 @@ export function Purchases({
                     .join(' · ')}
                 </div>
               </div>
-              <span
-                className={`shrink-0 rounded-md px-1.5 py-0.5 text-[11px] ${TONE[row.status]}`}
-                data-testid="po-state"
-              >
-                {t(`po_st_${row.status}` as MessageKey)}
+              <span className="flex shrink-0 items-center gap-1">
+                {isFresh(`po:${row.id}`) && <FreshMark />}
+                <span
+                  className={`rounded-md px-1.5 py-0.5 text-[11px] ${TONE[row.status]}`}
+                  data-testid="po-state"
+                >
+                  {t(`po_st_${row.status}` as MessageKey)}
+                </span>
               </span>
             </div>
             {owner && row.status === 'draft' && data && data.suppliers.length > 0 && (
@@ -240,21 +251,17 @@ export function Purchases({
                     <Copy className="h-3.5 w-3.5" />
                     {copied === row.id ? t('po_copied') : t('po_copy')}
                   </button>
-                  {phone && (
-                    <a
+                  {/* The supplier reads Russian whatever language the shop works in. */}
+                  {row.status === 'sent' && (
+                    <TellThem
                       className={BUTTON}
-                      href={`https://wa.me/${phone}?text=${encodeURIComponent(
-                        t('po_whatsappText', {
-                          n: row.number,
-                          s: row.company.name || t('appName'),
-                          u: row.url,
-                        }),
-                      )}`}
-                      rel="noopener noreferrer"
-                      target="_blank"
-                    >
-                      <MessageCircle className="h-3.5 w-3.5" /> {t('po_whatsapp')}
-                    </a>
+                      phone={row.supplier?.phone}
+                      text={translate('ru', 'n_poSent', {
+                        s: row.company.name || translate('ru', 'appName'),
+                        n: row.number,
+                        u: row.url,
+                      })}
+                    />
                   )}
                   <button
                     className={BUTTON}

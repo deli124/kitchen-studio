@@ -49,6 +49,12 @@ export function EditorNavbar({ sceneId, name, onRename }: EditorNavbarProps) {
   // Escape cancels; the blur it causes must not save.
   const cancelledRef = useRef(false)
 
+  // Sent here from the order board to see what a supplier did: the orders open at once.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('at') === 'purchases')
+      openQuoteAt('customer', '[data-testid=purchases]')
+  }, [])
+
   useEffect(() => {
     if (!editing) return
     inputRef.current?.focus()

@@ -176,6 +176,21 @@ export async function readPurchase(
   return found ? seenBy(asker, found) : null
 }
 
+/** Every order of every project the shop still has, with the project it is in. */
+export async function ordersOfShop(
+  place: PurchasePlace,
+): Promise<{ project: string; order: PurchaseOrder }[]> {
+  const dir = join(/*turbopackIgnore: true*/ place.kitchenDir, 'purchases')
+  const found: { project: string; order: PurchaseOrder }[] = []
+  for (const name of await readdir(dir).catch(() => [] as string[])) {
+    const project = /^(.+)\.json$/.exec(name)?.[1]
+    if (!project || !PROJECT_ID.test(project)) continue
+    const stored = await readStored(place, project).catch(() => null)
+    for (const order of stored?.orders ?? []) found.push({ project, order })
+  }
+  return found
+}
+
 /** For the order board: how far the buying of each project has got. */
 export async function purchaseProgressOf(place: PurchasePlace, project: string) {
   return purchaseProgress((await readStored(place, project)).orders)
@@ -419,7 +434,7 @@ export async function deletePurchases(
 /** Where an order a link leads to lives: its project, or (null) the archive of deleted projects. */
 type Found = { place: PurchasePlace; project: string | null; order: PurchaseOrder }
 
-const placeOf = (shop: string): PurchasePlace => ({
+export const placeOf = (shop: string): PurchasePlace => ({
   kitchenDir: join(
     /*turbopackIgnore: true*/ accountsEnabled() ? shopDataDir(shop) : rootDataDir(),
     'kitchen',
@@ -521,13 +536,7 @@ export async function purchaseTotalsAll(): Promise<PurchaseTotal[]> {
   const orders: { shop: string; order: PurchaseOrder }[] = []
   for (const shop of shops) {
     const place = placeOf(shop)
-    const dir = join(/*turbopackIgnore: true*/ place.kitchenDir, 'purchases')
-    for (const name of await readdir(dir).catch(() => [] as string[])) {
-      const project = /^(.+)\.json$/.exec(name)?.[1]
-      if (!project || !PROJECT_ID.test(project)) continue
-      const stored = await readStored(place, project).catch(() => null)
-      for (const order of stored?.orders ?? []) orders.push({ shop, order })
-    }
+    for (const { order } of await ordersOfShop(place)) orders.push({ shop, order })
     for (const order of await readArchive(place).catch(() => [])) orders.push({ shop, order })
   }
   return purchaseTotals(orders)

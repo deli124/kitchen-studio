@@ -15,6 +15,7 @@ import { ORDER_STATUSES, type OrderStatus, type Payment } from '@kitchen/quote/p
 import { Banknote, GripVertical, X } from 'lucide-react'
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
+import { FreshMark, useInbox } from './inbox'
 import { useT } from './lang'
 import { Payments } from './payments'
 
@@ -204,6 +205,8 @@ function Card({
   const open = card.status !== 'done' && card.status !== 'lost'
   const overdue = open && card.due !== '' && card.due < today
   const left = card.total - card.paid
+  // A supplier did something to one of its orders that nobody here has opened yet.
+  const fresh = useInbox().fresh.some((item) => item.project === card.id)
   return (
     <article
       className={`rounded-xl border border-border/60 bg-sidebar p-3 text-sm ${isDragging ? 'relative z-50 opacity-90 shadow-2xl' : ''}`}
@@ -244,12 +247,14 @@ function Card({
         </p>
       )}
       {card.purchase && card.purchase.orders > 0 && (
-        <p
-          className={`mt-1 text-xs ${card.purchase.arrived === card.purchase.orders ? 'text-emerald-700 dark:text-emerald-300' : 'text-muted-foreground'}`}
+        <Link
+          className={`mt-1 flex items-center justify-between gap-2 text-xs hover:underline ${card.purchase.arrived === card.purchase.orders ? 'text-emerald-700 dark:text-emerald-300' : 'text-muted-foreground'}`}
           data-testid="purchase-progress"
+          href={`/project/${card.id}?at=purchases`}
         >
           {t('po_progress', { a: card.purchase.arrived, n: card.purchase.orders })}
-        </p>
+          {fresh && <FreshMark />}
+        </Link>
       )}
       {card.due && (
         <p

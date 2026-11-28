@@ -1989,21 +1989,46 @@ export const scenarios = {
     await owner.page.waitForFunction(() => document.querySelector('[data-testid=po-order][data-category=surfaces]')?.dataset.status === 'sent', null, { timeout: 20_000 }).catch(() => {})
     const made = await owner.page.evaluate((id) => fetch(`/api/kitchen/purchases/${id}`).then((r) => r.json()), id)
     const number = made.orders.find((o) => o.category === 'surfaces')?.number
+    // The site tells nobody: the shop is offered a WhatsApp message to the supplier, in Russian.
+    const toSupplier = order.locator('[data-testid=tell-whatsapp]')
+    const wa = new URL((await toSupplier.getAttribute('href').catch(() => null)) ?? 'https://x/')
+    const waText = wa.searchParams.get('text') ?? ''
+    check('the shop can tell the supplier on WhatsApp, written for it', wa.origin === 'https://wa.me' && wa.pathname === '/77015550011' && waText.includes(`отправил вам заказ ${number}`) && /\/po\/[\w-]{22}/.test(waText), [wa.href.slice(0, 60), waText])
+    // The shop goes on with other work; the project's orders are not on its screen.
+    await owner.page.goto(`${base}/orders`, { waitUntil: 'networkidle' })
 
     await supplier.page.reload({ waitUntil: 'networkidle' })
     const mine = supplier.page.locator(`[data-testid=supplier-orders] [data-number="${number}"]`)
     await mine.waitFor({ timeout: 20_000 }).catch(() => {})
     check('the supplier sees the order on its desk', (await mine.count()) === 1 && (await mine.getAttribute('data-status')) === 'sent', number)
+    await supplier.page.waitForFunction(() => /^\(1\) /.test(document.title), null, { timeout: 15_000 }).catch(() => {})
+    check('marked new, with the count on the desk and in the tab', (await mine.getAttribute('data-fresh')) === '1' && (await mine.locator('[data-testid=fresh]').count()) === 1 && (await supplier.page.locator('[data-testid=desk-fresh]').count()) === 1 && /^\(1\) /.test(await supplier.page.title()), await supplier.page.title())
     check('and which shop it is from, though the shop has not filled in its company name', (await mine.locator('summary').innerText()).includes(`Салон ${stamp}`), await mine.locator('summary').innerText())
     const seen = (await supplier.page.locator('body').innerText()).replace(/ /g, ' ')
     check("with no project name and no customer's price", !seen.includes((await savedScene(owner.page, id)).name))
     await mine.locator('summary').click()
+    await supplier.page.waitForFunction(() => !/^\(\d+\) /.test(document.title), null, { timeout: 15_000 }).catch(() => {})
+    check('opening it clears the count', !/^\(\d+\) /.test(await supplier.page.title()) && (await supplier.page.locator('[data-testid=desk-fresh]').count()) === 0, await supplier.page.title())
+    await mine.locator('input').fill('Привезём в среду')
     await mine.locator('[data-testid=supplier-confirm]').click()
     await supplier.page.waitForFunction((n) => document.querySelector(`[data-number="${n}"]`)?.dataset.status === 'confirmed', number, { timeout: 20_000 }).catch(() => {})
     check('and confirms it', (await mine.getAttribute('data-status')) === 'confirmed')
+    // The new shop has no phone yet: the supplier can only copy the message.
+    const toShop = mine.locator('[data-testid=tell]')
+    const shopText = (await toShop.locator('[data-testid=tell-copy]').getAttribute('data-text').catch(() => null)) ?? ''
+    check('the supplier is offered a message for the shop, to copy since the shop gave no phone', (await toShop.locator('[data-testid=tell-whatsapp]').count()) === 0 && shopText.includes(`подтвердил заказ ${number}`) && shopText.includes('Привезём в среду') && shopText.includes(`${base}/orders`), shopText)
+    // Elsewhere in the shop: the orders board says something happened, and where.
     await owner.page.evaluate(() => window.dispatchEvent(new Event('focus')))
-    await owner.page.waitForFunction(() => document.querySelector('[data-testid=po-order][data-category=surfaces]')?.dataset.status === 'confirmed', null, { timeout: 20_000 }).catch(() => {})
+    await owner.page.waitForSelector('[data-testid=nav-count-orders]', { timeout: 15_000 }).catch(() => {})
+    const board = owner.page.locator('[data-testid=purchase-progress]')
+    check('the shop is told on the board: a count on Orders, the tab, and the project marked new', (await owner.page.locator('[data-testid=nav-count-orders]').first().innerText().catch(() => '')) === '1' && /^\(1\) /.test(await owner.page.title()) && (await board.locator('[data-testid=fresh]').count()) === 1, await owner.page.title())
+    await board.first().click()
+    await owner.page.waitForSelector('[data-testid=po-order] [data-testid=fresh]', { timeout: 60_000 }).catch(() => {})
+    check('the mark leads to the orders, opened, with the confirmed one marked new', (await owner.page.locator('[data-testid=po-order][data-category=surfaces] [data-testid=fresh]').count()) === 1)
     check('the shop sees it confirmed', (await order.getAttribute('data-status')) === 'confirmed')
+    await sleep(1500)
+    const left = await owner.page.evaluate(() => fetch('/api/inbox').then((r) => r.json()))
+    check('and having seen it, there is nothing new left', left.count === 0, left)
     await supplier.page.screenshot({ path: join(OUT, 'line-supplier.png'), fullPage: true })
     for (const one of [supplier, owner]) {
       check('no page reported an error', one.problems.length === 0, one.problems)
@@ -2046,15 +2071,28 @@ export const scenarios = {
     await card.locator('button[type=submit]').click()
     await customer.page.waitForSelector(`[data-crew="${name}"] [data-testid=kp-thread]`, { timeout: 15_000 }).catch(() => {})
     check('the customer writes with a price', (await card.locator('[data-testid=kp-thread] li').count()) === 1)
+    const waOf = async (where) => {
+      const href = (await where.locator('[data-testid=tell-whatsapp]').getAttribute('href').catch(() => null)) ?? 'https://x/'
+      const url = new URL(href)
+      return { to: url.origin === 'https://wa.me' ? url.pathname.slice(1) : '', text: url.searchParams.get('text') ?? '' }
+    }
+    const toCrew = await waOf(card)
+    check('the customer can tell the crew on WhatsApp, with the way to its desk', toCrew.to === '77015550011' && toCrew.text.includes('написал вам') && toCrew.text.includes(`${base}/partner`), toCrew)
 
     await crew.page.reload({ waitUntil: 'networkidle' })
     const deal = crew.page.locator('[data-deal]').first()
     await deal.waitFor({ timeout: 15_000 }).catch(() => {})
     check('the crew sees the request, with the phone', (await deal.count()) === 1 && (await deal.innerText()).includes('+7 701 999 88 77'))
+    await crew.page.waitForFunction(() => /^\(1\) /.test(document.title), null, { timeout: 5_000 }).catch(() => {})
+    check('marked new, and counted in the tab', (await deal.getAttribute('data-fresh')) === '1' && (await deal.locator('[data-testid=fresh]').count()) === 1 && /^\(1\) /.test(await crew.page.title()), await crew.page.title())
+    await crew.page.waitForFunction(() => !/^\(\d+\) /.test(document.title), null, { timeout: 15_000 }).catch(() => {})
+    check('once it has been on screen the count clears, the mark stays for this visit', !/^\(\d+\) /.test(await crew.page.title()) && (await deal.locator('[data-testid=fresh]').count()) === 1, await crew.page.title())
     await deal.locator('input').first().fill('Можем за 280 000, с вывозом мусора')
     await deal.locator('input[type=number]').fill('280000')
     await deal.locator('button[type=submit]').click()
     await sleep(1500)
+    const toCustomer = await waOf(deal)
+    check('the crew can tell the customer on WhatsApp that it answered', toCustomer.to === '77019998877' && toCustomer.text.includes('ответила вам') && toCustomer.text.includes(`Салон ${stamp}`), toCustomer)
     await customer.page.evaluate(() => window.dispatchEvent(new Event('focus')))
     const agree = card.getByRole('button', { name: /同意/ })
     await agree.waitFor({ timeout: 15_000 }).catch(() => {})
@@ -2062,6 +2100,8 @@ export const scenarios = {
     await agree.click()
     await customer.page.waitForSelector('[data-testid=kp-agreed]', { timeout: 15_000 }).catch(() => {})
     check('and they have a deal', (await customer.page.locator('[data-testid=kp-agreed]').count()) === 1)
+    const agreedWord = await waOf(card)
+    check('the customer can tell the crew it took the price', agreedWord.to === '77015550011' && agreedWord.text.includes('согласился на 280'), agreedWord)
     await card.getByRole('button', { name: '5 / 5' }).click()
     await card.locator('textarea').fill('Всё сделали в срок')
     await card.locator('button[type=submit]').click()

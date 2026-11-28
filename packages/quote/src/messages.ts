@@ -2714,18 +2714,6 @@ const ROWS = {
   po_excel: ['Excel', 'Excel', 'Excel', 'Excel'],
   po_copy: ['Копировать ссылку', 'Сілтемені көшіру', '复制链接', 'Copy the link'],
   po_copied: ['Скопировано', 'Көшірілді', '已复制', 'Copied'],
-  po_whatsapp: [
-    'WhatsApp поставщику',
-    'Жеткізушіге WhatsApp',
-    'WhatsApp 发给供应商',
-    'WhatsApp the supplier',
-  ],
-  po_whatsappText: [
-    'Заказ {n} от {s}: {u}',
-    '{s} тапсырысы {n}: {u}',
-    '{s} 的采购单 {n}：{u}',
-    'Purchase order {n} from {s}: {u}',
-  ],
   po_failed: [
     'Не сохранилось, попробуйте ещё раз.',
     'Сақталмады, қайталап көріңіз.',
@@ -3238,6 +3226,63 @@ const ROWS = {
     'Set an end in 30 days',
   ],
   b_unlimit: ['Снять срок', 'Мерзімді алу', '取消到期', 'Remove the end date'],
+  n_tellWhatsapp: [
+    'Сообщить в WhatsApp',
+    'WhatsApp арқылы хабарлау',
+    '用 WhatsApp 告诉对方',
+    'Tell them on WhatsApp',
+  ],
+  n_copyMessage: ['Скопировать сообщение', 'Хабарламаны көшіру', '复制消息', 'Copy the message'],
+  n_tellHint: [
+    'Сайт сам никого не уведомляет — сообщите сами:',
+    'Сайт ешкімге өзі хабарламайды — өзіңіз хабарлаңыз:',
+    '网站不会自动通知对方，可以自己告诉一声：',
+    'The site notifies nobody by itself; tell them yourself:',
+  ],
+  n_allSeen: [
+    'Отметить всё прочитанным',
+    'Барлығын оқылды деп белгілеу',
+    '全部标为已读',
+    'Mark all as read',
+  ],
+  n_freshCount: ['Новых: {n}', 'Жаңа: {n}', '{n} 条新的', '{n} new'],
+  n_poSent: [
+    'Здравствуйте! Салон «{s}» отправил вам заказ {n}. Откройте и подтвердите: {u}',
+    'Сәлеметсіз бе! «{s}» салоны сізге {n} тапсырысын жіберді. Ашып, растаңыз: {u}',
+    '你好！门店「{s}」给你发了采购单 {n}。打开确认：{u}',
+    'Hello! The shop "{s}" has sent you order {n}. Open and confirm it: {u}',
+  ],
+  n_poConfirmed: [
+    'Здравствуйте! {s} подтвердил заказ {n}.{d} Заказы салона: {u}',
+    'Сәлеметсіз бе! {s} {n} тапсырысын растады.{d} Салон тапсырыстары: {u}',
+    '你好！{s} 已确认采购单 {n}。{d}门店的订单：{u}',
+    "Hello! {s} has confirmed order {n}.{d} The shop's orders: {u}",
+  ],
+  n_poNote: [' Комментарий: {t}.', ' Түсініктеме: {t}.', '备注：{t}。', ' Note: {t}.'],
+  n_crewReply: [
+    'Здравствуйте, {c}! Бригада «{s}» ответила вам по проекту «{p}». Откройте предложение от салона «{h}» — переписка внизу страницы.',
+    'Сәлеметсіз бе, {c}! «{s}» бригадасы «{p}» жобасы бойынша жауап берді. «{h}» салонының ұсынысын ашыңыз — хат алмасу беттің төменгі жағында.',
+    '{c} 你好！施工队「{s}」回复了你「{p}」的留言。打开门店「{h}」发给你的方案，对话在页面最下面。',
+    'Hello {c}! The crew "{s}" has answered you about "{p}". Open the proposal from the shop "{h}"; the conversation is at the bottom of the page.',
+  ],
+  n_crewAgreed: [
+    'Здравствуйте, {c}! Бригада «{s}» согласилась на {m} по проекту «{p}». Детали — в предложении от салона «{h}».',
+    'Сәлеметсіз бе, {c}! «{s}» бригадасы «{p}» жобасы бойынша {m} бағасына келісті. Толығы — «{h}» салонының ұсынысында.',
+    '{c} 你好！施工队「{s}」同意了「{p}」的价格 {m}。详情见门店「{h}」发给你的方案。',
+    'Hello {c}! The crew "{s}" has agreed to {m} for "{p}". The details are in the proposal from the shop "{h}".',
+  ],
+  n_customerWrote: [
+    'Здравствуйте! Клиент {c} написал вам по проекту «{p}» (салон «{h}»). Ответить: {u}',
+    'Сәлеметсіз бе! {c} клиенті «{p}» жобасы бойынша жазды («{h}» салоны). Жауап беру: {u}',
+    '你好！客户 {c} 就「{p}」（门店「{h}」）给你留言了。去回复：{u}',
+    'Hello! The customer {c} has written to you about "{p}" (shop "{h}"). Answer here: {u}',
+  ],
+  n_customerAgreed: [
+    'Здравствуйте! Клиент {c} согласился на {m} по проекту «{p}» (салон «{h}»). Подробности: {u}',
+    'Сәлеметсіз бе! {c} клиенті «{p}» жобасы бойынша {m} бағасына келісті («{h}» салоны). Толығы: {u}',
+    '你好！客户 {c} 同意了「{p}」（门店「{h}」）的价格 {m}。详情：{u}',
+    'Hello! The customer {c} has agreed to {m} for "{p}" (shop "{h}"). Details: {u}',
+  ],
 } satisfies Record<string, Row>
 
 export type MessageKey = keyof typeof ROWS

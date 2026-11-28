@@ -1,15 +1,22 @@
 'use client'
 
-import { formatDate, formatMoney, formatQty, type MessageKey } from '@kitchen/quote/messages'
+import {
+  formatDate,
+  formatMoney,
+  formatQty,
+  type MessageKey,
+  translate,
+} from '@kitchen/quote/messages'
 import type { SupplierOrder } from '@kitchen/quote/purchase'
 import { useCallback, useEffect, useState } from 'react'
-import { PRIMARY_PILL } from '@/components/app-shell'
+import { PRIMARY_PILL, SECONDARY_PILL } from '@/components/app-shell'
+import { FreshMark, seeInbox, TellThem, useInbox } from '../kitchen/inbox'
 import { useT } from '../kitchen/lang'
 import { dayAndTime, lineItem, lineSpec } from '../kitchen/purchase-sheet'
 import { FIELD } from './join-form'
 
 /** On a supplier's desk: what shops have ordered from it, and a button to take each order on. */
-export function SupplierOrders() {
+export function SupplierOrders({ isFresh }: { isFresh: (key: string) => boolean }) {
   const { lang, t } = useT()
   const [orders, setOrders] = useState<SupplierOrder[] | null>(null)
   const [notes, setNotes] = useState<Record<string, string>>({})
@@ -23,8 +30,22 @@ export function SupplierOrders() {
   useEffect(() => {
     void load()
     window.addEventListener('focus', load)
-    return () => window.removeEventListener('focus', load)
+    const timer = setInterval(load, 60_000)
+    return () => {
+      window.removeEventListener('focus', load)
+      clearInterval(timer)
+    }
   }, [load])
+  // A shop sent or called off an order: show it now rather than at the next minute.
+  const fresh = useInbox()
+    .fresh.map((item) => item.key)
+    .join(' ')
+  useEffect(() => {
+    if (fresh) void load()
+  }, [fresh, load])
+  const opened = (id: string, open: boolean) => {
+    if (open && isFresh(`po:${id}`)) seeInbox([`po:${id}`])
+  }
   const confirm = async (id: string) => {
     const response = await fetch('/api/market/me/purchases', {
       method: 'POST',
@@ -49,12 +70,15 @@ export function SupplierOrders() {
       {orders?.map((order) => (
         <details
           className="rounded-xl border border-border/60 p-3 text-sm"
+          data-fresh={isFresh(`po:${order.id}`) ? '1' : undefined}
           data-number={order.number}
           data-status={order.status}
           key={order.id}
+          onToggle={(event) => opened(order.id, event.currentTarget.open)}
         >
           <summary className="flex cursor-pointer flex-wrap items-baseline justify-between gap-2">
-            <span>
+            <span className="flex flex-wrap items-baseline gap-2">
+              {isFresh(`po:${order.id}`) && <FreshMark />}
               <b>{order.company.name || t('appName')}</b> · {order.number}
               {order.sentAt ? ` · ${formatDate(lang, new Date(order.sentAt))}` : ''}
             </span>
@@ -95,6 +119,21 @@ export function SupplierOrders() {
             <p className="mt-2 text-xs">
               {t('po_supplierNote')}: {order.note}
             </p>
+          )}
+          {order.status === 'confirmed' && (
+            <div className="mt-3 flex flex-col gap-1.5">
+              <span className="text-muted-foreground text-xs">{t('n_tellHint')}</span>
+              <TellThem
+                className={SECONDARY_PILL}
+                phone={order.company.phone}
+                text={translate('ru', 'n_poConfirmed', {
+                  s: order.supplier?.name ?? '',
+                  n: order.number,
+                  d: order.note ? translate('ru', 'n_poNote', { t: order.note }) : '',
+                  u: `${window.location.origin}/orders`,
+                })}
+              />
+            </div>
           )}
           {order.status === 'sent' && (
             <div className="mt-3 flex flex-wrap items-end gap-2">

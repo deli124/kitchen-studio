@@ -1,10 +1,18 @@
 'use client'
 
-import { formatDate, formatMoney, type MessageKey } from '@kitchen/quote/messages'
+import { formatDate, formatMoney, type MessageKey, translate } from '@kitchen/quote/messages'
 import { Box, Camera, FileText, Plus, Sparkles, Star, Trash2 } from 'lucide-react'
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import type { PartnerDesk as Desk } from '@/app/api/market/me/route'
 import { PRIMARY_PILL, SECONDARY_PILL } from '@/components/app-shell'
+import {
+  FreshMark,
+  seeInbox,
+  TellThem,
+  TitleCount,
+  useFreshOnArrival,
+  useInbox,
+} from '../kitchen/inbox'
 import { useT } from '../kitchen/lang'
 import { FIELD, ProfileFields, type ProfileValue } from './join-form'
 import { boxModel, shrinkPhoto } from './photo'
@@ -84,15 +92,42 @@ export function PartnerDesk({ first }: { first: Desk }) {
       clearInterval(timer)
     }
   }, [reload])
+  const inbox = useInbox()
+  // Something new came in: show it now rather than at the next minute.
+  const freshKeys = inbox.fresh.map((item) => item.key).join(' ')
+  useEffect(() => {
+    if (freshKeys) void reload()
+  }, [freshKeys, reload])
+  const isFresh = useFreshOnArrival()
   const { partner } = desk
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-6" data-testid="partner-desk">
-      <header>
-        <h1 className="font-semibold text-lg">{partner.name}</h1>
-        <p className="text-muted-foreground text-sm">
-          {t(`m_kind_${partner.kind}`)} · {partner.city}
-          {partner.ratings > 0 && ` · ★ ${partner.stars} (${partner.ratings})`}
-        </p>
+      <TitleCount count={inbox.count} />
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="font-semibold text-lg">{partner.name}</h1>
+          <p className="text-muted-foreground text-sm">
+            {t(`m_kind_${partner.kind}`)} · {partner.city}
+            {partner.ratings > 0 && ` · ★ ${partner.stars} (${partner.ratings})`}
+          </p>
+        </div>
+        {inbox.count > 0 && (
+          <div className="flex items-center gap-2 text-sm">
+            <span
+              className="rounded-full bg-amber-400 px-2 py-0.5 font-medium text-black"
+              data-testid="desk-fresh"
+            >
+              {t('n_freshCount', { n: inbox.count })}
+            </span>
+            <button
+              className="text-muted-foreground underline-offset-2 hover:underline"
+              onClick={() => seeInbox('all')}
+              type="button"
+            >
+              {t('n_allSeen')}
+            </button>
+          </div>
+        )}
       </header>
       {failed && (
         <p className="text-destructive text-sm" role="alert">
@@ -107,12 +142,18 @@ export function PartnerDesk({ first }: { first: Desk }) {
           {[...desk.deals]
             .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
             .map((deal) => (
-              <DealCard act={act} deal={deal} key={deal.id} />
+              <DealCard
+                act={act}
+                crew={partner.name}
+                deal={deal}
+                fresh={isFresh(`deal:${deal.id}`)}
+                key={deal.id}
+              />
             ))}
         </Card>
       ) : (
         <>
-          <SupplierOrders />
+          <SupplierOrders isFresh={isFresh} />
           <Products act={act} products={desk.products} reload={reload} />
         </>
       )}
@@ -190,8 +231,65 @@ function ProfileCard({
   )
 }
 
+/** Seen once at least half of it has been on screen for a moment. */
+function useSeenOnScreen(key: string, fresh: boolean) {
+  const ref = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const node = ref.current
+    if (!fresh || !node) return
+    let timer: ReturnType<typeof setTimeout> | null = null
+    const watch = new IntersectionObserver(
+      ([entry]) => {
+        if (entry?.isIntersecting && document.visibilityState === 'visible')
+          timer ??= setTimeout(() => seeInbox([key]), 1500)
+        else if (timer) {
+          clearTimeout(timer)
+          timer = null
+        }
+      },
+      { threshold: 0.5 },
+    )
+    watch.observe(node)
+    return () => {
+      watch.disconnect()
+      if (timer) clearTimeout(timer)
+    }
+  }, [key, fresh])
+  return ref
+}
+
+/** What the crew can tell the customer by hand: its answer, or that it took the customer's price. */
+function toldCustomer(deal: Deal, crew: string): string | null {
+  const last = deal.messages.at(-1)
+  const named = [...deal.messages].reverse().find((m) => m.price !== null)
+  const about = {
+    c: deal.customerName || translate('ru', 'customer'),
+    s: crew,
+    p: deal.projectName,
+    h: deal.shopName,
+  }
+  if (deal.status === 'agreed' && deal.agreed && named?.from === 'customer')
+    return translate('ru', 'n_crewAgreed', {
+      ...about,
+      m: formatMoney('ru', deal.agreed.price, CURRENCY),
+    })
+  if (deal.status === 'talking' && last?.from === 'crew')
+    return translate('ru', 'n_crewReply', about)
+  return null
+}
+
 /** One customer: what was said, and the next word or the handshake. */
-function DealCard({ deal, act }: { deal: Deal; act: (body: object) => Promise<unknown> }) {
+function DealCard({
+  deal,
+  crew,
+  fresh,
+  act,
+}: {
+  deal: Deal
+  crew: string
+  fresh: boolean
+  act: (body: object) => Promise<unknown>
+}) {
   const { lang, t } = useT()
   const [textValue, setText] = useState('')
   const [price, setPrice] = useState('')
@@ -199,13 +297,18 @@ function DealCard({ deal, act }: { deal: Deal; act: (body: object) => Promise<un
   // The last price the customer named is what the crew can shake on.
   const offered = [...deal.messages].reverse().find((m) => m.price !== null)
   const canAgree = deal.status === 'talking' && offered?.from === 'customer'
+  const ref = useSeenOnScreen(`deal:${deal.id}`, fresh)
+  const tell = toldCustomer(deal, crew)
   return (
     <article
       className="flex flex-col gap-3 rounded-xl border border-border p-4 text-sm"
       data-deal={deal.customerName || deal.projectName}
+      data-fresh={fresh ? '1' : undefined}
+      ref={ref}
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 className="font-medium">
+        <h3 className="flex items-center gap-2 font-medium">
+          {fresh && <FreshMark />}
           {deal.customerName || '—'}
           {deal.customerPhone && (
             <a
@@ -221,6 +324,12 @@ function DealCard({ deal, act }: { deal: Deal; act: (body: object) => Promise<un
         </span>
       </div>
       <Thread messages={deal.messages} mine="crew" other={deal.customerName || '—'} />
+      {tell && (
+        <div className="flex flex-col gap-1.5">
+          <span className="text-muted-foreground text-xs">{t('n_tellHint')}</span>
+          <TellThem className={SECONDARY_PILL} phone={deal.customerPhone} text={tell} />
+        </div>
+      )}
       {deal.status === 'agreed' && deal.agreed && (
         <p className="rounded-lg bg-emerald-400/10 px-3 py-2 font-medium" data-testid="deal-agreed">
           {t('m_agreedAt', { p: money(deal.agreed.price) })}
