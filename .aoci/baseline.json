@@ -1,7 +1,7 @@
 {
   "version": 1,
   "created_at": "2026-11-26T01:53:58Z",
-  "updated_at": "2026-11-28T14:26:53Z",
+  "updated_at": "2026-11-28T15:10:55Z",
   "files": {
     ".claude/settings.json": {
       "role": "index",
@@ -119,9 +119,9 @@
     },
     "HANDOFF.md": {
       "role": "index",
-      "sha256": "08fa33eb434a087595350afecf6e1ac299cce66e847feda121dc10baadd1db8e",
-      "size": 113099,
-      "normalized_sha256": "08fa33eb434a087595350afecf6e1ac299cce66e847feda121dc10baadd1db8e"
+      "sha256": "6c040d5f957d2ad2e3d9cc471e9a4e77295d63a99ca7868b6c00d380d74f68bd",
+      "size": 114001,
+      "normalized_sha256": "6c040d5f957d2ad2e3d9cc471e9a4e77295d63a99ca7868b6c00d380d74f68bd"
     },
     "LICENSE": {
       "role": "index",
@@ -131,9 +131,9 @@
     },
     "README-KITCHEN.md": {
       "role": "index",
-      "sha256": "6c95cde7bd933f2bcec5d23056d85ac093122c635883727053723f87763229dc",
-      "size": 65730,
-      "normalized_sha256": "6c95cde7bd933f2bcec5d23056d85ac093122c635883727053723f87763229dc"
+      "sha256": "c74cfb4b9fe3a95a2f5bcc44abec6d3c95fa45fd75ad835e34543b75f950119e",
+      "size": 65872,
+      "normalized_sha256": "c74cfb4b9fe3a95a2f5bcc44abec6d3c95fa45fd75ad835e34543b75f950119e"
     },
     "README.md": {
       "role": "index",
@@ -173,9 +173,9 @@
     },
     "aoci.code.txt": {
       "role": "index",
-      "sha256": "1d658abef8973d71154a165d14cabe8c63b925a32621a9be173572e0834e27fa",
-      "size": 176880,
-      "normalized_sha256": "1d658abef8973d71154a165d14cabe8c63b925a32621a9be173572e0834e27fa"
+      "sha256": "3f6eb176b8b56d89e30b3b8df863f38bea99b9604ca581b3d6f754f2a2b0d445",
+      "size": 176940,
+      "normalized_sha256": "3f6eb176b8b56d89e30b3b8df863f38bea99b9604ca581b3d6f754f2a2b0d445"
     },
     "aoci.meta.txt": {
       "role": "index",
@@ -2185,9 +2185,9 @@
     },
     "e2e/lib.mjs": {
       "role": "index",
-      "sha256": "49e3dfc1b4750382b5201b1f912474ef0bfb4540618a2b763f4183fe117f7ba3",
-      "size": 9842,
-      "normalized_sha256": "49e3dfc1b4750382b5201b1f912474ef0bfb4540618a2b763f4183fe117f7ba3"
+      "sha256": "a7160d7820c6ddfc0d6c44e271cda3e4866182239db6efc813e9e75e48a6aa51",
+      "size": 10123,
+      "normalized_sha256": "a7160d7820c6ddfc0d6c44e271cda3e4866182239db6efc813e9e75e48a6aa51"
     },
     "e2e/run.mjs": {
       "role": "index",

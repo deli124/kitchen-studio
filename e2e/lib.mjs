@@ -60,11 +60,15 @@ export async function session(browser, name, options = {}) {
       errors.push(message.text().slice(0, 300)),
   )
   let checks = 0
+  // E2E_TRACE=1 prints each check with the seconds since the scenario began: where a slow one waits.
+  const began = Date.now()
   return {
     context,
     page,
     check(what, ok, detail = '') {
       checks++
+      if (process.env.E2E_TRACE)
+        console.log(`      ${((Date.now() - began) / 1000).toFixed(1).padStart(7)} s  ${ok ? 'ok' : 'FAIL'}  ${what}`)
       if (!ok) failures.push(`${what}${detail === '' ? '' : `: ${JSON.stringify(detail).slice(0, 300)}`}`)
     },
     async finish() {
