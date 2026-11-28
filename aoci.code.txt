@@ -16,7 +16,7 @@ DECISIONS.md[SG5T]: F:上游 Pascal 的既定决策：愿景与原则、交给�
 Dockerfile[OV4T]: F:两段式构建上游 Pascal 编辑器镜像：bun 构建并裁出便携运行时，在 node 镜像里以非 root 运行，数据在 /data | R:code:.dockerignore | A:PORT,PASCAL_DATA_DIR,/api/health | S:本项目上线不用它，用 deploy/build.sh 打包
 HANDOFF.md[SG7L]: F:交接记录：现在的状态（全景清晰度；第三批采购单、PDF/WEBP 和收藏、施工单价 Excel 和 2D 贴墙）和各轮做了什么、改过的上游文件和原因、对标说明、AOCI 索引的范围与维护、用户定的方向、没验证的事、已知的坑、用户的规矩 | R:code:ROADMAP.md,code:README-KITCHEN.md,code:AGENTS.md,code:COOHOM-STUDY.md,code:COOHOM-PARITY.md,code:scripts/aoci-call.mjs | A:- | S:绝不 push 到 origin（别人的公开仓库）；部署和 SSH 由用户做，只给命令；全程简体中文；API 密钥由用户自己建、自己写进服务器；同步上游前先看改过的上游文件表
 LICENSE[SG2T]: F:上游 Pascal 的 MIT 许可全文 | R:code:THIRD_PARTY_NOTICES.md | A:- | S:-
-README-KITCHEN.md[SB7L]: F:产品说明：运行上线（只打已提交的代码）、账号、试用出错反馈协议、入驻方、编辑器（摆家具、2D 贴墙、收藏和最近使用）、照户型图画（含 PDF、WEBP）、导入 CAD、风格、自动设计、向导、工作台、采购单、报价、方案、价格表 Excel、图纸、水电、素材、全景（清晰度和时间）、漫游、发布、代码位置 | R:code:HANDOFF.md,code:deploy/push.sh,code:scripts/verify.sh | A:- | S:-
+README-KITCHEN.md[SB7L]: F:产品说明：运行上线、账号、落地页和申请试用、试用出错反馈协议、入驻方、编辑器、照户型图画（含 PDF、WEBP）、导入 CAD、风格、自动设计、向导、工作台、采购单、报价、方案、价格表 Excel、图纸、水电、素材、全景、漫游、发布、代码位置 | R:code:HANDOFF.md,code:deploy/push.sh,code:scripts/verify.sh | A:- | S:-
 README.md[SG3M]: F:上游 Pascal Editor 的说明：接入 AI 助手（MCP）、本地运行、自托管、已发布的包、从源码开发 | R:code:SETUP.md | A:- | S:-
 ROADMAP.md[SW8S]: F:自动化路线图：目标（Snaptrude 式的自动化，用“自动化率”衡量）、已有的环节、六个阶段和各自可量的验收标准、基线与每一步的实测数字、剩下的失败原因、时间与风险 | R:code:HANDOFF.md,code:benchmark/BASELINE.md,code:scripts/benchmark.sh,code:benchmark/labels.json | A:- | S:今后做什么按这里的顺序；每个阶段达到验收数字才进下一个，做完一项在这里写实测数；参数只按开发半（下标偶数）调，开发半不涨或验收半下降就撤回；进度以逐房间检验为准：2026-11-27 字改由用户浏览器里免费读出（BENCH_OCR）后，112 个房间里 79% 单独找对（开发半 78%，验收半 79%）、74% 已布置，21 套里 4 套全对；松口径的整套全自动反而从 54% 降到 50%；付费视觉模型只作后备，真实模型还没调过
 SECURITY.md[SS2T]: F:上游的漏洞报告渠道、支持版本与受理范围 | R:- | A:- | S:-
@@ -60,7 +60,7 @@ env.mjs[FC3T]: F:应用环境变量的校验声明 | R:- | A:env | S:构建时�
 next.config.ts[FC6T]: F:Next.js 配置：旧地址重定向、要转译的工作区包、图片来源和便携构建开关 | R:code:deploy/build.sh | A:- | S:PASCAL_PORTABLE_BUILD=1 时产出不含原生模块的包；上游工具返回的 /editor/<id> 要重定向到本应用的 /project/<id>
 package.json[FV5T]: F:应用的依赖和脚本（开发、构建、测试、冒烟） | R:code:package.json | A:- | S:@anthropic-ai/sdk 只给服务端读户型图上的字用；pdfjs-dist 固定 6.5.438，升级要重拷 public/decoders/pdfjs/ 下的 worker 和资源
 postcss.config.mjs[FV1T]: F:PostCSS 配置，只启用 Tailwind 插件 | R:- | A:- | S:-
-proxy.ts[MI9S]: F:全站请求的入口闸：定界面语言，按是否开账号做登录跳转和各角色可达页面的限制，试用到期的门店只许看不许改 | R:code:apps/editor/lib/accounts.ts,code:apps/editor/lib/self-host-auth.ts,code:apps/editor/lib/kitchen-lang.ts,code:apps/editor/lib/scene-api-security.ts,code:apps/editor/lib/shop-context.ts | A:proxy,config | S:客户的方案页和 AR 页、供应商的采购单链接（/po/、/api/po/）不需要登录，地址里的随机令牌就是钥匙，门店的打印页 /purchase/ 要登录；入驻申请、供应商图片、协议和隐私页、出错上报对所有人开放；施工队和供应商只能到自己的工作台；试用到期的会话除 /api/diag 外的写请求回 403 trial_ended；页面跳登录，接口回 JSON 的 401/403；放行的静态目录要和 public/ 下的目录一一对应（单元测试会查）
+proxy.ts[MI9S]: F:全站请求的入口闸：定界面语言，开账号时未登录访问首页给落地页，按是否开账号做登录跳转和各角色可达页面的限制，试用到期的门店只许看不许改 | R:code:apps/editor/lib/accounts.ts,code:apps/editor/lib/self-host-auth.ts,code:apps/editor/lib/kitchen-lang.ts,code:apps/editor/lib/scene-api-security.ts,code:apps/editor/lib/shop-context.ts,code:apps/editor/app/welcome/page.tsx | A:proxy,config,showsLanding | S:开账号时未登录的 GET / 由 showsLanding 内部转到 /welcome（地址不变）；/welcome、/api/trial、入驻申请、供应商图片、协议和隐私页、出错上报对所有人开放；客户方案页和 AR 页、供应商采购单链接（/po/、/api/po/）靠地址里的随机令牌，门店的打印页 /purchase/ 要登录；施工队和供应商只能到自己的工作台；试用到期的会话除 /api/diag 外的写请求回 403 trial_ended；页面跳登录，接口回 JSON 的 401/403；放行的静态目录要和 public/ 下的目录一一对应（单元测试会查）
 tsconfig.json[FV3T]: F:应用的 TypeScript 配置和 @/ 路径别名 | R:- | A:- | S:-
 
 ===/<repository>/apps/editor/app/(studio)/===
@@ -102,7 +102,7 @@ page.tsx[EC2T]: F:上游的未设防提示页：列出需要设置的环境变�
 page.tsx[EI4T]: F:我的账号页：改密码、在所有设备退出；没有会话时 404 | R:code:apps/editor/components/kitchen/account-forms.tsx,code:apps/editor/lib/shop-context.ts | A:/account | S:-
 
 ===/<repository>/apps/editor/app/(work)/admin/===
-page.tsx[EI5T]: F:管理员页：门店及其店主和试用截止日、入驻审核，出错、步骤计数、反馈三张表，以及按月按供应商的采购额；没开账号时只显示这三张表和采购额 | R:code:apps/editor/components/kitchen/account-forms.tsx,code:apps/editor/components/market/partners-admin.tsx,code:apps/editor/components/kitchen/diagnostics-admin.tsx,code:apps/editor/components/kitchen/purchase-admin.tsx,code:apps/editor/lib/accounts.ts | A:/admin | S:-
+page.tsx[EI5T]: F:管理员页：试用申请列表、门店及其店主和试用截止日、入驻审核，出错、步骤计数、反馈三张表，按月按供应商的采购额；没开账号时只有只读的申请列表、这三张表和采购额 | R:code:apps/editor/components/kitchen/trials-admin.tsx,code:apps/editor/components/kitchen/account-forms.tsx,code:apps/editor/components/market/partners-admin.tsx,code:apps/editor/lib/trials.ts,code:apps/editor/lib/accounts.ts | A:/admin | S:-
 
 ===/<repository>/apps/editor/app/(work)/customers/===
 page.tsx[EB4T]: F:客户页：把各项目的客户按电话归并成同一个人并列出其项目 | R:code:apps/editor/components/work/customer-list.tsx,code:apps/editor/lib/shop-projects.ts | A:/customers | S:同一 WhatsApp 号码视为同一客户，没有号码时按姓名加电话区分
@@ -133,7 +133,7 @@ route.ts[EI6T]: F:平台管理员开设和关闭门店、给门店的试用延�
 route.ts[ED4T]: F:按 SHA-256 读写场景里脚本对象的不可变产物；读取不计入限流 | R:code:apps/editor/lib/scene-api-security.ts,code:apps/editor/lib/scene-sharing.ts | A:GET /api/artifacts/[sha256],PUT /api/artifacts/[sha256] | S:-
 
 ===/<repository>/apps/editor/app/api/auth/join/===
-route.ts[EI5T]: F:凭邀请令牌设置姓名与密码加入门店，成功后发会话 Cookie | R:code:apps/editor/lib/accounts.ts,code:apps/editor/lib/account-http.ts | A:POST /api/auth/join | S:-
+route.ts[EI5T]: F:凭邀请令牌设置姓名与密码加入门店，成功后发会话 Cookie | R:code:apps/editor/lib/accounts.ts,code:apps/editor/lib/account-http.ts | A:POST /api/auth/join | S:限速按链接和来源地址计；原来全站共用一个键，任何人发 8 次就能让所有新门店 15 分钟内设不了密码
 
 ===/<repository>/apps/editor/app/api/auth/login/===
 route.ts[EI7T]: F:登录：开了账号时按登录名和密码发门店会话并记审计，否则走上游的单口令登录 | R:code:apps/editor/lib/accounts.ts,code:apps/editor/lib/self-host-auth.ts,code:apps/editor/lib/account-http.ts,code:apps/editor/lib/audit.ts | A:POST /api/auth/login | S:同源校验和限流都在核对口令之前；登录名与口令各截到 200 字再用
@@ -260,7 +260,7 @@ page.tsx[EI4T]: F:邀请加入页：凭邀请令牌显示门店并让人设置�
 
 ===/<repository>/apps/editor/app/login/===
 login-form.tsx[AU3T]: F:上游单口令模式的登录表单，登录后跳到 next | R:code:apps/editor/app/login/page.tsx | A:LoginForm | S:-
-page.tsx[EI5T]: F:登录页：开了账号用登录名加密码的表单，否则用上游的单口令表单；已登录直接回首页；底部链到用户协议和隐私说明 | R:code:apps/editor/components/kitchen/account-forms.tsx,code:apps/editor/app/login/login-form.tsx,code:apps/editor/lib/safe-next-path.ts | A:/login | S:-
+page.tsx[EI5T]: F:登录页：开了账号用登录名加密码的表单，否则用上游的单口令表单；已登录直接回首页；底部链到入驻、产品介绍、用户协议和隐私说明 | R:code:apps/editor/components/kitchen/account-forms.tsx,code:apps/editor/app/login/login-form.tsx,code:apps/editor/lib/safe-next-path.ts | A:/login | S:-
 
 ===/<repository>/apps/editor/app/p/[token]/===
 page.tsx[EB7T]: F:客户方案页：凭令牌读冻结的方案并显示，带给门店发 WhatsApp 的号码 | R:code:apps/editor/components/kitchen/proposal-view.tsx,code:apps/editor/lib/proposal-store.ts,code:packages/quote/src/proposal.ts | A:/p/[token] | S:客户不登录，地址就是钥匙，页面声明不被收录也不向别的站点带出地址
@@ -272,7 +272,7 @@ proposal.css[CU3T]: F:客户方案页的样式：单列、为手机做（375 宽
 page.tsx[EB5T]: F:施工队或供应商的工作台页；门店账号看不到 | R:code:apps/editor/components/market/partner-desk.tsx,code:apps/editor/lib/market.ts,code:apps/editor/lib/shop-context.ts | A:/partner | S:-
 
 ===/<repository>/apps/editor/app/partners/===
-page.tsx[EB4T]: F:公开的入驻申请页：施工队或建材供应商填写资料申请加入 | R:code:apps/editor/components/market/join-form.tsx | A:/partners | S:不登录即可访问
+page.tsx[EB4T]: F:公开的入驻申请页：施工队或建材供应商填写资料申请加入，?kind=supplier 预选供应商 | R:code:apps/editor/components/market/join-form.tsx | A:/partners | S:不登录即可访问
 
 ===/<repository>/apps/editor/components/===
 app-home-link.tsx[CU2T]: F:回工作台首页的链接，带本地化的无障碍标签 | R:code:apps/editor/components/kitchen/lang.tsx | A:AppHomeLink | S:-
@@ -346,6 +346,7 @@ site-drawings.tsx[AB5L]: F:施工图的画法：平面尺寸、吊顶与灯位�
 style-picker.tsx[AB5S]: F:整屋风格的选择和应用：四种风格各用三块色表示，点一下把当前项目所有柜子、地面、墙面换成这种风格，算一个撤销步 | R:code:packages/quote/src/styles.ts,code:apps/editor/components/kitchen/house-panel.tsx,code:apps/editor/components/kitchen/auto-design.tsx | A:StylePicker,StyleChoice | S:亮着的风格记下套用时的撤销历史深度，历史退到它之下就清掉，否则撤销后仍显示为当前风格
 tour-viewer.tsx[AU7L]: F:全景与漫游查看器：拖动（含手指）环顾、按画面比例定的默认视角和缩放范围、门口标签走到隔壁、底部房间缩略图、户型小地图、全屏、手机陀螺仪；高清图来了原地换 | R:code:packages/quote/src/tour.ts,code:apps/editor/lib/panorama.ts,code:apps/editor/components/kitchen/pano-viewer.tsx,code:apps/editor/components/kitchen/proposal-view.tsx | A:TourViewer,TourStop,isPanorama | S:样式全部内联；球体绕竖轴转 -90°；换房间和换高清图都保持朝向；只留当前和隔壁房间的贴图（8K 一张约 180 MB 显存）；朝向写进 data-yaw、视角写进 data-fov，场景靠它们
 trial-notice.tsx[AU4T]: F:试用到期后为什么存不了、找谁续，最后一周提前提醒；工作台是一条提示，编辑器顶栏是一个“只读”小标 | R:code:apps/editor/components/kitchen/me.tsx,code:apps/editor/app/(work)/layout.tsx,code:apps/editor/components/editor-navbar.tsx | A:TrialNotice | S:-
+trials-admin.tsx[AU5M]: F:管理员页的试用申请列表：按电话数字预填登录名，一键开店出邀请链接，复制消息或用 WhatsApp 发给对方，重发链接、不处理和恢复 | R:code:apps/editor/app/api/admin/trials/route.ts,code:apps/editor/app/(work)/admin/page.tsx | A:TrialsAdmin,TrialRow | S:发给申请人的消息固定用俄语，不随管理员界面语言
 use-client-quote.ts[CB5T]: F:文档页在挂载后才算报价的钩子，因为柜体几何需要浏览器环境 | R:code:packages/quote/src/quote.ts,code:apps/editor/lib/kitchen-project.ts | A:useClientQuote | S:要把 project.surfaces 传给 buildQuote，打印页的总价才和编辑器里的一致
 use-kitchen-data.ts[CD6S]: F:读价格表和本项目的选项，改动停一小会儿后自动保存 | R:code:apps/editor/app/api/kitchen/options/[id]/route.ts,code:apps/editor/app/api/kitchen/prices/route.ts | A:useKitchenData | S:价格可能在别的标签页里被改过，所以会重新读取
 use-settled-nodes.ts[CP6T]: F:等指针停下后才跟进场景变化，并且只在报价会读到的内容变了时才给出新对象；报价含装修施工时读的范围更大 | R:code:apps/editor/lib/quote-nodes.ts,code:apps/editor/components/kitchen/live-quote.tsx | A:useSettledNodes,useQuoteNodes | S:没开装修施工时挪沙发或画墙不该触发重新算价，靠的是这里返回同一个对象
@@ -353,7 +354,7 @@ wizard.tsx[AB7L]: F:厨房向导：填房间尺寸、形状、电器、窗和门
 
 ===/<repository>/apps/editor/components/market/===
 crew-section.tsx[AB6M]: F:客户方案页上的施工队区：看队伍、发消息和出价、对最后一口价成交、成交后评分 | R:code:apps/editor/app/api/p/[token]/crews/route.ts,code:apps/editor/components/kitchen/proposal-view.tsx | A:CrewSection | S:只能对对方最后报的价成交；第一条消息会带上客户的电话
-join-form.tsx[AB5S]: F:施工队或供应商的入驻申请表，以及入驻和工作台共用的资料字段（名称、城市、电话、简介、服务项目） | R:code:apps/editor/app/api/market/join/route.ts,code:apps/editor/components/market/partner-desk.tsx | A:JoinForm,ProfileFields,ProfileValue,CREW_SERVICES,FIELD | S:管理员批准前不对外公开
+join-form.tsx[AB5S]: F:施工队或供应商的入驻申请表（可预选身份），以及入驻和工作台共用的资料字段（名称、城市、电话、简介、服务项目） | R:code:apps/editor/app/api/market/apply/route.ts,code:apps/editor/components/market/partner-desk.tsx | A:JoinForm,ProfileFields,ProfileValue,CREW_SERVICES,FIELD | S:管理员批准前不对外公开
 own-assets.tsx[AB6L]: F:门店自己的素材：上传瓷砖、板材、墙纸图片或三维模型（GLB 及 OBJ、FBX 等，后者在浏览器里转成 GLB），铺贴类可填每平米价格，铺到地面墙面、摆进房间或删除 | R:code:apps/editor/app/api/kitchen/assets/route.ts,code:apps/editor/lib/shop-assets.ts,code:apps/editor/lib/model-convert.ts,code:apps/editor/components/market/photo.ts,code:apps/editor/components/market/supplier-catalog.tsx | A:OwnAssets | S:文件框可多选：OBJ 要连同 MTL 和贴图一起选；GLB 原样上传，其余模型走 convert() 转换；转换后的模型改了尺寸要在保存时按新尺寸重写一遍；文件没传上去就把刚建的条目删掉，不留半个；价格只对铺贴类有意义，填 0 表示不进报价
 partner-desk.tsx[AB6L]: F:合作方工作台：施工队在这里回客户消息、出价和成交，供应商在这里看各门店发来的采购单并确认、管理货架（商品、照片、模型）和资料 | R:code:apps/editor/app/api/market/me/route.ts,code:apps/editor/app/api/market/me/file/route.ts,code:apps/editor/components/market/join-form.tsx,code:apps/editor/components/market/photo.ts,code:apps/editor/components/market/supplier-orders.tsx | A:PartnerDesk,Thread | S:施工队只能对客户最后报的价成交；页面回到前台时要重新取消息
 partners-admin.tsx[AI5S]: F:管理员审核入驻申请：批准并发登录账号、拒绝、暂停或恢复合作方 | R:code:apps/editor/app/api/admin/partners/route.ts,code:apps/editor/components/kitchen/account-forms.tsx | A:PartnersAdmin,PartnerRow | S:-
@@ -376,7 +377,7 @@ scene-plan.tsx[AU5S]: F:把一份场景画成俯视平面：墙、门窗、家�
 start-gallery.tsx[AB6M]: F:首页的开始区：一个主按钮一键建带价方案（不弹表单），三张按要做的事命名的卡（厨房向导、照户型图画、选现成户型），其余起点收在“更多起点”里 | R:code:apps/editor/components/work/new-project.tsx,code:apps/editor/components/work/create-project.ts,code:packages/quote/src/home-plans.ts,code:apps/editor/components/work/plan-picture.tsx | A:StartGallery,Start | S:照户型图画建零节点的空项目并带 ?panel=house 打开，不能用空白项目（它有墙，描墙和导入 CAD 会叠上去）；户型面积按套内算
 
 ===/<repository>/apps/editor/lib/===
-account-http.ts[MS7S]: F:账号相关的 HTTP 细节：会话 cookie、只接受本站页面提交的同源检查、小请求体上限、各类请求的限速（含出错上报、反馈、步骤计数、供应商回复采购单） | R:code:apps/editor/lib/accounts.ts,code:apps/editor/app/api/po/[token]/route.ts | A:accountCookie,sameOrigin,smallJson,allowAccountAttempt,allowPurchaseAnswer,allowErrorReport | S:限速计数在进程内存里，重启即清零；登录限速同时按来源地址和按账号两头计；供应商回复按地址和按链接两头计，和客户回复分开
+account-http.ts[MS7S]: F:账号相关的 HTTP 细节：会话 cookie、同源检查、各类请求的限速（登录和加入、出错上报、反馈、供应商回复采购单、申请入驻和申请试用） | R:code:apps/editor/lib/accounts.ts,code:apps/editor/app/api/po/[token]/route.ts,code:apps/editor/app/api/trial/route.ts | A:accountCookie,sameOrigin,allowAccountAttempt,allowPurchaseAnswer,allowErrorReport,allowTrialRequest | S:限速计数在进程内存里，重启即清零；地址取 x-forwarded-for 第一段；登录按地址和账号两头计，加入按地址和链接计；申请试用每地址每小时 5 次
 accounts.ts[PI9L]: F:多门店账号：门店（含试用截止）、用户、邀请、会话、密码与成员管理，全部存在一个 JSON 文件里；试用到期判定和管理员延期 | R:code:apps/editor/lib/account-http.ts,code:apps/editor/lib/shop-context.ts,code:apps/editor/proxy.ts,code:scripts/accounts.ts,code:scripts/accounts-e2e.ts | A:accountsEnabled,changeAccounts,requestSession,readOnly,trialEnded,extendTrial | S:KS_ACCOUNTS=1 才启用，启用后本机访问也不算已登录；账号文件整份加锁重写，命令行工具和服务器共用；每家门店的数据在 shops/ 下各自的文件夹；管理员能看到门店列表但看不到任何门店的数据；提高用户的会话版本号即可让其全部会话失效；新建门店默认试用 30 天，没有 trialEndsAt 的老门店、施工队、供应商、管理员不限期；--adopt 迁来的数据也会得到试用
 activity.ts[DB4T]: F:汇总客户对已发方案做了什么（查看、确认），最新的在前 | R:code:apps/editor/lib/proposal-store.ts,code:apps/editor/lib/kitchen-store.ts | A:shopActivity,ActivityEvent | S:一个损坏的文件不能挡住其他客户的动态
 ai-server.ts[IA5T]: F:可选 GPU 服务器的客户端：图片换风格、单张照片转三维模型 | R:code:gpu-server/server.py,code:apps/editor/app/api/kitchen/restyle/route.ts | A:aiServer,restyle,to3d,AiServerError,MAX_IMAGE_BYTES | S:浏览器永远拿不到 GPU 服务器的地址和令牌；返回的模型必须是 glTF 2 二进制才保留
@@ -435,6 +436,7 @@ snapshot-download.ts[CU3T]: F:把用户手动截的图下载到本机 | R:code:a
 surface-prices.ts[DB6T]: F:把供应商和门店自有的铺贴产品变成报价用的价格表，并给出它们在材质库里的编号和引用 | R:code:packages/quote/src/work-keys.ts,code:apps/editor/lib/market.ts,code:apps/editor/components/kitchen/live-quote.tsx,code:apps/editor/lib/kitchen-project.ts | A:surfacePrices,surfaceRef,surfaceMaterialId,isSurface | S:引用必须和编辑器写进场景的一致（library:market-加产品编号），有测试对照；不依赖编辑器代码，服务端可用；类别是瓷砖的标 tile，铺它按贴砖算工
 tile-pattern.ts[KU6T]: F:把一块砖的照片变成按铺法铺开的贴图：错缝铺法逐行错位拼成一张可重复的图，斜铺给出旋转角，并算每米重复数 | R:code:packages/quote/src/tiling.ts,code:apps/editor/components/market/supplier-surfaces.tsx | A:patternPicture,patternPlacement,patternRows,patternDraws | S:拼出的图是 blob 地址，每张照片每种铺法只做一次并留在内存；每行要画两遍才能首尾相接；照片要同源才能画进画布；直铺和斜铺不需要拼图，返回 null
 tour-video.ts[KA6M]: F:用各房间的全景做漫游视频：镜头脚本（每间环视 7 秒、房间之间淡入淡出）和把它实时录成 MP4 的录制器，带房间名和门店字幕 | R:code:apps/editor/components/kitchen/proposals.tsx,code:apps/editor/components/kitchen/tour-viewer.tsx | A:recordTour,frameAt,shotView,videoSeconds,videoBitrate,videoType | S:录制是实时的，页面不在前台时浏览器停画面会卡住；码率按时长算，保证文件不超过约 14 MB（WhatsApp 视频上限 16 MB）；球体的朝向要和漫游查看器一致（绕竖轴转 -90°），图片正中才在正前方；MP4 录不了时退到 WebM，都不行返回 null；不另外渲染，画质取决于全景
+trials.ts[PB6S]: F:落地页试用申请的存储：校验表单，同一电话未处理时合并，开店后记下门店和登录名，不处理和恢复，推荐登录名和 WhatsApp 地址 | R:code:apps/editor/app/api/trial/route.ts,code:apps/editor/app/api/admin/trials/route.ts,code:apps/editor/lib/kitchen-store.ts | A:requestTrial,listTrialRequests,markInvited,setDismissed,TrialFormSchema,suggestedLogin | S:存在数据目录根下 trial-requests.json，不属于任何门店；独立设计师按一个人的门店处理，不新建角色；未处理的最多 300 条
 ui-locale.ts[CL3T]: F:编辑器界面语言的请求头名和取值规则 | R:code:apps/editor/proxy.ts | A:resolveUiLocale,PASCAL_LOCALE_HEADER | S:-
 use-thumbnail-autosave.ts[AD4T]: F:场景被编辑后自动重拍项目缩略图的钩子 | R:code:apps/editor/components/scene-loader.tsx | A:useThumbnailAutosave | S:第一次节点替换是加载不是编辑，不触发
 utils.ts[CG2T]: F:合并 CSS 类名的小函数 | R:- | A:cn | S:-
@@ -452,9 +454,9 @@ server-setup.sh[OV8S]: F:在服务器上运行（由 push.sh 传过去）：装�
 ===/<repository>/e2e/===
 demo-drawing.mjs[TB4T]: F:演示用的那张 CAD 户型图：四个房间，墙用双线、门是缺口、窗是缺口里的两条线 | R:code:e2e/demo.mjs,code:packages/quote/src/room-finder.test.ts | A:demoDrawing | S:单元测试也读它，改了图两边的断言都要跟着改
 demo.mjs[XU7M]: F:生成演示：浏览器把整条流程走一遍（从首页“照着户型图画”导入 CAD、自动设计、报价预算、图纸、效果图、漫游、视频、客户手机），截图并录屏，拼成一个演示页 | R:code:e2e/demo-drawing.mjs,code:e2e/lib.mjs,code:scripts/demo.sh | A:- | S:前半段录屏，后半段等渲染所以只截图；每一步都自查（房间都布置了、用途分得出客厅卧室、总价合理），不合格就停，不产出不合格的演示；界面按中文文字找按钮，换语言要改选择器；产物在 demo/out，不进 Git
-lib.mjs[TQ6S]: F:浏览器场景测试的公共部分：带真显卡的浏览器、断言记录（页面报错和开发服务发 restart 都记为失败）、新建户型、厨房或照户型图画的空项目、展开收起的起点、打开户型页和报价栏等常用步骤 | R:code:e2e/run.mjs,code:e2e/scenarios.mjs | A:launch,session,newHome,newDrawing,housePanel,quotePanel | S:必须用有界面的 Chrome（无头时 WebGPU 是黑的），后台也保持绘制；开发服务发 restart 是它坏了，重启它；再点当前页签会收起面板，户型页没开才点
-run.mjs[TQ6T]: F:对一个运行中的应用跑浏览器场景，可只跑指定的或加上慢的 | R:code:e2e/lib.mjs,code:e2e/scenarios.mjs,code:scripts/e2e.sh | A:- | S:失败的截图放在 e2e/out
-scenarios.mjs[TQ7L]: F:二十二个浏览器场景：厨房报价、首次使用和家具（含 2D 拖动）、水电、手机看客户方案、导入 CAD、照户型图片、PDF 与 WEBP 及物品收藏、读图上的字、自动设计、风格、预算、施工图、装修施工、饰面、导入模型、漫游视频、BIM、效果图、全屋漫游、材料采购单、价格表 Excel 的施工单价 | R:code:e2e/lib.mjs,code:e2e/run.mjs,code:scripts/verify.sh | A:scenarios,SLOW | S:场景各自建项目；still、tour 要 --slow（tour 查快速版先出、默认 6K 和 8K 档、主打房间、开场视角、高清替换后朝向不变）；priceExcel 改共用价格表，finally 里 PUT 回原表；purchase 会删掉自己建的项目；图纸按默认户型 11 张；家具靠 __ksScreen、__ksPlanScreen、__ksGuide 探针
+lib.mjs[TQ6M]: F:浏览器场景测试的公共部分：带真显卡的浏览器、断言记录、新建户型厨房或空项目、打开户型页和报价栏；开账号服务上的管理员会话、各自窗口的人、登录和凭邀请加入 | R:code:e2e/run.mjs,code:e2e/scenarios.mjs,code:scripts/e2e.sh | A:launch,session,newHome,quotePanel,accounts,person | S:必须用有界面的 Chrome（无头时 WebGPU 是黑的）；开发服务发 restart 是它坏了，重启它；开账号的场景要 E2E_ACCOUNTS 和 E2E_ADMIN_LINK（e2e.sh 给），管理员一次性链接只用一次，会话缓存在进程里
+run.mjs[TQ6T]: F:对一个运行中的应用跑浏览器场景，可只跑指定的或加上慢的；只在点名时跑的（shots）默认不跑 | R:code:e2e/lib.mjs,code:e2e/scenarios.mjs,code:scripts/e2e.sh | A:- | S:失败的截图放在 e2e/out
+scenarios.mjs[TQ7L]: F:浏览器场景：厨房报价、首次使用和家具、水电、手机看方案、CAD、户型图片、PDF 与 WEBP、读字、自动设计、风格、预算、施工图、施工、饰面、模型、视频、BIM、效果图、漫游、采购单、价格 Excel、落地页和申请试用、落地页截图 | R:code:e2e/lib.mjs,code:e2e/run.mjs,code:scripts/verify.sh | A:scenarios,SLOW,MANUAL | S:场景各自建项目；still、tour 要 --slow；shots 只点名跑，图要手动拷到 public/landing；landing 跑在开账号的服务上；priceExcel 在 finally 里 PUT 回原价格表；purchase 删自己的项目；家具靠 __ksScreen 等探针
 
 ===/<repository>/gpu-server/===
 requirements.txt[FV2T]: F:可选 GPU 服务器的 Python 依赖 | R:code:gpu-server/server.py | A:- | S:转三维还需从源码另装 TRELLIS.2
@@ -482,7 +484,7 @@ index.ts[LG6T]: F:报价包的主入口，导出全部模块 | R:code:packages/q
 item-kinds.ts[KU6T]: F:家具目录条目的细类（床、沙发、灯…）：按 id 和四语名字的关键词判定，供“替换”只列同类；挂法（落地、挂墙、吊顶）不同的不算同类 | R:code:apps/editor/components/kitchen/item-replace.tsx | A:itemKind,sameKind,KindSource | S:规则按顺序取第一条命中：灯在桌前（台灯）、床头柜在床前、办公椅在扶手椅前（俄文都叫 кресло）、扶手椅在沙发前（中文叫单人沙发）；都不中退回目录 category
 layout.ts[KB9L]: F:按房间尺寸、形状、电器和门窗位置排出厨房：地柜、吊柜、高柜、转角、封板，并生成墙和场景 | R:code:packages/quote/src/memory-scene.ts,code:packages/quote/src/dress.ts,code:packages/quote/src/home.ts,code:apps/editor/components/kitchen/wizard.tsx | A:buildKitchen,KitchenBriefSchema,KitchenBrief,DEFAULT_BRIEF,LayoutError | S:尺寸是完成面之间的净尺寸，毫米；排不下时抛带原因的排版错误，界面直接把原因给人看；窗在侧墙时那一排只有地柜和台面，窗在主墙时窗前不挂吊柜不立高柜；柜体操作用的是编辑器自己的柜子逻辑，跑在无界面的内存场景上
 memory-scene.ts[RD6T]: F:没有画面的内存场景：实现场景库中够用的一部分，让编辑器自带的柜子操作能在生成器和测试里运行 | R:code:packages/quote/src/layout.ts,code:packages/quote/src/home.ts,code:packages/quote/src/dress.ts | A:createMemoryScene | S:-
-messages.ts[DL8L]: F:本产品全部界面文案的四语词表（俄、哈、中、英）和取词、选语言、格式化金额数量日期的函数；末尾按线追加的块：施工单价 c3_*、户型 PDF 和收藏 pf_*、采购单 po_* 与 audit_po_*、全景清晰度 px_* | R:code:apps/editor/components/kitchen/lang.tsx,code:apps/editor/lib/kitchen-lang.ts,code:apps/editor/lib/kitchen-server-lang.ts | A:translate,pickLang,isLang,formatMoney,formatDate,MessageKey | S:每条文案是固定顺序的四元组 [ru, kk, zh, en]，新增文案四种语言都要填；文件近三千行，按键名查找，不要整份读入；formatMoney 分千位和币种前用的是不换行空格 U+00A0，拿页面文字比较前先换掉
+messages.ts[DL8L]: F:本产品全部界面文案的四语词表（俄、哈、中、英）和取词、选语言、格式化金额数量日期的函数；末尾按线追加：施工单价 c3_*、户型 PDF 和收藏 pf_*、采购单 po_*、全景 px_*、落地页 l_*、试用申请 tr_* | R:code:apps/editor/components/kitchen/lang.tsx,code:apps/editor/lib/kitchen-lang.ts,code:apps/editor/lib/kitchen-server-lang.ts | A:translate,pickLang,isLang,formatMoney,formatDate,MessageKey | S:每条文案是固定顺序的四元组 [ru, kk, zh, en]，新增文案四种语言都要填；文件近三千行，按键名查找，不要整份读入；formatMoney 分千位和币种前用的是不换行空格 U+00A0，拿页面文字比较前先换掉；l_w_* 是施工工种名，不是落地页
 nesting.ts[KB8S]: F:板材开料排样：把板件排到整张板上，保证每种排法都能用推台锯一刀到底地裁开 | R:code:packages/quote/src/quote.ts,code:packages/quote/src/export.ts,code:THIRD_PARTY_NOTICES.md | A:nestParts,NestingOptions | S:改编自 MIT 许可的 WoodworkingShop 排样器，许可声明要保留；剩余空间按一刀切方式分割；有纹理的板不许转向；放不下的板件要报告，不能悄悄跳过；会试多种顺序和分割规则，取用板最少的
 plan-labels.ts[KA8M]: F:把户型图上印的房间名和面积用进读图：没人量过的图按面积定比例、封缝加宽到名字都落进房间、按印的面积校比例、两个名字落在同一间就补一道隔墙、名字定用途 | R:code:packages/quote/src/room-finder.ts,code:packages/quote/src/home-plans.ts,code:scripts/benchmark.ts,code:apps/editor/lib/plan-image.ts,code:apps/editor/lib/plan-print-server.ts | A:areaScale,printedPlan,labelPartitions,labelUse,PrintedLabel,PlanLabel | S:只收标签（种类、面积、位置），不管是谁读出来的：基准里用 macOS 的文字识别，应用里是服务器上的视觉模型；基准和应用都先 areaScale 再 printedPlan，改这里两边一起变；阳台的标签不参与，印的面积常是折半的；比例的修正每轮限制在 0.75 到 1.35，最多三轮，每轮重读墙；有人量过长度时（measured）不再按面积改比例；补的隔墙位置是按面积推的不是读到的，没有门，误差一二十厘米；隔墙不从标签上穿过，离标签至少 0.3 m
 plan-read.ts[KA8M]: F:读开发商那种户型图的墙：粗黑条之外，再认两条细线画的空心墙、一条细线画的隔墙，以及深色底浅色线和浅灰色的图 | R:code:packages/quote/src/plan-trace.ts,code:packages/quote/src/dxf-plan.ts,code:packages/quote/src/room-finder.ts,code:scripts/benchmark.ts,code:apps/editor/lib/plan-image.ts | A:readPlan,thinLines,onLight,drawnExtent | S:家具也是细线画的，所以细线墙只留和其余的墙首尾连得上的：空心墙一头搭上就算，单线要两头都搭在墙上；细线的粗细上限接着粗条读法的下限，中间不能留空档；全图没有深色时改用“明显不是纸”的门槛；单根细线会一直读到所撞粗墙的外沿，最后把两头截到那道墙的中线；shade 是人给的修正，加在门槛上，往上认更浅的线；drawnExtent 是图上所有非纸色的外框面积，给按面积定比例起步用；应用的照图描墙和基准跑分用的是这同一个读法
@@ -511,7 +513,7 @@ works.ts[KB7S]: F:装修施工的工程量和金额（地面、逐面墙、吊�
 xlsx-read.ts[KD5S]: F:把 xlsx 文件第一张表读成文本，只取值不管样式，够读价格表用 | R:code:packages/quote/src/price-sheet.ts | A:readXlsx | S:解压时要限制大小，小文件可以声称装着巨大的内容
 
 ===/<repository>/scripts/===
-accounts-e2e.ts[TS9L]: F:对生产构建的越权攻击测试：两家门店各一名店主和员工，加管理员和陌生人，凡是某人不该能发的请求都必须失败；含出错上报、计数、反馈、试用到期、采购单（门店、员工、供应商链接与工作台、删项目归档）、物品收藏 | R:code:apps/editor/lib/accounts.ts,code:apps/editor/proxy.ts,code:apps/editor/lib/shop-context.ts,code:apps/editor/lib/market.ts,code:apps/editor/lib/proposal-store.ts,code:apps/editor/lib/diagnostics.ts,code:apps/editor/lib/purchase-store.ts,code:apps/editor/lib/item-picks-store.ts | A:- | S:用法是给出运行目录和 node 路径，对解压后的部署包跑；新增任何接口或存储都要在这里补上跨门店、员工越权和未登录三类检查，要求零失败；失败时打印服务器的错误输出；起服务时清空 ANTHROPIC_API_KEY，不会产生付费的读字调用；检查按顺序共用一份数据：前面会停用 Staff A、隐藏并登出 Tiles One、B 店建同 id 的项目，后加的检查要用仍有效的会话（clerkA、Tiles Two）
+accounts-e2e.ts[TS9L]: F:对生产构建的越权攻击测试：两家门店各一名店主和员工，加管理员和陌生人，凡是某人不该能发的请求都必须失败；含出错上报、反馈、试用到期、采购单、物品收藏、落地页和试用申请 | R:code:apps/editor/lib/accounts.ts,code:apps/editor/proxy.ts,code:apps/editor/lib/shop-context.ts,code:apps/editor/lib/market.ts,code:apps/editor/lib/proposal-store.ts,code:apps/editor/lib/purchase-store.ts,code:apps/editor/lib/trials.ts | A:- | S:用法是给出运行目录和 node 路径，对解压后的部署包跑；新增任何接口或存储都要在这里补上跨门店、员工越权和未登录三类检查，要求零失败；起服务时清空 ANTHROPIC_API_KEY；检查按顺序共用一份数据：前面会停用 Staff A、隐藏并登出 Tiles One，后加的检查要用仍有效的会话；限速在进程内存里且全程同一地址，后加的检查要多次登录、加入或申请时带自己的 x-forwarded-for
 accounts.ts[XI7S]: F:账号命令行工具：建第一个平台管理员、建门店、重置密码、列出全部 | R:code:apps/editor/lib/accounts.ts,code:deploy/server-setup.sh | A:admin,shop,reset,list | S:多数命令只打印一次性链接，由本人自己设密码；--adopt 把开账号之前做的项目归给新门店；服务器上经 kitchen-accounts 调用
 aoci-call.mjs[XA5T]: F:从命令行调用本机 AOCI 索引服务的一个工具（每次一个调用），给没加载到该服务的会话补写索引条目用 | R:code:HANDOFF.md,code:AGENTS.md | A:- | S:索引条目只能经 aoci_maintain 再 aoci_update_entry 写入，不能直接改 aoci.code.txt；依赖 .tools/aoci/aoci，这个目录不进 Git
 backup.mjs[OR7T]: F:把账号、所有门店的项目、价格和客户打成一个备份文件，并只保留最近若干份 | R:code:deploy/backup-download.sh,code:deploy/server-setup.sh | A:- | S:数据库用 SQLite 的 VACUUM INTO 复制，有人正在用时备份也是完整的；恢复步骤是停服务、清空数据目录、解包、再启动
@@ -531,7 +533,7 @@ clawhub-ignore-policy.ts[TQ1T]: F:上游的策略检查：发布到技能市场�
 compile-kitchen-locales.ts[XL6T]: F:为编辑器自带界面编译本产品要用的语言包：中文草稿全部编入，俄语和哈萨克语来自一份对照表 | R:code:lingui.config.ts | A:- | S:俄哈译文在 i18n/kitchen/ru-kk.tsv，按英文原文匹配，缺的保持英文；中文是机器翻译未校对；上游升级改了英文原文后要重跑
 cursor-plugin-policy.ts[TQ1T]: F:上游的策略检查：Cursor 插件包的内容和版本号 | R:- | A:validateCursorPluginPackage | S:-
 demo.sh[XU6T]: F:用打好的部署包生成演示页 demo/out/index.html | R:code:e2e/demo.mjs,code:scripts/e2e.sh,code:deploy/build.sh | A:- | S:要先打包；约一刻钟，大部分时间在渲染
-e2e.sh[XQ7T]: F:把 deploy/build.sh 打好的包起在 3197 端口，对它跑浏览器场景；也给演示脚本起同一个服务 | R:code:deploy/build.sh,code:e2e/run.mjs,code:scripts/verify.sh,code:scripts/demo.sh | A:- | S:测的是部署包而不是工作区文件，要先构建；起来的服务报出的构建名和 deploy/out/BUILD 不一致就拒绝跑，防止旧服务冒充新代码；起服务时清空 ANTHROPIC_API_KEY，场景不会产生付费的读字调用
+e2e.sh[XQ7T]: F:把 deploy/build.sh 打好的包起两份：PORT（默认 3197）不开账号，PORT+1 开账号并建管理员一次性链接，对它们跑浏览器场景；也给演示脚本起服务 | R:code:deploy/build.sh,code:e2e/run.mjs,code:scripts/verify.sh,code:scripts/accounts.ts | A:- | S:测的是部署包而不是工作区文件，要先构建；起来的服务报出的构建名和 deploy/out/BUILD 不一致就拒绝跑；两份服务都清空 ANTHROPIC_API_KEY，开账号那份清空 KS_WHATSAPP
 fetch-cc0-assets.py[XB5L]: F:从 Poly Haven 下载并处理本产品自带的 CC0 家具模型和贴图（缩图、调色、转格式、做缩略图） | R:code:packages/quote/src/finishes.ts | A:- | S:需要 Pillow、numpy 和 Node 的 gltf-transform；重跑会跳过已有的；部分木皮按指定色调重新上色，纹理方向转成竖向
 fix-node-esm-imports.ts[XV3T]: F:上游的构建后处理：给编译产物里的相对引入补上扩展名，让 Node 能按 ESM 加载 | R:- | A:- | S:-
 generate-urinal.py[XB1S]: F:上游用 Blender 生成目录里一个洁具模型的脚本 | R:- | A:- | S:-
@@ -596,3 +598,15 @@ page.tsx[EB6T]: F:供应商凭链接看采购单的页面，不用登录；链�
 
 ===/<repository>/apps/editor/app/purchase/[id]/[order]/===
 page.tsx[EB5T]: F:门店一张采购单的打印页（可存 PDF），员工看到的是不带价格的那份 | R:code:apps/editor/components/kitchen/purchase-sheet.tsx,code:apps/editor/lib/purchase-store.ts,code:apps/editor/app/purchase.css | A:/purchase/[id]/[order] | S:渲染前去掉单上的令牌，那是供应商的钥匙
+
+===/<repository>/apps/editor/app/api/admin/trials/===
+route.ts[EI6T]: F:平台管理员处理试用申请：列出申请；开店并生成店主的一次性邀请链接，过期未用时重发，不处理或恢复 | R:code:apps/editor/lib/trials.ts,code:apps/editor/lib/accounts.ts,code:apps/editor/lib/account-http.ts | A:GET /api/admin/trials,POST /api/admin/trials | S:不靠 proxy，自己查会话是不是管理员；登录名已被用户或未用的邀请占着就拒绝；一条申请只开一次店，店主设过密码后不再发新链接
+
+===/<repository>/apps/editor/app/api/trial/===
+route.ts[EB5T]: F:落地页的申请试用表单提交，不用登录，存进申请列表等管理员处理 | R:code:apps/editor/lib/trials.ts,code:apps/editor/lib/account-http.ts | A:POST /api/trial | S:同源校验、4 KB 上限、每地址每小时 5 次；隐藏字段 website 有值当机器人，回成功但不保存
+
+===/<repository>/apps/editor/app/welcome/===
+page.tsx[EU6S]: F:公开落地页：一句话介绍、试用天数、四张产品截图、门店设计师与供应商施工队三个入口、申请试用表单、协议链接、语言切换、title 和分享图 | R:code:apps/editor/proxy.ts,code:apps/editor/components/landing/trial-form.tsx,code:apps/editor/lib/trials.ts,code:apps/editor/lib/accounts.ts | A:/welcome | S:开账号时未登录访问 / 由 proxy 内部转到这里，地址不变；试用天数取 TRIAL_DAYS；配了 KS_WHATSAPP 才有 WhatsApp 按钮；截图在 public/landing，由 e2e 的 shots 场景生成；不写客户数、评价和价格
+
+===/<repository>/apps/editor/components/landing/===
+trial-form.tsx[AU4S]: F:落地页的申请试用表单：门店或独立设计师、名称、联系人、电话或 WhatsApp、城市，提交前查电话至少 7 位数字 | R:code:apps/editor/app/api/trial/route.ts,code:apps/editor/app/welcome/page.tsx | A:TrialForm | S:-

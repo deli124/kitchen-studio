@@ -99,9 +99,9 @@ export function ProfileFields({
 }
 
 /** A crew or a supplier asks to join. Nothing is public until an administrator says yes. */
-export function JoinForm() {
+export function JoinForm({ initial = 'crew' }: { initial?: 'crew' | 'supplier' }) {
   const { t } = useT()
-  const [kind, setKind] = useState<'crew' | 'supplier'>('crew')
+  const [kind, setKind] = useState<'crew' | 'supplier'>(initial)
   const [value, setValue] = useState<ProfileValue>({
     name: '',
     city: '',

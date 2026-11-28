@@ -1354,6 +1354,30 @@ try {
         )
       ).status === 429
   check('guessing one person from many places is slowed', blocked)
+  // Trying one link again and again is slowed for that link; someone else's link still works.
+  const pressed = invite(a.id, 'staff', 'pressed@a.kz')
+  const pressedTries: number[] = []
+  for (let i = 0; i < 10; i++)
+    pressedTries.push(
+      (
+        await call(
+          NOBODY,
+          'POST',
+          '/api/auth/join',
+          { token: pressed, name: 'P', password: 'short' },
+          { 'x-forwarded-for': `10.1.0.${i}` },
+        )
+      ).status,
+    )
+  check('one link tried over and over is slowed', pressedTries.at(-1) === 429, pressedTries)
+  const other = await call(
+    NOBODY,
+    'POST',
+    '/api/auth/join',
+    { token: invite(a.id, 'staff', 'other@a.kz'), name: 'O', password: PASSWORD },
+    { 'x-forwarded-for': '10.1.1.1' },
+  )
+  check("and someone else's link still works", other.status === 204, other.status)
 
   // Access ends when it should.
   check(
@@ -2402,6 +2426,251 @@ try {
       after.includes(grouped(boardOrder.total!)) &&
       after.includes(`${grouped(fittingsNow.total!)}\u00a0₸ (1)`),
     after.slice(0, 400),
+  )
+  // ── Asking for a trial from the public page, and the administrator's list of requests ──
+  const trialForm = (name: string, phone: string) => ({
+    name,
+    contact: 'Айгерим',
+    phone,
+    city: 'Астана',
+    kind: 'designer',
+  })
+  const fromSomewhere = { 'x-forwarded-for': '10.20.30.40' }
+  check(
+    'anyone may ask for a trial, signed in or not',
+    (
+      await call(
+        NOBODY,
+        'POST',
+        '/api/trial',
+        trialForm('Trial Studio', '+7 701 222 33 44'),
+        fromSomewhere,
+      )
+    ).status === 200,
+  )
+  check(
+    'the public page itself needs nobody signed in',
+    (await call(NOBODY, 'GET', '/')).status === 200 &&
+      (await (await call(NOBODY, 'GET', '/')).text()).includes('id="trial"'),
+  )
+  for (const [name, body, headers, status] of [
+    ['a phone with too few digits', trialForm('Short Phone', '12-34'), fromSomewhere, 400],
+    [
+      'a name longer than allowed',
+      trialForm('x'.repeat(121), '+7 701 000 00 01'),
+      fromSomewhere,
+      400,
+    ],
+    [
+      'a status of its own',
+      { ...trialForm('Sneaky Trial', '+7 701 000 00 02'), status: 'invited' },
+      fromSomewhere,
+      400,
+    ],
+    [
+      'another site',
+      trialForm('Evil Trial', '+7 701 000 00 03'),
+      { ...fromSomewhere, origin: 'https://evil.example' },
+      403,
+    ],
+    [
+      'a body too large to be a form',
+      { ...trialForm('Big', '+7 701 000 00 04'), contact: 'x'.repeat(5000) },
+      fromSomewhere,
+      413,
+    ],
+  ] as const)
+    check(
+      `a trial request is refused for ${name}`,
+      (await call(NOBODY, 'POST', '/api/trial', body, headers)).status === status,
+    )
+  // A robot fills in the field people never see: it is thanked, and nothing is kept.
+  check(
+    'a form filled in by a robot is thanked and dropped',
+    (
+      await call(
+        NOBODY,
+        'POST',
+        '/api/trial',
+        { ...trialForm('Robot Trial', '+7 701 000 00 05'), website: 'x' },
+        fromSomewhere,
+      )
+    ).status === 200,
+  )
+  const flooder = { 'x-forwarded-for': '10.20.30.41' }
+  const trialTries: number[] = []
+  for (let i = 0; i < 7; i++)
+    trialTries.push(
+      (
+        await call(
+          NOBODY,
+          'POST',
+          '/api/trial',
+          trialForm(`Flood ${i}`, `+7 702 000 00 ${10 + i}`),
+          flooder,
+        )
+      ).status,
+    )
+  check(
+    'a few trial requests an hour from one place, then no more',
+    trialTries.slice(0, 5).every((s) => s === 200) && trialTries.slice(5).every((s) => s === 429),
+    trialTries,
+  )
+  check(
+    'another place may still ask',
+    (
+      await call(NOBODY, 'POST', '/api/trial', trialForm('Elsewhere', '+7 703 000 00 00'), {
+        'x-forwarded-for': '10.20.30.42',
+      })
+    ).status === 200,
+  )
+  for (const [name, who, status] of [
+    ['nobody', NOBODY, 401],
+    ['an owner', ownerA, 403],
+    ['staff', staffA, 403],
+    ['a crew', crewOne, 403],
+    ['a supplier', tilesOne, 403],
+  ] as const) {
+    const trialList = await call(who, 'GET', '/api/admin/trials')
+    const text = await trialList.text()
+    check(
+      `${name} cannot read the trial requests`,
+      // Someone signed out earlier in this script is refused as nobody: 401 is a refusal too.
+      (status === 403 ? [401, 403] : [status]).includes(trialList.status) &&
+        !text.includes('Trial Studio'),
+      [trialList.status, text.slice(0, 80)],
+    )
+    check(
+      `${name} cannot open a shop from one`,
+      (
+        await call(who, 'POST', '/api/admin/trials', {
+          action: 'invite',
+          id: 'AAAAAAAAAAAA',
+          login: 'sneaktrial',
+        })
+      ).status === status ||
+        (status === 403 &&
+          (
+            await call(who, 'POST', '/api/admin/trials', {
+              action: 'invite',
+              id: 'AAAAAAAAAAAA',
+              login: 'sneaktrial',
+            })
+          ).status === 401),
+    )
+  }
+  for (const path of ['/admin'])
+    check(
+      `the shop's owner does not see the requests on ${path}`,
+      !(await (await call(ownerA, 'GET', path)).text()).includes('Trial Studio'),
+    )
+  const trialList = (await (await call(admin, 'GET', '/api/admin/trials')).json()) as {
+    requests: { id: string; name: string; status: string }[]
+  }
+  const trialNames = trialList.requests.map((r) => r.name)
+  check(
+    'the administrator reads the requests, and only the accepted ones are there',
+    trialNames.includes('Trial Studio') &&
+      trialNames.includes('Elsewhere') &&
+      trialNames.filter((n) => n.startsWith('Flood')).length === 5 &&
+      !trialNames.some((n) =>
+        ['Short Phone', 'Sneaky Trial', 'Evil Trial', 'Big', 'Robot Trial', 'Flood 5'].includes(n),
+      ),
+    trialNames,
+  )
+  const trialId = trialList.requests.find((r) => r.name === 'Trial Studio')!.id
+  check(
+    'a login someone already has is refused',
+    (
+      await call(admin, 'POST', '/api/admin/trials', {
+        action: 'invite',
+        id: trialId,
+        login: 'owner@a.kz',
+      })
+    ).status === 400,
+  )
+  const trialOpened = await call(admin, 'POST', '/api/admin/trials', {
+    action: 'invite',
+    id: trialId,
+    login: '77012223344',
+  })
+  const trialInvite = (await trialOpened.json()) as { url: string; login: string; shopId: string }
+  check(
+    'the administrator opens a shop and gets the invitation link',
+    trialOpened.status === 200 && /\/join\/[\w-]{32}$/.test(trialInvite.url),
+    trialInvite,
+  )
+  check(
+    'only once for one request',
+    (
+      await call(admin, 'POST', '/api/admin/trials', {
+        action: 'invite',
+        id: trialId,
+        login: 'other77',
+      })
+    ).status === 409,
+  )
+  const trialRelinked = await call(admin, 'POST', '/api/admin/trials', {
+    action: 'relink',
+    id: trialId,
+  })
+  const trialFresh = (await trialRelinked.json()) as { url: string }
+  check(
+    'a trialFresh link may be made before it is used',
+    trialRelinked.status === 200 && trialFresh.url !== trialInvite.url,
+  )
+  check(
+    'and the old one no longer works',
+    (
+      await call(
+        NOBODY,
+        'POST',
+        '/api/auth/join',
+        {
+          token: trialInvite.url.split('/join/')[1],
+          name: 'x',
+          password: PASSWORD,
+        },
+        { 'x-forwarded-for': '10.20.30.43' },
+      )
+    ).status !== 204,
+  )
+  // Its own address: the script has used up the joining limit of the one it runs from.
+  const trialJoined = await call(
+    NOBODY,
+    'POST',
+    '/api/auth/join',
+    { token: trialFresh.url.split('/join/')[1], name: 'Studio Owner', password: PASSWORD },
+    { 'x-forwarded-for': '10.20.30.44' },
+  )
+  check(
+    'the invitation link from a trial request works',
+    trialJoined.status === 204,
+    trialJoined.status,
+  )
+  const trialOwner: Who = { cookie: trialJoined.headers.get('set-cookie')?.split(';')[0] ?? '' }
+  const trialShop = readAccounts().shops.find((s) => s.id === trialInvite.shopId)
+  check(
+    'the person sets a password and owns a shop on trial, of the name asked for',
+    trialShop?.name === 'Trial Studio' &&
+      !!trialShop.trialEndsAt &&
+      (trialShop.kind ?? 'shop') === 'shop' &&
+      readAccounts().users.some(
+        (u) => u.email === '77012223344' && u.role === 'owner' && u.shopId === trialInvite.shopId,
+      ),
+  )
+  check(
+    "and is in it, not in anyone else's",
+    (await call(trialOwner, 'GET', `/api/scenes/${id}`)).status === 404,
+  )
+  check(
+    'the used link cannot be made again',
+    (await call(admin, 'POST', '/api/admin/trials', { action: 'relink', id: trialId })).status ===
+      409,
+  )
+  check(
+    'the new owner still cannot read the requests',
+    (await call(trialOwner, 'GET', '/api/admin/trials')).status === 403,
   )
   check(
     'logging out clears the cookie',

@@ -150,7 +150,8 @@ export function JoinForm({
   }
   return (
     <form className="mt-5 flex flex-col gap-3" onSubmit={submit}>
-      <Field label={t('email')}>
+      {/* A login may be an email or, for someone opened from a trial request, a phone's digits. */}
+      <Field label={t('loginName')}>
         <input
           autoComplete="username"
           className={FIELD}

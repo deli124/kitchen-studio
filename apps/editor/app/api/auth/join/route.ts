@@ -8,8 +8,6 @@ export async function POST(request: Request) {
   if (!accountsEnabled()) return NextResponse.json({ error: 'not_found' }, { status: 404 })
   if (!sameOrigin(request))
     return NextResponse.json({ error: 'origin_not_allowed' }, { status: 403 })
-  if (!allowAccountAttempt(request, 'join'))
-    return NextResponse.json({ error: 'rate_limited' }, { status: 429 })
   const body = (await request.json().catch(() => null)) as {
     token?: unknown
     name?: unknown
@@ -17,6 +15,10 @@ export async function POST(request: Request) {
   } | null
   if (typeof body?.token !== 'string' || typeof body.password !== 'string')
     return NextResponse.json({ error: 'invalid_request' }, { status: 400 })
+  // Counted per link and per place. One key for every link let eight tries an hour, anyone's,
+  // stop every new shop on the site from setting its password.
+  if (!allowAccountAttempt(request, `join:${body.token.slice(0, 64)}`))
+    return NextResponse.json({ error: 'rate_limited' }, { status: 429 })
   const result = acceptInvite(
     body.token,
     typeof body.name === 'string' ? body.name : '',

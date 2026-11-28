@@ -1,5 +1,6 @@
 // What every scenario needs: a browser with a real graphics card behind it, a way to say what
 // should be true, and the few steps (new flat, open the quote) that most of them begin with.
+import { randomBytes } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
@@ -142,3 +143,66 @@ export const savedScene = (page, id) =>
     (id) => fetch(`/api/scenes/${id}`, { cache: 'no-store' }).then((response) => response.json()),
     id,
   )
+
+// ── The server with accounts on (scripts/e2e.sh starts it beside the other) ──
+
+/** A password for a test account made in this run; never anyone's real one. */
+export const testPassword = () => `t-${randomBytes(12).toString('base64url')}`
+
+let adminState = null
+/**
+ * The address of the server with accounts, and the cookies of its administrator, who sets a
+ * password through the one-time link on the first call.
+ */
+export async function accounts(browser) {
+  const base = process.env.E2E_ACCOUNTS?.replace(/\/$/, '')
+  const link = process.env.E2E_ADMIN_LINK
+  if (!base || !link)
+    throw new Error('no server with accounts: run through scripts/e2e.sh, or set E2E_ACCOUNTS and E2E_ADMIN_LINK')
+  if (!adminState) {
+    const context = await browser.newContext()
+    const page = await context.newPage()
+    await page.goto(`${base}${new URL(link).pathname}`, { waitUntil: 'networkidle' })
+    const password = testPassword()
+    await page.locator('input[name=name]').fill('E2E Admin')
+    await page.locator('input[name=password]').fill(password)
+    await page.locator('input[name=repeat]').fill(password)
+    await Promise.all([page.waitForURL(`${base}/`, { timeout: 30_000 }), page.locator('form button[type=submit]').click()])
+    adminState = await context.storageState()
+    await context.close()
+  }
+  return { base, admin: adminState }
+}
+
+/**
+ * One person in a browser window of their own. What their pages report as errors is collected in
+ * `problems`, for the scenario to check.
+ */
+export async function person(browser, { state, locale = 'zh-CN', viewport = { width: 1440, height: 860 }, ...rest } = {}) {
+  const context = await browser.newContext({ storageState: state, locale, viewport, acceptDownloads: true, ...rest })
+  const page = await context.newPage()
+  const problems = []
+  page.on('pageerror', (error) => problems.push(String(error).slice(0, 300)))
+  page.on('console', (message) => message.type() === 'error' && !/Failed to load resource|favicon/.test(message.text()) && problems.push(message.text().slice(0, 300)))
+  context.on('page', (other) => other.on('pageerror', (error) => problems.push(String(error).slice(0, 300))))
+  return { context, page, problems }
+}
+
+/** Signs in through the login form and waits for wherever it leads. */
+export async function signIn(page, base, login, password) {
+  await page.goto(`${base}/login`, { waitUntil: 'networkidle' })
+  await page.locator('input[name=email]').fill(login)
+  await page.locator('input[name=password]').fill(password)
+  await Promise.all([page.waitForURL((url) => !url.pathname.startsWith('/login'), { timeout: 30_000 }), page.locator('form button[type=submit]').click()])
+}
+
+/** Sets a password through an invitation link, as the person it was made for. */
+export async function acceptInvite(page, link, name) {
+  await page.goto(link, { waitUntil: 'networkidle' })
+  const password = testPassword()
+  await page.locator('input[name=name]').fill(name)
+  await page.locator('input[name=password]').fill(password)
+  await page.locator('input[name=repeat]').fill(password)
+  await Promise.all([page.waitForURL((url) => !url.pathname.startsWith('/join'), { timeout: 30_000 }), page.locator('form button[type=submit]').click()])
+  return password
+}

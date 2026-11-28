@@ -6,7 +6,7 @@
 //
 // Needs Google Chrome. Screenshots of what failed go to e2e/out.
 import { launch, OUT, session } from './lib.mjs'
-import { SLOW, scenarios } from './scenarios.mjs'
+import { MANUAL, SLOW, scenarios } from './scenarios.mjs'
 
 const [base, ...rest] = process.argv.slice(2)
 if (!base) {
@@ -22,7 +22,7 @@ if (unknown.length > 0) {
 const chosen =
   named.length > 0
     ? named
-    : Object.keys(scenarios).filter((name) => rest.includes('--slow') || !SLOW.has(name))
+    : Object.keys(scenarios).filter((name) => !MANUAL.has(name) && (rest.includes('--slow') || !SLOW.has(name)))
 
 const browser = await launch()
 const results = []

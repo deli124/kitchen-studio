@@ -77,6 +77,15 @@ export function allowJoinRequest(request: Request, now = Date.now()): boolean {
   return take(`mj:${addressOf(request)}`, 6, now)
 }
 
+/**
+ * Asking for a trial: a few from one place in an hour. Someone who got it wrong can send it again;
+ * a script filling the administrator's list cannot.
+ */
+export function allowTrialRequest(request: Request, now = Date.now()): boolean {
+  forgetOld(now)
+  return take(`tr:${addressOf(request)}`, 5, now, 60 * 60_000)
+}
+
 /** A customer writing to crews: generous for a conversation, tight for a script. */
 export function allowCustomerWord(request: Request, token: string, now = Date.now()): boolean {
   forgetOld(now)

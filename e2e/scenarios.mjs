@@ -2,7 +2,7 @@
 // scenario makes its own project, so they can run in any order and by themselves.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { allStarts, housePanel, newDrawing, newHome, newKitchen, OUT, quotePanel, savedScene, sleep } from './lib.mjs'
+import { acceptInvite, accounts, allStarts, housePanel, newDrawing, newHome, newKitchen, OUT, person, quotePanel, savedScene, signIn, sleep } from './lib.mjs'
 
 const number = (text) => Number(String(text).replace(/[^\d]/g, ''))
 
@@ -1734,6 +1734,205 @@ export const scenarios = {
     await page.waitForSelector('[data-testid=picks-empty]', { timeout: 5000 }).catch(() => {})
     check('unstarred, it leaves the favourites', (await page.locator('[data-testid=picks-empty]').count()) === 1)
   },
+
+  /**
+   * The public page on the server with accounts: someone with no account sees what the product is
+   * in their language, asks for a trial as a designer on their own, the administrator opens a shop
+   * for them and sends the link, and they set a password and land in their own new shop.
+   */
+  async landing({ check, browser }, base0) {
+    const { base, admin } = await accounts(browser)
+    const visitor = await person(browser, { locale: 'ru-RU' })
+    const { page } = visitor
+    await page.goto(base, { waitUntil: 'networkidle' })
+    check('a visitor with no account stays at / and sees the public page', new URL(page.url()).pathname === '/' && (await page.locator('[data-testid=landing-hero]').count()) === 1, page.url())
+    check('in Russian, the browser\'s language', (await page.locator('h1').innerText()).startsWith('Программа для салонов'))
+    check('the trial says how many days, from the code', (await page.locator('[data-testid=landing-trial-days]').innerText()).includes('30 дней'))
+    const meta = await page.evaluate(() => ({
+      title: document.title,
+      description: document.querySelector('meta[name=description]')?.content ?? '',
+      image: document.querySelector('meta[property="og:image"]')?.content ?? '',
+    }))
+    check('it has a title, a description and a picture to share', meta.title.length > 10 && meta.description.length > 50 && /\/landing\/og\.jpg$/.test(meta.image), meta)
+    const shots = await page.locator('main figure img').evaluateAll(async (images) => {
+      for (const image of images) {
+        image.loading = 'eager'
+        if (!image.complete) await new Promise((done) => { image.onload = done; image.onerror = done })
+      }
+      return images.map((image) => image.naturalWidth)
+    })
+    check('four pictures of the product, all of them there', shots.length === 4 && shots.every((width) => width > 300), shots)
+    const doors = await page.locator('[data-door] a').evaluateAll((links) => links.map((link) => link.getAttribute('href')))
+    check('three ways in: a trial, a supplier joining, a crew joining', JSON.stringify(doors) === JSON.stringify(['#trial', '/partners?kind=supplier', '/partners?kind=crew']), doors)
+    check('the terms and the privacy note are linked', (await page.locator('footer a[href="/terms"]').count()) === 1 && (await page.locator('footer a[href="/privacy"]').count()) === 1)
+    check('no WhatsApp button when no number is set', (await page.locator('[data-testid=landing-whatsapp]').count()) === 0)
+    await page.locator('header select').selectOption('kk')
+    await page.waitForFunction(() => document.querySelector('h1')?.textContent?.includes('салондарға'), null, { timeout: 15_000 }).catch(() => {})
+    check('the language can be changed', (await page.locator('h1').innerText()).includes('салондарға'))
+    await page.locator('header select').selectOption('ru')
+    await page.waitForFunction(() => document.querySelector('h1')?.textContent?.startsWith('Программа'), null, { timeout: 15_000 }).catch(() => {})
+    await page.goto(`${base}/partners?kind=supplier`, { waitUntil: 'networkidle' })
+    check('the supplier door opens the form for a supplier', await page.locator('[data-testid=join-form] input[type=radio]').nth(1).isChecked())
+
+    // On a phone: nothing wider than the screen, the form reachable.
+    const phone = await person(browser, { locale: 'ru-RU', viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 })
+    await phone.page.goto(base, { waitUntil: 'networkidle' })
+    const wide = await phone.page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth])
+    check('on a phone nothing is wider than the screen', wide[0] <= wide[1], wide)
+    await phone.page.locator('a[href="#trial"]').first().click()
+    await sleep(800)
+    check('and the trial form is a tap away', await phone.page.locator('[data-testid=trial-form]').isVisible())
+    const name = `Студия Тест ${Date.now() % 100000}`
+    const form = phone.page.locator('[data-testid=trial-form]')
+    await form.locator('input[name=kind][value=designer]').check({ force: true })
+    await form.locator('input[name=name]').fill(name)
+    await form.locator('input[name=contact]').fill('Айгерим')
+    await form.locator('input[name=phone]').fill('12-34')
+    await form.locator('input[name=city]').fill('Астана')
+    await form.locator('button[type=submit]').click()
+    check('a phone too short is caught before anything is sent', await phone.page.locator('[data-testid=trial-form] [role=alert]').isVisible())
+    await form.locator('input[name=phone]').fill('+7 (701) 555-44-33')
+    await form.locator('button[type=submit]').click()
+    await phone.page.waitForSelector('[data-testid=trial-sent]', { timeout: 15_000 }).catch(() => {})
+    check('the request is sent and the person told what happens next', (await phone.page.locator('[data-testid=trial-sent]').count()) === 1)
+    await phone.page.screenshot({ path: join(OUT, 'landing-phone.png'), fullPage: true })
+    await phone.context.close()
+
+    // The administrator opens the shop and sends the link.
+    const desk = await person(browser, { state: admin })
+    await desk.page.goto(`${base}/admin`, { waitUntil: 'networkidle' })
+    const card = desk.page.locator(`[data-trial="${name}"]`)
+    check('the administrator sees the request, as a designer, with whom to call', (await card.count()) === 1 && (await card.innerText()).includes('独立设计师') && (await card.innerText()).includes('+7 (701) 555-44-33'))
+    check('the login offered is the phone\'s digits', (await card.locator('input').inputValue()) === '77015554433')
+    await card.locator('[data-testid=trial-invite]').click()
+    await desk.page.waitForSelector('[data-testid=trial-url]', { timeout: 15_000 }).catch(() => {})
+    const link = (await desk.page.locator('[data-testid=trial-url]').count()) === 1 ? await desk.page.locator('[data-testid=trial-url]').innerText() : ''
+    check('one click opens the shop and gives the invitation link', /\/join\/[\w-]{32}$/.test(link), link)
+    const whatsapp = await desk.page.locator('[data-testid=trial-whatsapp]').getAttribute('href').catch(() => '')
+    check('and WhatsApp opens on the person\'s phone with the link in Russian', whatsapp?.startsWith('https://wa.me/77015554433?text=') && decodeURIComponent(whatsapp).includes(link) && decodeURIComponent(whatsapp).includes('Здравствуйте, Айгерим'), whatsapp)
+
+    // The person opens the link, sets a password and is in their own shop.
+    const owner = await person(browser, { locale: 'ru-RU' })
+    await acceptInvite(owner.page, `${base}${new URL(link).pathname}`, 'Айгерим')
+    check('the new owner lands on the desk of the new shop', new URL(owner.page.url()).pathname === '/' && (await owner.page.locator('[data-testid=quick-start]').count()) === 1, owner.page.url())
+    await desk.page.reload({ waitUntil: 'networkidle' })
+    check('the request now says the shop is open', (await desk.page.locator(`[data-trial="${name}"]`).getAttribute('data-status')) === 'invited')
+    const listed = (await desk.page.locator('body').innerText()).split(name).length - 1
+    check('and the shop, of the name asked for, is in the list of shops', listed >= 1, listed)
+    for (const one of [visitor, desk, owner]) {
+      check('no page reported an error', one.problems.length === 0, one.problems)
+      await one.context.close()
+    }
+    void base0
+  },
+
+  /**
+   * Not a check: the pictures of the public page, made on a sample project in Russian. Run by name
+   * (`bash scripts/e2e.sh shots`); they land in E2E_SHOTS (default e2e/out/landing) and are copied
+   * by hand to apps/editor/public/landing. The plan is drawn here, not any developer's drawing.
+   */
+  async shots({ page, context, check, browser }, base) {
+    const dir = process.env.E2E_SHOTS ?? join(OUT, 'landing')
+    mkdirSync(dir, { recursive: true })
+    const shot = (name, on = page) => on.screenshot({ path: join(dir, name), type: 'jpeg', quality: 82 })
+    await context.addCookies([{ name: 'ks-lang', value: 'ru', url: base }])
+
+    // 1. A plan from a picture: two rooms, a hall, windows and doors, ten millimetres a dot.
+    await page.goto(base, { waitUntil: 'networkidle' })
+    await page.locator('[data-task=plan]').click()
+    await page.waitForURL(/\/project\//, { timeout: 90_000 })
+    await page.waitForSelector('[data-testid=plan-file]', { timeout: 90_000, state: 'attached' })
+    await sleep(4000)
+    const png = await page.evaluate(async () => {
+      const canvas = document.createElement('canvas')
+      canvas.width = 1200
+      canvas.height = 800
+      const pen = canvas.getContext('2d')
+      pen.fillStyle = '#fff'
+      pen.fillRect(0, 0, 1200, 800)
+      pen.fillStyle = '#111'
+      const bars = [
+        [100, 100, 220, 120], [380, 100, 640, 120], [800, 100, 960, 120], [960, 100, 1100, 120],
+        [100, 680, 300, 700], [390, 680, 1100, 700],
+        [100, 100, 120, 700], [1080, 100, 1100, 700],
+        [600, 120, 610, 420], [600, 500, 610, 680],
+        [120, 420, 300, 430], [390, 420, 610, 430],
+      ]
+      for (const [x0, y0, x1, y1] of bars) pen.fillRect(x0, y0, x1 - x0, y1 - y0)
+      pen.font = '28px sans-serif'
+      pen.fillText('Кухня-гостиная', 220, 280)
+      pen.fillText('Спальня', 780, 400)
+      pen.fillText('Прихожая', 260, 570)
+      const blob = await new Promise((done) => canvas.toBlob(done, 'image/png'))
+      return [...new Uint8Array(await blob.arrayBuffer())]
+    })
+    await page.locator('[data-testid=plan-file]').setInputFiles({ name: 'plan.png', mimeType: 'image/png', buffer: Buffer.from(png) })
+    await page.waitForSelector('[data-testid=plan-picture]', { timeout: 20_000 })
+    const box = await page.locator('[data-testid=plan-picture]').boundingBox()
+    const at = (x, y) => [box.x + (x / 1200) * box.width, box.y + (y / 800) * box.height]
+    await page.mouse.click(...at(100, 740))
+    await page.mouse.click(...at(1100, 740))
+    await page.locator('[data-testid=plan-length]').fill('10000')
+    await page.waitForFunction(() => /\d/.test(document.querySelector('[data-testid=plan-found]')?.textContent ?? ''), null, { timeout: 30_000 })
+    await sleep(1500)
+    await shot('plan.jpg')
+
+    // 2. A furnished flat with its price, the quote open beside it.
+    await page.goto(base, { waitUntil: 'networkidle' })
+    await page.locator('[data-testid=quick-start]').click()
+    await page.waitForURL(/\/project\//, { timeout: 90_000 })
+    await page.waitForSelector('[data-testid=quote-chip]', { timeout: 90_000 })
+    await sleep(12_000)
+    const id = new URL(page.url()).pathname.split('/').pop()
+    await quotePanel(page)
+    await sleep(2500)
+    await shot('editor.jpg')
+    const wide = await browser.newContext({ viewport: { width: 1200, height: 630 }, locale: 'ru-RU' })
+    await wide.addCookies([...(await context.cookies())])
+    const og = await wide.newPage()
+    await og.goto(`${base}/project/${id}`, { waitUntil: 'networkidle' })
+    await og.waitForSelector('[data-testid=quote-chip]', { timeout: 90_000 })
+    await sleep(12_000)
+    await shot('og.jpg', og)
+    await wide.close()
+
+    // 3. The proposal on the customer's phone, on the page's own dark background.
+    await quotePanel(page, 'customer')
+    const make = page.locator('[data-testid=proposal-new]')
+    await make.scrollIntoViewIfNeeded()
+    await make.click()
+    await page.waitForSelector('[data-testid=proposals] article', { timeout: 30_000 })
+    const link = await page.evaluate(async (id) => (await fetch(`/api/kitchen/proposals/${id}`).then((r) => r.json())).proposals[0].url, id)
+    const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'ru-RU' })
+    await phone.addCookies([{ name: 'ks-lang', value: 'ru', url: base }])
+    const view = await phone.newPage()
+    await view.goto(`${base}${new URL(link).pathname}#shop`, { waitUntil: 'networkidle' })
+    await sleep(3000)
+    const picture = (await view.screenshot({ type: 'png' })).toString('base64')
+    await phone.close()
+    const frame = await browser.newContext({ viewport: { width: 1440, height: 860 } })
+    const board = await frame.newPage()
+    await board.setContent(`<body style="margin:0;height:860px;display:flex;align-items:center;justify-content:center;gap:48px;background:#1c1a17"><img src="data:image/png;base64,${picture}" style="height:800px;border-radius:28px;border:6px solid #333"></body>`)
+    await sleep(500)
+    await shot('proposal.jpg', board)
+    await frame.close()
+
+    // 4. The purchase orders made from the same project, one printed for its supplier.
+    const order = page.locator('[data-testid=po-make]')
+    await order.scrollIntoViewIfNeeded()
+    await page.waitForFunction(() => !document.querySelector('[data-testid=po-make]')?.disabled, null, { timeout: 20_000 })
+    await order.click()
+    await page.waitForSelector('[data-testid=po-order]', { timeout: 20_000 })
+    const [sheet] = await Promise.all([context.waitForEvent('page'), page.locator('[data-testid=po-order]').first().locator('[data-testid=po-print]').click()])
+    await sheet.setViewportSize({ width: 1440, height: 860 })
+    await sheet.waitForSelector('[data-testid=po-sheet]', { timeout: 30_000 })
+    await sleep(1500)
+    await shot('purchase.jpg', sheet)
+    await sheet.close()
+    check('four pictures and a share picture are made', true)
+  },
 }
 
 export const SLOW = new Set(['still', 'tour'])
+/** Run only when named. */
+export const MANUAL = new Set(['shots'])

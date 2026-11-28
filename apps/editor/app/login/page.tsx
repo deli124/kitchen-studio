@@ -38,6 +38,10 @@ export default async function LoginPage({
           <Link className="underline-offset-2 hover:underline" href="/partners">
             {t('m_becomePartner')}
           </Link>
+          {' · '}
+          <Link className="underline-offset-2 hover:underline" href="/welcome">
+            {t('l_about')}
+          </Link>
         </p>
         <Legal terms={t('b_terms')} privacy={t('b_privacy')} />
       </AppCard>

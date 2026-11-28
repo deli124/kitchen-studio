@@ -3,7 +3,7 @@ import { readdirSync } from 'node:fs'
 import { unstable_doesMiddlewareMatch } from 'next/experimental/testing/server'
 import { issueSession, SESSION_COOKIE } from './lib/self-host-auth'
 import { resolveUiLocale } from './lib/ui-locale'
-import { config, gateRequest } from './proxy'
+import { config, gateRequest, showsLanding } from './proxy'
 
 const OLD_ENV = { ...process.env }
 
@@ -70,6 +70,30 @@ test('the terms, the privacy note and error reports need nobody signed in', () =
     expect([path, gateRequest(request(path))?.status]).not.toEqual([path, undefined])
 })
 
+test('with accounts, a signed-out visitor at / gets the public page; anything else still asks to sign in', () => {
+  process.env.KS_ACCOUNTS = '1'
+  try {
+    expect(showsLanding(request('/'))).toBe(true)
+    expect(showsLanding(request('/?lang=kk'))).toBe(true)
+    expect(showsLanding(new Request('https://pascal.example/', { method: 'POST' }))).toBe(false)
+    expect(showsLanding(request('/projects'))).toBe(false)
+    for (const path of ['/welcome', '/api/trial', '/partners', '/terms'])
+      expect([path, gateRequest(request(path))]).toEqual([path, null])
+    expect(gateRequest(request('/api/admin/trials'))?.status).toBe(401)
+    expect(gateRequest(request('/projects'))?.status).toBe(307)
+  } finally {
+    delete process.env.KS_ACCOUNTS
+  }
+  expect(showsLanding(request('/'))).toBe(false)
+})
+
+test('the public page and asking for a trial need nobody signed in on a password host too', () => {
+  process.env.PASCAL_ADMIN_PASSWORD = 'secret'
+  for (const path of ['/welcome', '/api/trial'])
+    expect([path, gateRequest(request(path))]).toEqual([path, null])
+  expect(gateRequest(request('/api/admin/trials'))?.status).toBe(401)
+})
+
 test('a supplier opens a purchase order by its link; the shop’s own copy needs a session', () => {
   process.env.PASCAL_ADMIN_PASSWORD = 'secret'
   for (const path of ['/po/AbCdEfGhIjKlMnOpQrStU1', '/api/po/AbCdEfGhIjKlMnOpQrStU1'])
@@ -119,6 +143,7 @@ test('Next and public/ static assets skip the proxy', () => {
     '/items/cc0/sofa_02/model.glb',
     '/material/cc0/marble_white/color.webp',
     '/oidn/rt_hdr_alb_nrm.tza',
+    '/landing/editor.jpg',
   ]) {
     expect([path, unstable_doesMiddlewareMatch({ config, url: path })]).toEqual([path, false])
   }

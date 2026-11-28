@@ -18,6 +18,9 @@ const OPEN_PATHS = new Set([
   // What we keep and on what terms is for anyone to read, before signing in.
   '/terms',
   '/privacy',
+  // The public page about the product, and asking for a trial from it.
+  '/welcome',
+  '/api/trial',
   // A customer's page or the login page that breaks has nobody signed in to say so.
   '/api/diag/error',
 ])
@@ -36,7 +39,8 @@ const OPEN_PREFIXES = [
 const SELF_GUARDED_API_PREFIXES = ['/api/scenes', '/api/artifacts']
 
 export function proxy(request: NextRequest) {
-  const gated = gateRequest(request)
+  const landing = showsLanding(request)
+  const gated = landing ? null : gateRequest(request)
   if (gated) return gated
 
   const headers = new Headers(request.headers)
@@ -47,7 +51,22 @@ export function proxy(request: NextRequest) {
   )
   headers.set(LANG_HEADER, lang)
   headers.set(PASCAL_LOCALE_HEADER, editorLocale(lang))
+  // The address stays `/`, so a link to the site shows what it is; signed in, it is the desk.
+  if (landing)
+    return NextResponse.rewrite(new URL(`/welcome${request.nextUrl.search}`, request.url), {
+      request: { headers },
+    })
   return NextResponse.next({ request: { headers } })
+}
+
+/** Someone with no account opening the site's address sees what it is, not a login form. */
+export function showsLanding(request: Request): boolean {
+  return (
+    accountsEnabled() &&
+    new URL(request.url).pathname === '/' &&
+    LOOKING.has(request.method) &&
+    !requestSession(request)
+  )
 }
 
 /** With accounts on: everything needs a session, and each role reaches only its own pages. */
@@ -61,6 +80,8 @@ function gateAccounts(request: Request, url: URL): NextResponse | null {
     pathname === '/api/market/apply' ||
     pathname === '/terms' ||
     pathname === '/privacy' ||
+    pathname === '/welcome' ||
+    pathname === '/api/trial' ||
     pathname === '/api/diag/error' ||
     [
       '/join/',
@@ -146,6 +167,6 @@ export const config = {
   // live, never by a file extension, since dynamic route segments accept dots.
   // Keep this in sync with the folders in `public/`.
   matcher: [
-    '/((?!_next/|favicon\\.ico$|(?:decoders|fonts|icons|items|material|ocr|oidn)/|[^/]+\\.svg$).*)',
+    '/((?!_next/|favicon\\.ico$|(?:decoders|fonts|icons|items|landing|material|ocr|oidn)/|[^/]+\\.svg$).*)',
   ],
 }

@@ -6,6 +6,23 @@ Kitchen Studio：给哈萨克斯坦/中亚定制家具店用的设计 + 报价�
 
 ## 现在的状态
 
+### 推广前两天（2026-11-28，第四十轮）
+
+用户 2026-11-30 开始一家一家联系门店。这一轮不加大功能，只把已有的走通、修断点，按四项顺序做、各自验证提交。
+
+**第 1 项 落地页和申请试用**（详见 `README-KITCHEN.md`"落地页和申请试用"）：
+- 开账号时没登录的人打开 `/` 由 `proxy.ts` 的 `showsLanding()` 内部转到 `app/welcome/page.tsx`（地址不变）；`/welcome`、`/api/trial` 对所有人开放（两种模式的放行表都加了）。
+- 截图在 `apps/editor/public/landing/`（`proxy.ts` 的静态目录表加了 `landing`），由浏览器场景 `shots`（`e2e/run.mjs` 的 `MANUAL`，只在点名时跑）在样例项目里截，俄语界面，户型图是场景里用代码画的。
+- 申请存在数据目录根下 `trial-requests.json`（`lib/trials.ts`，单元测试 `trials.test.ts`）；`POST /api/trial` 同源、4 KB 上限、每地址每小时 5 次（`allowTrialRequest`）、看不见的 `website` 字段挡机器人；
+  管理员 `GET/POST /api/admin/trials`（`invite` 建店 + `createInvite` 出 `/join/` 链接，`relink`、`dismiss`、`restore`），界面 `components/kitchen/trials-admin.tsx`，WhatsApp 消息固定用俄语。
+- `KS_WHATSAPP`（服务器环境变量）没配就不显示 WhatsApp 按钮。
+- **修了一个会挡住推广的断点**：`/api/auth/join` 的限流键原来是固定的 `'join'`，等于全站每 15 分钟最多 8 次用邀请链接设密码（不管谁的链接、成没成功），任何人发 8 个垃圾请求就能让所有新门店进不来。改成按链接 + 按地址计。
+  邀请页的"邮箱"标签改成"登录名"（按电话开的店登录名是电话数字）。
+- 越权测试加了：未登录、店主、员工、施工队、供应商都读不到申请列表也开不了店；频率限制生效；跨站、超长、自带状态、电话太短都被拒；机器人字段不入库；同一条只能开一次店；用过的链接不能再生成；新店主看不到列表；同一链接反复试被限、别人的链接照常。
+- 浏览器场景 `landing`（在开账号的第二个服务上，`scripts/e2e.sh` 现在同时起两个：原端口不开账号，端口 +1 开账号，管理员用 `scripts/accounts.ts admin` 的一次性链接设密码，帮手在 `e2e/lib.mjs` 的 `accounts`/`person`/`signIn`/`acceptInvite`）。
+- 验证：`bash scripts/verify.sh` 通过（单元全过；越权 1567 项 0 失败；浏览器 21 个场景 278 项，新增 `landing`）。落地页在开账号的开发服务里手点过：表单提交、管理员开店出链接、375 宽无横向滚动。
+- 没验证的：真手机和 Safari；WhatsApp 链接只核对了地址和文字，没真发过；分享图在 WhatsApp/Telegram 里的预览没看（要线上地址）；俄哈文案没请本地人看。
+
 ### 全景清晰度（2026-11-28，第三十九轮，`692811c`）
 
 用户看了线上全屋漫游说"太糊了"。子代理核实三个原因并改（笔记 `pano-2026-11-27.md`，对比图和计时在 `/private/tmp/claude-501/…/scratchpad/pano/`，重启会清空）：
