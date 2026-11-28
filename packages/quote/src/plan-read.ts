@@ -17,6 +17,8 @@ const THINNEST = 0.08
 const NARROWEST = 0.75
 /** A hollow wall shorter than this has to meet walls at both ends, as a single line does. */
 const SHORT_HOLLOW = 1.5
+/** Farther than this from every wall, a thin wall's end stands loose in the room: furniture. */
+const LOOSE = 1
 
 /** A drawing in light lines on a dark ground, turned into dark on light, which every reader expects. */
 export function onLight(gray: Uint8Array): Uint8Array {
@@ -356,9 +358,24 @@ export function readPlan(
       }
     }
   }
+  // A thin wall with an end out in the room, far from every other wall, is furniture's edge (a
+  // bed's side, a sofa's back) that hangs together with the walls at its other end only. A piece of
+  // partition by a door has the next piece a door's width away, and stays.
+  for (let pruned = true; pruned; ) {
+    pruned = false
+    for (const wall of [...kept]) {
+      if (thick.includes(wall)) continue
+      const free = (point: Point) =>
+        !kept.some((other) => other !== wall && away(point, other) < other.thickness / 2 + LOOSE)
+      if (free(wall.start) || free(wall.end)) {
+        kept.splice(kept.indexOf(wall), 1)
+        pruned = true
+      }
+    }
+  }
+  const walls = besideOthers(kept)
   // A thin line is dark right through the bar it runs into, and so is read to the bar's far
   // face: it ends on the bar's middle line, as walls that meet do.
-  const walls = besideOthers(kept)
   return walls
     .filter((wall) => !(single.includes(wall) && inFrontOf(wall, walls)))
     .map((wall) => {

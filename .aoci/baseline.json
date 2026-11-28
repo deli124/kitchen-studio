@@ -1,7 +1,7 @@
 {
   "version": 1,
   "created_at": "2026-11-26T01:53:58Z",
-  "updated_at": "2026-11-28T19:37:43Z",
+  "updated_at": "2026-11-28T19:43:15Z",
   "files": {
     ".claude/settings.json": {
       "role": "index",
@@ -119,9 +119,9 @@
     },
     "HANDOFF.md": {
       "role": "index",
-      "sha256": "097a3dbc74d93b783886e0c49b5716e022ee84db38a32a7b148fd892e9fe7351",
-      "size": 124526,
-      "normalized_sha256": "097a3dbc74d93b783886e0c49b5716e022ee84db38a32a7b148fd892e9fe7351"
+      "sha256": "87ca73533335b95dd1119e7acf741125d223bf57fef2890ab8f071325c4d14e1",
+      "size": 125401,
+      "normalized_sha256": "87ca73533335b95dd1119e7acf741125d223bf57fef2890ab8f071325c4d14e1"
     },
     "LICENSE": {
       "role": "index",
@@ -173,9 +173,9 @@
     },
     "aoci.code.txt": {
       "role": "index",
-      "sha256": "e071c4048f27ff31e77d25ea18a346bd8f12a51a47feb602992fb375e5b9167b",
-      "size": 178475,
-      "normalized_sha256": "e071c4048f27ff31e77d25ea18a346bd8f12a51a47feb602992fb375e5b9167b"
+      "sha256": "75f5b1bb2372f1e291d86b2c29b7f90dd7dd03304a42d615084018f61b351246",
+      "size": 178552,
+      "normalized_sha256": "75f5b1bb2372f1e291d86b2c29b7f90dd7dd03304a42d615084018f61b351246"
     },
     "aoci.meta.txt": {
       "role": "index",
@@ -2473,15 +2473,15 @@
     },
     "packages/quote/src/plan-read.test.ts": {
       "role": "observe",
-      "sha256": "6023f225c69f71a636cec30920f4fe4b4fe27aaf35f46899f7461e8908dadf43",
-      "size": 6567,
-      "normalized_sha256": "6023f225c69f71a636cec30920f4fe4b4fe27aaf35f46899f7461e8908dadf43"
+      "sha256": "7dc331b5262c24809c510cbc990566858e073eebf6871385f97ede9010eb795b",
+      "size": 7577,
+      "normalized_sha256": "7dc331b5262c24809c510cbc990566858e073eebf6871385f97ede9010eb795b"
     },
     "packages/quote/src/plan-read.ts": {
       "role": "index",
-      "sha256": "0e4055f673a9f03aff507474b50f3f4c5b6b76f4768cfb4f9d7dcaccb886970b",
-      "size": 16297,
-      "normalized_sha256": "0e4055f673a9f03aff507474b50f3f4c5b6b76f4768cfb4f9d7dcaccb886970b"
+      "sha256": "e254f68b33d9d69dd142e728acfd9fae7462d17cec8a5a4ed708e0d5e55089ff",
+      "size": 17083,
+      "normalized_sha256": "e254f68b33d9d69dd142e728acfd9fae7462d17cec8a5a4ed708e0d5e55089ff"
     },
     "packages/quote/src/plan-trace.test.ts": {
       "role": "observe",

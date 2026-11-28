@@ -156,3 +156,29 @@ describe('the words of a plan taken out before its walls are read', () => {
     expect(lettered[Math.round(5.3 / SCALE) * W + Math.round(3.04 / SCALE)]).toBe(255)
   })
 })
+
+describe('furniture drawn from a wall into the room', () => {
+  test('an edge from the wall out into the room is not a wall; a partition by a door is', () => {
+    const gray = sheet()
+    thickRoom(gray)
+    // A wardrobe's side drawn as two lines, from the top wall 2 m into the room, ending in the open.
+    box(gray, 4, 2.2, 4.02, 4.2)
+    box(gray, 4.12, 2.2, 4.14, 4.2)
+    const inRoom = readPlan(gray, W, H, SCALE).filter(
+      (wall) =>
+        Math.abs(wall.start[0] - wall.end[0]) < 0.01 && wall.start[0] > 3.5 && wall.start[0] < 4.5,
+    )
+    expect(inRoom).toHaveLength(0)
+    // A partition from the bottom wall up, stopping a door's width short of the top one: it stays.
+    const parted = sheet()
+    thickRoom(parted)
+    box(parted, 5, 3.1, 5.02, 6)
+    box(parted, 5.12, 3.1, 5.14, 6)
+    expect(
+      readPlan(parted, W, H, SCALE).some(
+        (wall) =>
+          Math.abs(wall.start[0] - wall.end[0]) < 0.01 && Math.abs(wall.start[0] - 5.07) < 0.06,
+      ),
+    ).toBe(true)
+  })
+})
