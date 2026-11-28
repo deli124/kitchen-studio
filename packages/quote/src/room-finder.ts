@@ -292,6 +292,54 @@ export function bridgeGaps(walls: TracedWall[], most = 2.6): TracedWall[] {
 }
 
 /**
+ * Walls that cross, each running on past the other, cut where they cross. Four rooms meeting at a
+ * point are often drawn as two long walls across each other; the editor finds rooms only where
+ * walls meet end to end or end on side, so across they would close none. A door or window goes
+ * with the piece it stands in. Only level and upright walls are cut.
+ */
+export function splitCrossings(walls: TracedWall[], margin = 0.05): TracedWall[] {
+  const level = (w: TracedWall) => Math.abs(w.start[1] - w.end[1]) < 1e-6
+  const upright = (w: TracedWall) => Math.abs(w.start[0] - w.end[0]) < 1e-6
+  // Where each wall is cut, as distances from its start.
+  const cuts = new Map<TracedWall, number[]>()
+  for (const a of walls) {
+    if (!level(a)) continue
+    const [ax0, ax1] = [Math.min(a.start[0], a.end[0]), Math.max(a.start[0], a.end[0])]
+    const ay = a.start[1]
+    for (const b of walls) {
+      if (!upright(b)) continue
+      const [by0, by1] = [Math.min(b.start[1], b.end[1]), Math.max(b.start[1], b.end[1])]
+      const bx = b.start[0]
+      if (bx <= ax0 + margin || bx >= ax1 - margin || ay <= by0 + margin || ay >= by1 - margin)
+        continue
+      cuts.set(a, [...(cuts.get(a) ?? []), Math.abs(bx - a.start[0])])
+      cuts.set(b, [...(cuts.get(b) ?? []), Math.abs(ay - b.start[1])])
+    }
+  }
+  return walls.flatMap((wall) => {
+    const at = cuts.get(wall)
+    if (!at) return [wall]
+    const length = Math.hypot(wall.end[0] - wall.start[0], wall.end[1] - wall.start[1])
+    const point = (d: number): [number, number] => [
+      wall.start[0] + ((wall.end[0] - wall.start[0]) * d) / length,
+      wall.start[1] + ((wall.end[1] - wall.start[1]) * d) / length,
+    ]
+    const marks = [0, ...[...new Set(at)].sort((x, y) => x - y), length]
+    return marks.slice(1).map((to, i) => {
+      const from = marks[i]!
+      return {
+        start: point(from),
+        end: point(to),
+        thickness: wall.thickness,
+        openings: wall.openings
+          .filter((o) => o.at >= from && o.at < to)
+          .map((o) => ({ ...o, at: o.at - from })),
+      }
+    })
+  })
+}
+
+/**
  * Wall ends put on the middle line of the wall they meet. A picture gives an end where the line
  * stops: on the face of the wall across, a few centimetres short of it, or a few past it. The
  * editor joins walls only where an end lies on the other wall's middle line, and marks every other

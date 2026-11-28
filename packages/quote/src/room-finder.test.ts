@@ -7,9 +7,17 @@ import { cadPlan } from './dxf-plan'
 import { siteDxf } from './export'
 import { buildHome } from './home'
 import { HOME_IDS, HOME_PLANS, type RoomKind } from './home-plans'
+import type { TracedWall } from './plan-trace'
 import { DEFAULT_PROJECT_OPTIONS, SAMPLE_PRICE_BOOK } from './price-book'
 import { buildQuote } from './quote'
-import { bridgeGaps, enclosedArea, findRooms, planScene, squareJoins } from './room-finder'
+import {
+  bridgeGaps,
+  enclosedArea,
+  findRooms,
+  planScene,
+  splitCrossings,
+  squareJoins,
+} from './room-finder'
 import { DEFAULT_SITE, sitePlan } from './site'
 
 const list = JSON.parse(
@@ -315,5 +323,40 @@ describe('wall ends on the middle line of the wall they meet', () => {
     expect(top!.start).toEqual([0, 0])
     expect(side!.start).toEqual([0, 0])
     expect(far!.start).toEqual([1, 2])
+  })
+})
+
+describe('walls drawn across each other', () => {
+  const wall = (
+    start: [number, number],
+    end: [number, number],
+    openings: TracedWall['openings'] = [],
+  ) => ({ start, end, thickness: 0.12, openings }) satisfies TracedWall
+  test('are cut where they cross, each door staying with its piece; walls meeting end on side are left', () => {
+    // Four rooms round one corner: a wall 10 m across with a door at 2 m and 8 m, one 7 m down.
+    const across = wall(
+      [0, 4],
+      [10, 4],
+      [
+        { kind: 'door', at: 2, width: 0.9 },
+        { kind: 'door', at: 8, width: 0.9 },
+      ],
+    )
+    const down = wall([6, 0], [6, 7])
+    const tee = wall([3, 4], [3, 7])
+    const cut = splitCrossings([across, down, tee])
+    expect(cut).toHaveLength(5)
+    const left = cut.find((w) => w.start[0] === 0 && w.end[0] === 6)!
+    const right = cut.find((w) => w.start[0] === 6 && w.end[0] === 10)!
+    expect(left.openings).toEqual([{ kind: 'door', at: 2, width: 0.9 }])
+    expect(right.openings).toEqual([{ kind: 'door', at: 2, width: 0.9 }])
+    expect(
+      cut.filter((w) => w.start[0] === 6 && w.end[0] === 6).map((w) => [w.start[1], w.end[1]]),
+    ).toEqual([
+      [0, 4],
+      [4, 7],
+    ])
+    // The wall that only meets another on its side is as it was.
+    expect(cut).toContainEqual(tee)
   })
 })

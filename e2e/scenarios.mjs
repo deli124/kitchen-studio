@@ -1,6 +1,6 @@
 // What a shop does with the app, step by step, and what must be true after each step. Each
 // scenario makes its own project, so they can run in any order and by themselves.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { acceptInvite, accounts, allStarts, housePanel, newDrawing, newHome, newKitchen, OUT, person, quotePanel, savedScene, signIn, sleep } from './lib.mjs'
 
@@ -2570,6 +2570,52 @@ export const scenarios = {
   },
 
   /**
+   * Phone screenshots of plans as people send them, from upload to an automatic design with nobody
+   * typing a length: every PNG in E2E_PLANS (made in a temporary folder, never a developer's own
+   * picture). Run by name: `E2E_PLANS=<folder> bash scripts/e2e.sh phonePlans`.
+   */
+  async phonePlans({ page, check }, base) {
+    const dir = process.env.E2E_PLANS
+    if (!dir) return check('E2E_PLANS names a folder of pictures', false)
+    for (const file of readdirSync(dir).filter((name) => name.endsWith('.png')).sort()) {
+      const id = await newDrawing(page, base)
+      await housePanel(page)
+      await page.locator('[data-testid=plan-file]').setInputFiles({ name: file, mimeType: 'image/png', buffer: readFileSync(join(dir, file)) })
+      await page.waitForSelector('[data-testid=plan-picture]', { timeout: 20_000 })
+      // The reader's models are fetched the first time: give it its time.
+      const counted = await page.waitForSelector('[data-testid=plan-auto]', { timeout: 120_000 }).then(() => true).catch(() => false)
+      const status = await page.locator('[data-testid=plan-status]').innerText().catch(() => '')
+      await page.screenshot({ path: join(OUT, `phone-${file}-dialog.png`) })
+      check(`${file}: sure of the size on its own, nobody asked for a length`, counted, status)
+      await page.waitForSelector('[data-testid=plan-picture]', { state: 'detached', timeout: 20_000 }).catch(() => {})
+      check(`${file}: the walls go up on their own`, (await page.locator('[data-testid=plan-picture]').count()) === 0)
+      await page.waitForFunction(async (id) => Object.values((await (await fetch(`/api/scenes/${id}`)).json()).graph.nodes).some((n) => n.type === 'zone'), id, { timeout: 30_000 }).catch(() => {})
+      await sleep(2500)
+      const nodes = Object.values((await savedScene(page, id)).graph.nodes)
+      const rooms = nodes.filter((node) => node.type === 'zone').length
+      const marks = await page.locator('[data-open-wall-end]').count()
+      await page.screenshot({ path: join(OUT, `phone-${file}-built.png`) })
+      // The walls and rooms as built, to see what did not close.
+      writeFileSync(join(OUT, `phone-${file}-built.json`), JSON.stringify(nodes.filter((node) => node.type === 'wall' || node.type === 'zone')))
+      check(`${file}: rooms close, no wall end left to join`, rooms >= 4 && marks === 0, { rooms, marks, walls: nodes.filter((node) => node.type === 'wall').length })
+      await housePanel(page)
+      await page.locator('[data-testid=auto-design-read]').click()
+      const read = await page.waitForSelector('[data-auto-room]', { timeout: 20_000 }).then(() => true).catch(() => false)
+      check(`${file}: the automatic design takes the rooms`, read)
+      if (!read) continue
+      await page.locator('[data-testid=auto-design-make]').click()
+      await page.waitForURL((url) => /\/project\//.test(url.pathname) && !url.pathname.endsWith(id), { timeout: 60_000 })
+      await page.waitForSelector('[data-testid=quote-chip]', { timeout: 90_000 })
+      await sleep(4000)
+      const made = Object.values((await savedScene(page, new URL(page.url()).pathname.split('/').pop())).graph.nodes)
+      const items = made.filter((node) => node.type === 'item').length
+      const cabinets = made.filter((node) => node.type === 'cabinet').length
+      await page.screenshot({ path: join(OUT, `phone-${file}-designed.png`) })
+      check(`${file}: furnished and priced`, cabinets >= 1 && items >= 5, { cabinets, items })
+    }
+  },
+
+  /**
    * Not a check: the traced picture at the top of the public page. The sample flat in warm wood,
    * modern furniture, satin stretch ceilings and the kitchen-living room's stepped edge with its
    * cove; a still by day from spot E2E_SPOT (1-based, default 1), and one by evening to see the
@@ -2816,4 +2862,4 @@ export const scenarios = {
 
 export const SLOW = new Set(['still', 'tour'])
 /** Run only when named. */
-export const MANUAL = new Set(['shots', 'landingPages', 'heroRender'])
+export const MANUAL = new Set(['shots', 'landingPages', 'heroRender', 'phonePlans'])

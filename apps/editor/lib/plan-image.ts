@@ -10,7 +10,7 @@ import {
 import { drawnExtent, readPlan, withoutWords } from '@kitchen/quote/plan-read'
 import type { TracedWall } from '@kitchen/quote/plan-trace'
 import { printWords } from '@kitchen/quote/print-words'
-import { bridgeGaps, squareJoins } from '@kitchen/quote/room-finder'
+import { bridgeGaps, splitCrossings, squareJoins } from '@kitchen/quote/room-finder'
 import { type GuideNode, generateId } from '@pascal-app/core'
 import { createPlanOcr, type Ort, type PlanOcr, readPlanWords } from './plan-ocr'
 import { type PlanPrint, readingSize } from './plan-print'
@@ -352,10 +352,13 @@ export function tracedNodes(
  * `onFloor` says where a point of the plan lies on the floor.
  */
 export function planNodes(
-  traced: TracedWall[],
+  read: TracedWall[],
   onFloor: (point: [number, number]) => [number, number],
   ceiling: number,
 ) {
+  // Walls drawn across each other are cut where they cross: the editor closes rooms only where
+  // walls meet end to end or end on side.
+  const traced = splitCrossings(read)
   const walls = traced.map((wall) => ({
     id: generateId('wall'),
     start: onFloor(wall.start),
