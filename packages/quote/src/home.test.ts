@@ -139,7 +139,60 @@ describe('plans', () => {
   })
 })
 
+/** Where a node's footprint lies on the floor: cabinets nest, each turned about Y. */
+function footprint(all: Record<string, Node>, node: Node, w: number, d: number) {
+  const place = (n: Node, x: number, z: number): [number, number] => {
+    const [px = 0, , pz = 0] = n.position ?? []
+    const turn = typeof n.rotation === 'number' ? n.rotation : (n.rotation?.[1] ?? 0)
+    const [c, s] = [Math.cos(turn), Math.sin(turn)]
+    const at: [number, number] = [px + x * c + z * s, pz - x * s + z * c]
+    const parent = n.parentId ? all[n.parentId] : undefined
+    return parent && (parent.type === 'cabinet' || parent.type === 'cabinet-module')
+      ? place(parent, ...at)
+      : at
+  }
+  const corners = [
+    [-w / 2, -d / 2],
+    [w / 2, d / 2],
+  ].map(([x, z]) => place(node, x!, z!))
+  return {
+    x0: Math.min(corners[0]![0], corners[1]![0]),
+    x1: Math.max(corners[0]![0], corners[1]![0]),
+    z0: Math.min(corners[0]![1], corners[1]![1]),
+    z1: Math.max(corners[0]![1], corners[1]![1]),
+  }
+}
+
 describe('furnishing', () => {
+  test('curtains never hang through a cabinet: they stop at its side, or there are none', () => {
+    let curtains = 0
+    for (const b of cases) {
+      const graph = buildHome(b, assets, names)
+      const all = graph.nodes as unknown as Record<
+        string,
+        Node & { depth: number; scale?: number[] }
+      >
+      const cabinets = Object.values(all)
+        .filter((n) => n.type === 'cabinet-module')
+        .map((n) => footprint(all, n, n.width, n.depth))
+      for (const n of Object.values(all)) {
+        if (n.type !== 'item' || !n.asset.id.startsWith('ks-curtains')) continue
+        curtains++
+        const [w = 0, , d = 0] = n.asset.dimensions
+        const box = footprint(all, n, w * (n.scale?.[0] ?? 1), d)
+        const into = cabinets.find(
+          (c) =>
+            box.x0 < c.x1 - 0.01 &&
+            box.x1 > c.x0 + 0.01 &&
+            box.z0 < c.z1 - 0.01 &&
+            box.z1 > c.z0 + 0.01,
+        )
+        expect(into, `${b.plan} ×${b.width} ${b.mirror ? 'mirrored' : ''}`).toBeUndefined()
+      }
+    }
+    expect(curtains).toBeGreaterThan(50)
+  })
+
   test('a home has what its rooms are for', () => {
     for (const b of cases) {
       const graph = buildHome(b, assets, names)

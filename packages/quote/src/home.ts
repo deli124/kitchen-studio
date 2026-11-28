@@ -312,13 +312,14 @@ class Furnisher {
     }
   }
 
-  item(id: string, x: number, z: number, turn: number, y = 0) {
+  item(id: string, x: number, z: number, turn: number, y = 0, across = 1) {
     const asset = this.assets[id]
     if (!asset || !this.brief.furniture) return
     const node = ItemNode.parse({
       name: asset.name,
       position: [round(x), y, round(z)],
       rotation: [0, turn, 0],
+      ...(across !== 1 ? { scale: [round(across), 1, 1] } : {}),
       asset,
     })
     this.scene.createNode(node as unknown as AnyNode, this.level as AnyNodeId)
@@ -462,11 +463,38 @@ class Furnisher {
         const [w = 0, , d = 0] = (this.assets['ks-radiator-100']?.dimensions ?? []) as number[]
         if (this.room.free(this.room.against(side, at, w, d, 0.03)))
           this.put('ks-radiator-100', side, at, { decor: true, gap: 0.03 })
-        const id = width > 1.7 ? 'ks-curtains-260' : 'ks-curtains-200'
-        const cw = (this.assets[id]?.dimensions as number[] | undefined)?.[0] ?? 0
-        if (at - cw / 2 >= 0 && at + cw / 2 <= this.room.length(side))
-          this.put(id, side, at, { decor: true, gap: 0.12 })
+        this.curtains(side, at, width)
       }
+  }
+
+  /**
+   * Curtains over a window, reaching past it on both sides as far as the wall is clear: a tall
+   * unit, a wall unit or a wardrobe beside the window stops them at its side, so they never hang
+   * through it. Where not even the window itself is clear, there are none.
+   */
+  curtains(side: Side, at: number, window: number) {
+    const id = window > 1.7 ? 'ks-curtains-260' : 'ks-curtains-200'
+    const [cw = 0, , cd = 0] = (this.assets[id]?.dimensions ?? []) as number[]
+    if (!cw) return
+    const gap = 0.12
+    const L = this.room.length(side)
+    let from = Math.max(0, at - cw / 2)
+    let to = Math.min(L, at + cw / 2)
+    // What stands against this wall, in metres along it.
+    const band = this.room.against(side, L / 2, L, gap + cd + 0.05)
+    const flat = side === 'N' || side === 'S'
+    const start = flat ? this.room.box.x0 : this.room.box.z0
+    for (const f of this.room.fixed) {
+      if (!(f.x0 < band.x1 && f.x1 > band.x0 && f.z0 < band.z1 && f.z1 > band.z0)) continue
+      const [a, b] = flat ? [f.x0 - start, f.x1 - start] : [f.z0 - start, f.z1 - start]
+      if (b <= at) from = Math.max(from, b)
+      else if (a >= at) to = Math.min(to, a)
+      else return
+    }
+    if (to - from < window - 1e-6) return
+    const middle = (from + to) / 2
+    const box = this.room.against(side, middle, to - from, cd, gap)
+    this.item(id, (box.x0 + box.x1) / 2, (box.z0 + box.z1) / 2, TURN[side], 0, (to - from) / cw)
   }
 
   airConditioner(sides: Side[]) {
