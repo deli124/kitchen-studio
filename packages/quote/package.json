@@ -12,6 +12,7 @@
     "./tiling": "./src/tiling.ts",
     "./dxf-plan": "./src/dxf-plan.ts",
     "./work-keys": "./src/work-keys.ts",
+    "./ceiling-cove": "./src/ceiling-cove.ts",
     "./price-book": "./src/price-book.ts",
     "./finishes": "./src/finishes.ts",
     "./home-plans": "./src/home-plans.ts",

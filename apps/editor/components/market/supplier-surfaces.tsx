@@ -12,9 +12,11 @@ import {
 } from '@pascal-app/core'
 import { useEditor, useScene } from '@pascal-app/editor'
 import { useEffect, useMemo, useState } from 'react'
+import { BUILT_IN } from '@/lib/built-in-finishes'
 import type { CatalogProduct } from '@/lib/market'
 import { isSurface, surfaceMaterialId, surfaceRef } from '@/lib/surface-prices'
 import { patternPicture, patternPlacement, patternRows } from '@/lib/tile-pattern'
+import { CeilingTab } from '../kitchen/ceiling-tab'
 import { useT } from '../kitchen/lang'
 import { useLiveQuote } from '../kitchen/live-quote'
 import { OwnAssets } from './own-assets'
@@ -153,68 +155,7 @@ export function SupplierSurfaces({ products }: { products: CatalogProduct[] }) {
   return <span data-pattern={pattern} data-pictures={pictures} data-testid="tile-pictures" hidden />
 }
 
-/** What the app itself brings for floors and walls, so a room can be finished with no supplier. */
-const BUILT_IN = {
-  floor: {
-    m_gWood: [
-      'wood-floorplank1',
-      'wood-woodparquet14',
-      'wood-woodparquet121',
-      'wood-woodplank48',
-      'wood-hungarianparquet10',
-      'wood-hungarianparquet2',
-      'wood-finewood27',
-      'wood-woodfine22',
-      'wood-squareparquet23',
-    ],
-    m_gTile: [
-      'flooring-tile85a',
-      'flooring-ceramic53',
-      'flooring-statuarettowhite',
-      'flooring-lightceramic24',
-      'flooring-tile79',
-      'flooring-terrazzo19',
-      'flooring-tile86',
-      'flooring-darkceramic22',
-      'concrete-polished',
-    ],
-  },
-  wall: {
-    m_gPaint: [
-      'preset-white',
-      'preset-softwhite',
-      'preset-cream',
-      'preset-beige',
-      'preset-sand',
-      'preset-greige',
-      'preset-lightgrey',
-      'preset-midgrey',
-      'preset-blush',
-      'preset-peach',
-      'preset-paleyellow',
-      'preset-mint',
-      'preset-sage',
-      'preset-paleteal',
-      'preset-powderblue',
-      'preset-lavender',
-      'preset-terracotta',
-      'preset-charcoal',
-    ],
-    m_gPlaster: [
-      'concrete-plaster',
-      'concrete-stucco',
-      'concrete-drywall',
-      'concrete-raw',
-      'flooring-tiles3',
-      'flooring-tiles4',
-      'flooring-tile20',
-      'flooring-statuarettowhite',
-      'flooring-wallstone1',
-    ],
-  },
-} as const
-
-type Tab = 'floor' | 'wall' | 'suppliers' | 'mine'
+type Tab = 'floor' | 'wall' | 'ceiling' | 'suppliers' | 'mine'
 
 /** Pick a finish, then click the floors and walls it goes on. */
 export function SurfacePicker({ products }: { products: CatalogProduct[] }) {
@@ -232,14 +173,18 @@ export function SurfacePicker({ products }: { products: CatalogProduct[] }) {
     editor.armMaterialPaint({ materialPreset: ref, sourceTarget: 'slab' })
   }
   const tabs: Tab[] =
-    surfaces.length > 0 ? ['floor', 'wall', 'suppliers', 'mine'] : ['floor', 'wall', 'mine']
+    surfaces.length > 0
+      ? ['floor', 'wall', 'ceiling', 'suppliers', 'mine']
+      : ['floor', 'wall', 'ceiling', 'mine']
   return (
     <section
       className="flex flex-col gap-3 rounded-xl border border-border p-3"
       data-testid="surface-picker"
     >
       <h3 className="font-medium">{t('m_layTitle')}</h3>
-      <p className="text-muted-foreground text-xs">{t(painting ? 'm_layNow' : 'm_layHint')}</p>
+      {tab !== 'ceiling' && (
+        <p className="text-muted-foreground text-xs">{t(painting ? 'm_layNow' : 'm_layHint')}</p>
+      )}
       {options && !options.works.enabled && (
         <p
           className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg bg-amber-500/10 px-2.5 py-2 text-amber-700 text-xs dark:text-amber-300"
@@ -264,7 +209,11 @@ export function SurfacePicker({ products }: { products: CatalogProduct[] }) {
             }`}
             data-surface-tab={name}
             key={name}
-            onClick={() => setTab(name)}
+            onClick={() => {
+              // A ceiling is laid by clicking its room: the floor under it must not be painted.
+              if (name === 'ceiling' && painting) stop()
+              setTab(name)
+            }}
             role="tab"
             type="button"
           >
@@ -272,6 +221,7 @@ export function SurfacePicker({ products }: { products: CatalogProduct[] }) {
           </button>
         ))}
       </div>
+      {tab === 'ceiling' && <CeilingTab />}
       {tab === 'mine' && (
         <OwnAssets
           active={painting ? active : undefined}

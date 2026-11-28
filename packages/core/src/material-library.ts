@@ -1,4 +1,5 @@
 import { CC0_MATERIALS } from './cc0-materials'
+import { KITCHEN_MATERIALS } from './kitchen-materials'
 import type { MaterialCategory, MaterialSurface } from './material-kinds'
 import {
   type MaterialPresetPayload,
@@ -5188,7 +5189,10 @@ function plainPreset(item: MaterialCatalogItem): MaterialPresetPayload {
   }
 }
 
-export const MATERIAL_CATALOG: MaterialCatalogItem[] = UPSTREAM_CATALOG.map(withCc0Maps)
+export const MATERIAL_CATALOG: MaterialCatalogItem[] = [
+  ...UPSTREAM_CATALOG,
+  ...KITCHEN_MATERIALS,
+].map(withCc0Maps)
 
 const STATIC_CATALOG_IDS = new Set(MATERIAL_CATALOG.map((item) => item.id))
 
