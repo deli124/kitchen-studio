@@ -21,7 +21,7 @@
  * that would give; WALL_ENDS_JOIN=safe presses the hint's "Join all" instead. Nothing here is copied into Git but this script: lay-overs of the developers'
  * plans go to a temporary folder only.
  */
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
 import {
   type AnyNode,
@@ -46,7 +46,7 @@ import {
 } from '../packages/editor/src/lib/floorplan/open-wall-ends'
 import { cadPlan } from '../packages/quote/src/dxf-plan'
 import { areaScale, type PrintedLabel } from '../packages/quote/src/plan-labels'
-import { drawnExtent, readPlan } from '../packages/quote/src/plan-read'
+import { drawnExtent, readPlan, withoutWords } from '../packages/quote/src/plan-read'
 import { darkThreshold, type TracedWall } from '../packages/quote/src/plan-trace'
 
 const g = globalThis as { requestAnimationFrame?: unknown; cancelAnimationFrame?: unknown }
@@ -272,7 +272,22 @@ if (mode === 'picture') {
   for (const plan of plans) {
     if (!have.has(`${plan.id}.bin`) || (only && !only.includes(String(plan.id)))) continue
     const started = performance.now()
-    const picture = grey(join(folder!, `${plan.id}.bin`))
+    const raw = grey(join(folder!, `${plan.id}.bin`))
+    // The words the app's reader read off the plan (benchmark/out/ocr/words) taken out first, as
+    // the app does; WALL_ENDS_WORDS=0 leaves them in.
+    const wordsFile = join(root, 'out', 'ocr', 'words', `${plan.id}.json`)
+    const picture =
+      process.env.WALL_ENDS_WORDS !== '0' && existsSync(wordsFile)
+        ? {
+            ...raw,
+            gray: withoutWords(
+              raw.gray,
+              raw.width,
+              raw.height,
+              JSON.parse(readFileSync(wordsFile, 'utf8')),
+            ),
+          }
+        : raw
     const { gray, width, height } = picture
     const shade = darkThreshold(gray)
     const read = printedWalls(picture, labels[String(plan.id)] ?? [], shade, null)

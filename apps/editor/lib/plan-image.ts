@@ -7,7 +7,7 @@ import {
   printedArea,
   printedPlan,
 } from '@kitchen/quote/plan-labels'
-import { drawnExtent, readPlan } from '@kitchen/quote/plan-read'
+import { drawnExtent, readPlan, withoutWords } from '@kitchen/quote/plan-read'
 import type { TracedWall } from '@kitchen/quote/plan-trace'
 import { printWords } from '@kitchen/quote/print-words'
 import { bridgeGaps, squareJoins } from '@kitchen/quote/room-finder'
@@ -190,6 +190,15 @@ export async function cropToDrawing(picture: Blob): Promise<Blob> {
 }
 
 export type GrayPlan = { gray: Uint8Array; width: number; height: number }
+
+/**
+ * The plan with the words its print was read for taken out, for its walls to be read: names,
+ * areas and watermarks drawn as dark as walls are otherwise read as bits of wall.
+ */
+export function wordless(plan: GrayPlan, words: readonly PlacedText[]): GrayPlan {
+  if (words.length === 0) return plan
+  return { ...plan, gray: withoutWords(plan.gray, plan.width, plan.height, words) }
+}
 
 export async function planGray(picture: Blob): Promise<GrayPlan> {
   const { canvas, context } = await draw(picture, within(TRACED_SIDE))

@@ -14,6 +14,7 @@ import {
   planGray,
   planPrint,
   printedWalls,
+  wordless,
 } from '@/lib/plan-image'
 import type { PlanPrint } from '@/lib/plan-print'
 import { useT } from './lang'
@@ -103,20 +104,22 @@ export function PlanDialog({
     const printed = (print ?? []).filter((label) => label.kind !== 'outside').length
     return printed < 2 ? dimensionScale(words, plan.gray, plan.width, plan.height) : null
   }, [plan, words, print])
+  // The walls are read with the words taken out; the dimension lines above need their words.
+  const clean = useMemo(() => (plan ? wordless(plan, words) : null), [plan, words])
   const asked = useDeferredValue(metersPerPixel ?? dimensions?.metersPerPixel ?? null)
   const askedShade = useDeferredValue(shade)
   const askedPrint = useDeferredValue(print)
   const read = useMemo((): PrintedWalls | null => {
-    if (!plan) return null
-    const printed = askedPrint?.length ? printedWalls(plan, askedPrint, askedShade, asked) : null
+    if (!clean) return null
+    const printed = askedPrint?.length ? printedWalls(clean, askedPrint, askedShade, asked) : null
     if (printed || asked === null) return printed
     return {
       metersPerPixel: asked,
-      walls: pictureWalls(plan, asked, askedShade),
+      walls: pictureWalls(clean, asked, askedShade),
       added: [],
       rooms: [],
     }
-  }, [plan, asked, askedShade, askedPrint])
+  }, [clean, asked, askedShade, askedPrint])
   /** Nothing is built from a reading the answers have already moved on from. */
   const settled =
     asked === (metersPerPixel ?? dimensions?.metersPerPixel ?? null) &&
@@ -135,7 +138,7 @@ export function PlanDialog({
     }
   }
   const finish = async (withWalls: boolean) => {
-    if (!plan || !read || !settled || busy) return
+    if (!clean || !read || !settled || busy) return
     // With no length marked, the longest wall stands for it: its length is what was worked out.
     const longest = read.walls.reduce<TracedWall | null>(
       (best, wall) => (best && size(best) >= size(wall) ? best : wall),
@@ -155,7 +158,7 @@ export function PlanDialog({
     setBusy(true)
     try {
       await onDone({
-        plan,
+        plan: clean,
         metersPerPixel: read.metersPerPixel,
         ...measured,
         shade,

@@ -1,4 +1,5 @@
 import { type LineRun, wallsFromRuns } from './dxf-plan'
+import type { PlacedText } from './plan-dimensions'
 import { darkThreshold, type TracedWall, tracePlan } from './plan-trace'
 
 // Reads the walls of a plan as developers publish them, where the reader of thick dark bars is
@@ -213,6 +214,54 @@ function inFrontOf(line: TracedWall, walls: TracedWall[]): boolean {
     if (Math.min(l1, w1) > Math.max(l0, w0)) spans.push([Math.max(l0, w0), Math.min(l1, w1)])
   }
   return covered(spans) >= (l1 - l0) * 0.8
+}
+
+/**
+ * A picture with the words read off it taken out, before its walls are read: a room's name, its
+ * area, a title or a listing site's watermark is drawn in strokes as dark as the walls, and read
+ * as short walls it cuts rooms up and leaves wall ends nobody can join. In each word's box (a
+ * little larger) what is drawn becomes paper, unless it runs on out of the box, across or down
+ * (a wall or a line the words were set over or beside), or is too thick to be a stroke (a piece of
+ * filled wall the reader took for a word): those stay whole. Boxes too large to be words are left
+ * alone.
+ */
+export function withoutWords(
+  gray: Uint8Array,
+  width: number,
+  height: number,
+  words: readonly PlacedText[],
+): Uint8Array {
+  const clean = gray.slice()
+  const ink = Math.max(darkThreshold(gray), 200)
+  const dark = (x: number, y: number) =>
+    x >= 0 && y >= 0 && x < width && y < height && gray[y * width + x]! <= ink
+  for (const word of words) {
+    if (word.w * word.h > 0.06 || word.h > 0.12 || word.w > 0.6) continue
+    const pad = Math.max(1, Math.round(word.h * height * 0.15))
+    const x0 = Math.max(0, Math.floor(word.x * width) - pad)
+    const x1 = Math.min(width, Math.ceil((word.x + word.w) * width) + pad)
+    const y0 = Math.max(0, Math.floor(word.y * height) - pad)
+    const y1 = Math.min(height, Math.ceil((word.y + word.h) * height) + pad)
+    for (let y = y0; y < y1; y++)
+      for (let x = x0; x < x1; x++) {
+        if (!dark(x, y)) {
+          clean[y * width + x] = 255
+          continue
+        }
+        // Out of the box along its row, or along its column: part of something larger.
+        let [left, right, up, down] = [x, x, y, y]
+        while (dark(left - 1, y)) left--
+        while (dark(right + 1, y)) right++
+        while (dark(x, up - 1)) up--
+        while (dark(x, down + 1)) down++
+        const out = left < x0 || right >= x1 || up < y0 || down >= y1
+        // As thick both ways as a good part of the word is high: a filled piece of wall the reader
+        // took for a word (a short wall by a toilet), not a letter's stroke.
+        const solid = Math.min(right - left, down - up) + 1 >= Math.max(4, word.h * height * 0.3)
+        if (!(out || solid)) clean[y * width + x] = 255
+      }
+  }
+  return clean
 }
 
 /** The area in pixels of the box round everything drawn on a picture: all that is not paper. */

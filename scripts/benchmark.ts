@@ -12,7 +12,7 @@
  * are where the app stands on plans it has never seen, and each stage of the roadmap is held
  * against them.
  */
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import type { AssetInput } from '@pascal-app/core'
 import { autoDesign, drawnRooms } from '../packages/quote/src/auto-design'
@@ -24,7 +24,7 @@ import {
   printedArea,
   printedPlan,
 } from '../packages/quote/src/plan-labels'
-import { drawnExtent, readPlan } from '../packages/quote/src/plan-read'
+import { drawnExtent, readPlan, withoutWords } from '../packages/quote/src/plan-read'
 import { darkThreshold, tracePlan } from '../packages/quote/src/plan-trace'
 import { DEFAULT_PROJECT_OPTIONS, SAMPLE_PRICE_BOOK } from '../packages/quote/src/price-book'
 import { buildQuote } from '../packages/quote/src/quote'
@@ -164,7 +164,14 @@ for (const plan of plans) {
   const raw = readFileSync(join(out, 'gray', `${plan.id}.bin`))
   const width = raw.readUInt16LE(0)
   const height = raw.readUInt16LE(2)
-  const gray = new Uint8Array(raw.buffer, raw.byteOffset + 4, width * height)
+  const picture = new Uint8Array(raw.buffer, raw.byteOffset + 4, width * height)
+  // As the app does once its reader has read the print: the words taken out before the walls are
+  // read (benchmark/out/ocr/words, written by BENCH_OCR=1). BENCH_WORDS=0 leaves them in.
+  const wordsFile = join(out, 'ocr', 'words', `${plan.id}.json`)
+  const gray =
+    process.env.BENCH_WORDS !== '0' && existsSync(wordsFile)
+      ? withoutWords(picture, width, height, JSON.parse(readFileSync(wordsFile, 'utf8')))
+      : picture
   const reader = (by: number) => read(gray, width, height, by)
   const row: Row = {
     ...plan,

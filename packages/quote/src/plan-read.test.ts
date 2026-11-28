@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { onLight, readPlan, thinLines } from './plan-read'
+import { onLight, readPlan, thinLines, withoutWords } from './plan-read'
 import { bridgeGaps, findRooms } from './room-finder'
 
 // A drawing on a sheet 12 by 9 metres at a centimetre to the dot: what a picture of a plan is.
@@ -111,5 +111,48 @@ describe('reading a plan as developers draw them', () => {
     const lines = thinLines(dark, W, H, SCALE)
     expect(lines.along).toEqual([])
     expect(lines.across).toEqual([])
+  })
+})
+
+describe('the words of a plan taken out before its walls are read', () => {
+  /** A word's box as the reader gives it: in parts of the picture's width and height. */
+  const word = (x0: number, y0: number, x1: number, y1: number) => ({
+    text: 'Кухня',
+    x: x0 / SCALE / W,
+    y: y0 / SCALE / H,
+    w: (x1 - x0) / SCALE / W,
+    h: (y1 - y0) / SCALE / H,
+  })
+  /** Letters drawn as bold bars, long enough to be read as bits of wall: a big watermark. */
+  const letters = (gray: Uint8Array, x0: number, y0: number) => {
+    for (let i = 0; i < 4; i++) box(gray, x0 + i * 0.7, y0, x0 + i * 0.7 + 0.08, y0 + 0.6)
+    box(gray, x0, y0 + 0.52, x0 + 2.6, y0 + 0.6)
+  }
+
+  test('a name across the room does not cut it in two; the walls it is set over stay', () => {
+    const gray = sheet()
+    thickRoom(gray)
+    // Bold letters across the room, from the left wall to the right one, as a watermark is laid.
+    box(gray, 2.2, 3.8, 8, 3.88)
+    letters(gray, 3, 3.3)
+    expect(rooms(gray).length).toBeGreaterThan(1)
+    // The reader's box takes in the left wall and the right one: they run on out of it and stay.
+    const clean = withoutWords(gray, W, H, [word(1.9, 3.2, 8.4, 3.95)])
+    const found = rooms(clean)
+    expect(found).toHaveLength(1)
+    expect(found[0]!.area).toBeGreaterThan(22)
+  })
+
+  test('a piece of filled wall the reader took for a word is kept', () => {
+    const gray = sheet()
+    thickRoom(gray)
+    // A partition from the top wall down to 4.5 m, its lower end in a box the reader made.
+    box(gray, 5, 2.2, 5.2, 4.5)
+    const clean = withoutWords(gray, W, H, [word(4.7, 4, 5.5, 4.6)])
+    expect(clean[Math.round(4.3 / SCALE) * W + Math.round(5.1 / SCALE)]).toBe(0)
+    // And the letters of a real word in a box beside it are gone.
+    letters(gray, 3, 5)
+    const lettered = withoutWords(gray, W, H, [word(2.9, 4.9, 5.7, 5.7)])
+    expect(lettered[Math.round(5.3 / SCALE) * W + Math.round(3.04 / SCALE)]).toBe(255)
   })
 })
