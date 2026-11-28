@@ -349,6 +349,48 @@ export const scenarios = {
    * the app's own reader: nothing is intercepted and nothing leaves the page. Nobody measures
    * anything, and the rooms come out named.
    */
+  /**
+   * Walls traced off a picture that close no room: the "户型" panel says so in plain words, looks
+   * again when asked, and the case is reported with what the walls were, never the picture.
+   */
+  async roomless({ page, check }, base) {
+    await newDrawing(page, base)
+    // Three walls of a 7 by 4 metre room and no fourth: nothing is closed.
+    const png = await page.evaluate(async () => {
+      const canvas = document.createElement('canvas')
+      canvas.width = 1000
+      canvas.height = 800
+      const context = canvas.getContext('2d')
+      context.fillStyle = '#fff'
+      context.fillRect(0, 0, 1000, 800)
+      context.fillStyle = '#111'
+      for (const [x0, y0, x1, y1] of [[150, 200, 850, 220], [150, 200, 170, 600], [830, 200, 850, 600]]) context.fillRect(x0, y0, x1 - x0, y1 - y0)
+      const blob = await new Promise((done) => canvas.toBlob(done, 'image/png'))
+      return [...new Uint8Array(await blob.arrayBuffer())]
+    })
+    await housePanel(page)
+    await page.locator('[data-testid=plan-file]').setInputFiles({ name: 'open.png', mimeType: 'image/png', buffer: Buffer.from(png) })
+    await page.waitForSelector('[data-testid=plan-picture]', { timeout: 20_000 })
+    const box = await page.locator('[data-testid=plan-picture]').boundingBox()
+    const at = (x, y) => [box.x + (x / 1000) * box.width, box.y + (y / 800) * box.height]
+    await page.mouse.click(...at(150, 640))
+    await page.mouse.click(...at(850, 640))
+    await page.locator('[data-testid=plan-length]').fill('7000')
+    await page.waitForFunction(() => /\d/.test(document.querySelector('[data-testid=plan-found]')?.textContent ?? ''), null, { timeout: 20_000 })
+    await page.locator('button', { hasText: '生成墙' }).click()
+    const notice = page.locator('[data-testid=no-rooms]')
+    await notice.waitFor({ timeout: 20_000 }).catch(() => {})
+    check('walls that close no room: the panel says so plainly, with a way to look again', (await notice.count()) === 1 && (await notice.innerText()).includes('没有找到房间') && (await notice.locator('[data-testid=rooms-retry]').count()) === 1, await notice.innerText().catch(() => ''))
+    await page.screenshot({ path: join(OUT, 'roomless.png') })
+    await notice.locator('[data-testid=rooms-retry]').click()
+    await sleep(1500)
+    check('looked for again, still none: it still says so', (await notice.count()) === 1)
+    await sleep(1500)
+    await page.goto(`${base}/admin`, { waitUntil: 'networkidle' })
+    const report = (await page.locator('body').innerText()).match(/No rooms after walls[^\n]*/)?.[0] ?? ''
+    check('and the case is reported with what the walls were, not the picture', report.includes('"from":"picture"') && report.includes('"walls":3') && report.includes('"type":"image/png"') && !/data:|base64/.test(report), report)
+  },
+
   async ocr({ page, check }, base) {
     const id = await newDrawing(page, base)
     let asked = 0

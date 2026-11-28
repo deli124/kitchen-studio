@@ -4,9 +4,13 @@ import { type CadProblem, cadPlan } from '@kitchen/quote/dxf-plan'
 import {
   type AnyNode,
   type AnyNodeId,
+  applyStructureReconciliation,
   DoorNode,
   emitter,
   GuideNode,
+  generateId,
+  pauseSceneHistory,
+  resumeSceneHistory,
   runAsSingleSceneHistoryStep,
   useScene,
   WallNode,
@@ -26,7 +30,7 @@ import { Eye, EyeOff, FileUp, ImageUp, Ruler, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { activateBuildTool } from '@/lib/build-palette'
-import { reportStep } from '@/lib/diag-client'
+import { reportError, reportStep } from '@/lib/diag-client'
 import {
   type PrintedRoom,
   placedPlan,
@@ -35,6 +39,7 @@ import {
   roomUses,
   tracedNodes,
 } from '@/lib/plan-image'
+import { planLevel } from '@/lib/plan-level'
 import { isPdf, type PdfProblem } from '@/lib/plan-pdf'
 import { useSupplierCatalog } from '../market/supplier-catalog'
 import { SurfacePicker } from '../market/supplier-surfaces'
@@ -47,9 +52,41 @@ import { StylePicker } from './style-picker'
 const BUTTON =
   'flex min-h-9 items-center justify-center gap-2 rounded-lg border border-border px-3 text-sm transition-colors hover:bg-accent disabled:opacity-40'
 
+/** The level the panel works on: always one of this scene's, and the viewer is put right if not. */
+function usePlanLevel(): string | null {
+  const selected = useViewer((s) => s.selection.levelId)
+  const levelId = useScene((s) => planLevel(s.nodes, selected))
+  useEffect(() => {
+    if (!levelId || levelId === selected) return
+    const level = useScene.getState().nodes[levelId as AnyNodeId]
+    useViewer.getState().setSelection({
+      buildingId: level?.parentId ?? null,
+      levelId,
+      selectedIds: [],
+      zoneId: null,
+    } as never)
+  }, [levelId, selected])
+  return levelId
+}
+
+const roomsOn = (levelId: string) =>
+  Object.values(useScene.getState().nodes).filter(
+    (n) => n.type === 'zone' && n.parentId === levelId,
+  ).length
+
+/** Looks for the rooms between the level's walls once more, as if every wall had just been drawn. */
+function findRoomsAgain(levelId: string) {
+  pauseSceneHistory(useScene)
+  try {
+    applyStructureReconciliation(useScene as never, { levelIds: [levelId], mintId: generateId })
+  } finally {
+    resumeSceneHistory(useScene)
+  }
+}
+
 export function HousePanel() {
   const { t } = useT()
-  const levelId = useViewer((s) => s.selection.levelId)
+  const levelId = usePlanLevel()
   const guide = useScene((s) =>
     Object.values(s.nodes).find(
       (n): n is GuideNode => n.type === 'guide' && n.parentId === levelId,
@@ -80,6 +117,11 @@ export function HousePanel() {
   const furnished = useScene((s) =>
     Object.values(s.nodes).some((n) => n.type === 'cabinet' || n.type === 'item'),
   )
+  const rooms = useScene(
+    (s) => Object.values(s.nodes).filter((n) => n.type === 'zone' && n.parentId === levelId).length,
+  )
+  /** Walls were just put up and no room came of them, even when looked for a second time. */
+  const [roomless, setRoomless] = useState(false)
 
   const again = async () => {
     if (!guide) return
@@ -101,8 +143,8 @@ export function HousePanel() {
     walls: ReturnType<typeof planNodes>['walls'],
     openings: ReturnType<typeof planNodes>['openings'],
     printed: Pick<PrintedRoom, 'use' | 'at'>[] = [],
-  ) => {
-    if (!levelId || walls.length === 0) return
+  ): number | null => {
+    if (!levelId || walls.length === 0) return null
     const scene = useScene.getState()
     scene.createNodes(
       walls.map((wall) => ({
@@ -116,8 +158,18 @@ export function HousePanel() {
         parentId: opening.wallId as AnyNodeId,
       })),
     )
-    // Rooms found between the walls come with English names. One the plan's print names is
-    // called what it is, which is also what it is then furnished as.
+    // The rooms come as the walls go in. Where none did, they are looked for once more before
+    // anybody is told.
+    if (roomsOn(levelId) === 0) findRoomsAgain(levelId)
+    nameRooms(printed)
+    return roomsOn(levelId)
+  }
+  /**
+   * Rooms found between the walls come with English names. One the plan's print names is called
+   * what it is, which is also what it is then furnished as.
+   */
+  const nameRooms = (printed: Pick<PrintedRoom, 'use' | 'at'>[] = []) => {
+    const scene = useScene.getState()
     const found = Object.values(useScene.getState().nodes).filter(
       (zone): zone is ZoneNode => zone.type === 'zone' && /^Room \d+$/.test(zone.name ?? ''),
     )
@@ -127,6 +179,25 @@ export function HousePanel() {
       const name = use ? t(`room_${use}`) : `${t('h_room')} ${zone.name.slice(5)}`
       scene.updateNode(zone.id as AnyNodeId, { name })
     }
+  }
+  /**
+   * Walls stand and no room came of them: said plainly, with a way to look again, and what the
+   * walls were made of is reported (counts and sizes, never the picture).
+   */
+  const noRooms = (
+    from: 'picture' | 'cad',
+    made: number | null,
+    about: Record<string, unknown>,
+  ) => {
+    setRoomless(made === 0)
+    if (made === 0)
+      reportError('error', `No rooms after walls ${JSON.stringify({ from, ...about })}`)
+  }
+  const retryRooms = () => {
+    if (!levelId) return
+    findRoomsAgain(levelId)
+    nameRooms()
+    setRoomless(roomsOn(levelId) === 0)
   }
   /** A plan drawn in a CAD program: its walls, doors and windows stand at once, at their real size. */
   const importCad = async (picked: File) => {
@@ -142,7 +213,8 @@ export function HousePanel() {
       ([x, y]) => [round(x - plan.width / 2), round(y - plan.height / 2)],
       level?.height ?? 2.7,
     )
-    runAsSingleSceneHistoryStep(useScene, () => raise(walls, openings))
+    const made = runAsSingleSceneHistoryStep(useScene, () => raise(walls, openings))
+    noRooms('cad', made, { walls: walls.length, openings: openings.length })
     setCad({ slanted: plan.slanted })
     reportStep('plan')
     look(plan.width, plan.height)
@@ -160,7 +232,7 @@ export function HousePanel() {
       ? answer.rooms.map((room) => ({ use: room.use, at: traced.onFloor(room.at) }))
       : []
     const scene = useScene.getState()
-    runAsSingleSceneHistoryStep(useScene, () => {
+    const made = runAsSingleSceneHistoryStep(useScene, () => {
       // Read again, the walls of the last reading give way to the new ones instead of standing
       // under them; the rooms follow their walls. One step back brings them all back.
       if (guide && walls.length > 0) {
@@ -181,7 +253,16 @@ export function HousePanel() {
         // A stray drag must not move the picture away from the walls traced from it.
         useEditor.getState().setGuideLocked(made.id, true)
       }
-      raise(walls, openings, printed)
+      return raise(walls, openings, printed)
+    })
+    noRooms('picture', made, {
+      walls: walls.length,
+      openings: openings.length,
+      printed: printed.length,
+      again: !!guide,
+      type: source.blob.type,
+      size: [answer.plan.width, answer.plan.height],
+      metersPerPixel: Math.round(answer.metersPerPixel * 1e5) / 1e5,
     })
     setSource(null)
     look(answer.plan.width * answer.metersPerPixel, answer.plan.height * answer.metersPerPixel)
@@ -296,6 +377,18 @@ export function HousePanel() {
   )
   return (
     <div className="flex h-full flex-col gap-5 overflow-y-auto p-3 text-sm" ref={panel}>
+      {roomless && walled && rooms === 0 && (
+        <div
+          className="flex flex-col gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3"
+          data-testid="no-rooms"
+          role="alert"
+        >
+          <p>{t('h_noRooms')}</p>
+          <button className={BUTTON} data-testid="rooms-retry" onClick={retryRooms} type="button">
+            {t('h_roomsRetry')}
+          </button>
+        </div>
+      )}
       {!walled && fromPlan}
       {next && <AutoDesign next />}
       <SurfacePicker products={supplied} />
@@ -383,7 +476,7 @@ function Backdrop({ guide }: { guide: GuideNode }) {
 
 function Rooms() {
   const { t } = useT()
-  const levelId = useViewer((s) => s.selection.levelId)
+  const levelId = usePlanLevel()
   const rooms = useScene(
     useShallow((s) =>
       Object.values(s.nodes).filter(

@@ -3283,6 +3283,13 @@ const ROWS = {
     '你好！客户 {c} 同意了「{p}」（门店「{h}」）的价格 {m}。详情：{u}',
     'Hello! The customer {c} has agreed to {m} for "{p}" (shop "{h}"). Details: {u}',
   ],
+  h_noRooms: [
+    'Стены построены, но комнаты между ними не найдены. Скорее всего, где-то стены не сомкнулись. Нажмите «Искать снова»; если не поможет, замкните стены на плане 2D.',
+    'Қабырғалар салынды, бірақ олардың арасынан бөлме табылмады. Бір жерде қабырғалар тұйықталмаған болуы мүмкін. «Қайта іздеу» түймесін басыңыз; көмектеспесе, 2D жоспарда қабырғаларды тұйықтаңыз.',
+    '墙已经生成，但没有找到房间，多半是哪里的墙没有接上。点“重新找房间”；还不行就在 2D 里把墙接上。',
+    'The walls are up, but no room was found between them; most likely somewhere they do not meet. Press "Look again"; if that does not help, close the walls in 2D.',
+  ],
+  h_roomsRetry: ['Искать снова', 'Қайта іздеу', '重新找房间', 'Look again'],
 } satisfies Record<string, Row>
 
 export type MessageKey = keyof typeof ROWS
