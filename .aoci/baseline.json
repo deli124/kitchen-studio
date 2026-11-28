@@ -1,7 +1,7 @@
 {
   "version": 1,
   "created_at": "2026-11-26T01:53:58Z",
-  "updated_at": "2026-11-28T18:49:48Z",
+  "updated_at": "2026-11-28T18:53:06Z",
   "files": {
     ".claude/settings.json": {
       "role": "index",
@@ -119,9 +119,9 @@
     },
     "HANDOFF.md": {
       "role": "index",
-      "sha256": "3336686084f198587bfe050f59a88f32ef18071fcf4c1e0d18492f65400d1d49",
-      "size": 118831,
-      "normalized_sha256": "3336686084f198587bfe050f59a88f32ef18071fcf4c1e0d18492f65400d1d49"
+      "sha256": "53530cd2124fab38d114e4354f0f644ec88343dad730a704bc32fc862b75117c",
+      "size": 119161,
+      "normalized_sha256": "53530cd2124fab38d114e4354f0f644ec88343dad730a704bc32fc862b75117c"
     },
     "LICENSE": {
       "role": "index",
@@ -173,9 +173,9 @@
     },
     "aoci.code.txt": {
       "role": "index",
-      "sha256": "abc05b13f4d2531b1a9f1393cf00d4fc825eddb202e3399bb9f10b7fc966ce50",
+      "sha256": "ee3caac95e3825b5553ca567f8b73e6ae5e3e7b09ad35e6a5265eee20d23776c",
       "size": 178074,
-      "normalized_sha256": "abc05b13f4d2531b1a9f1393cf00d4fc825eddb202e3399bb9f10b7fc966ce50"
+      "normalized_sha256": "ee3caac95e3825b5553ca567f8b73e6ae5e3e7b09ad35e6a5265eee20d23776c"
     },
     "aoci.meta.txt": {
       "role": "index",
@@ -2203,9 +2203,9 @@
     },
     "e2e/scenarios.mjs": {
       "role": "index",
-      "sha256": "7c889b7ca3b304b3384a389db1cfd7ce1d5f9bbf20c384c009c27167c3b63106",
-      "size": 192044,
-      "normalized_sha256": "7c889b7ca3b304b3384a389db1cfd7ce1d5f9bbf20c384c009c27167c3b63106"
+      "sha256": "ecde2494b9e8e56eac600f8c99e4e5df02fe01b0aea68a4c230548d341e226ba",
+      "size": 193131,
+      "normalized_sha256": "ecde2494b9e8e56eac600f8c99e4e5df02fe01b0aea68a4c230548d341e226ba"
     },
     "gemini-extension.json": {
       "role": "index",
