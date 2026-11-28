@@ -14,9 +14,9 @@ COOHOM-PARITY.md[SW7S]: F:Coohom 功能的完整对标表和补齐计划：按�
 COOHOM-STUDY.md[SU6M]: F:Coohom 登录后界面的交互走查笔记：整体结构、放家具和选中替换等关键交互、提示方式、渲染和 AI 布局入口、归纳出的原则、对照我们的差距和优先级（带完成状态）、没看过的部分 | R:code:HANDOFF.md,code:AGENTS.md,code:COOHOM-PARITY.md | A:- | S:只学做法，不抄它的界面、图标、文案、素材，不放它的截图；做交互或界面任务前先读第 9、10 节；第 11 节列的部分没看过，不能当看过的引用
 DECISIONS.md[SG5T]: F:上游 Pascal 的既定决策：愿景与原则、交给模型自行决定的事、带编号的工程规则 | R:code:AGENTS.md | A:- | S:-
 Dockerfile[OV4T]: F:两段式构建上游 Pascal 编辑器镜像：bun 构建并裁出便携运行时，在 node 镜像里以非 root 运行，数据在 /data | R:code:.dockerignore | A:PORT,PASCAL_DATA_DIR,/api/health | S:本项目上线不用它，用 deploy/build.sh 打包
-HANDOFF.md[SG7L]: F:交接记录：现在的状态（天花板装修和现代款素材；窗帘不穿柜子；照着户型图画的五个问题；推广前收尾三项；推广前两天的五项）和各轮做了什么、改过的上游文件、AOCI 维护、没验证的事、已知的坑 | R:code:ROADMAP.md,code:README-KITCHEN.md,code:AGENTS.md,code:COOHOM-STUDY.md,code:COOHOM-PARITY.md,code:scripts/aoci-call.mjs | A:- | S:绝不 push 到 origin（别人的公开仓库）；部署和 SSH 由用户做，只给命令；全程简体中文；API 密钥由用户自己建、自己写进服务器；同步上游前先看改过的上游文件表；以前建的门店带旧到期日，要管理员逐家取消
+HANDOFF.md[SG7L]: F:交接记录：现在的状态（落地页改版；天花板装修和现代款素材；窗帘不穿柜子；照着户型图画的五个问题；推广前收尾三项；推广前两天的五项）和各轮做了什么、改过的上游文件、AOCI 维护、没验证的事、已知的坑 | R:code:ROADMAP.md,code:README-KITCHEN.md,code:AGENTS.md,code:COOHOM-STUDY.md,code:COOHOM-PARITY.md,code:scripts/aoci-call.mjs | A:- | S:绝不 push 到 origin（别人的公开仓库）；部署和 SSH 由用户做，只给命令；全程简体中文；API 密钥由用户自己建、自己写进服务器；同步上游前先看改过的上游文件表；以前建的门店带旧到期日，要管理员逐家取消
 LICENSE[SG2T]: F:上游 Pascal 的 MIT 许可全文 | R:code:THIRD_PARTY_NOTICES.md | A:- | S:-
-README-KITCHEN.md[SB7L]: F:产品说明：运行上线、账号、落地页、入驻方、编辑器（户型页签、天花板饰面和跌级灯槽）、照户型图画、导入 CAD、自动设计、现代款家具、100 种材质、报价、图纸、全景、发布 | R:code:HANDOFF.md,code:deploy/push.sh,code:scripts/verify.sh | A:- | S:-
+README-KITCHEN.md[SB7L]: F:产品说明：运行上线、账号、落地页（配色和版式）、入驻方、编辑器（户型页签、天花板饰面和跌级灯槽）、照户型图画、导入 CAD、自动设计、现代款家具、100 种材质、报价、图纸、全景、发布 | R:code:HANDOFF.md,code:deploy/push.sh,code:scripts/verify.sh | A:- | S:-
 README.md[SG3M]: F:上游 Pascal Editor 的说明：接入 AI 助手（MCP）、本地运行、自托管、已发布的包、从源码开发 | R:code:SETUP.md | A:- | S:-
 ROADMAP.md[SW8S]: F:自动化路线图：目标（Snaptrude 式的自动化，用“自动化率”衡量）、已有的环节、六个阶段和各自可量的验收标准、基线与每一步的实测数字、剩下的失败原因、时间与风险 | R:code:HANDOFF.md,code:benchmark/BASELINE.md,code:scripts/benchmark.sh,code:benchmark/labels.json | A:- | S:今后做什么按这里的顺序；每个阶段达到验收数字才进下一个，做完一项在这里写实测数；参数只按开发半（下标偶数）调，开发半不涨或验收半下降就撤回；进度以逐房间检验为准：2026-11-27 字改由用户浏览器里免费读出（BENCH_OCR）后，112 个房间里 79% 单独找对（开发半 78%，验收半 79%）、74% 已布置，21 套里 4 套全对；松口径的整套全自动反而从 54% 降到 50%；2026-11-28 空心墙只算一道后拿答案当字输入 79%；付费视觉模型只作后备
 SECURITY.md[SS2T]: F:上游的漏洞报告渠道、支持版本与受理范围 | R:- | A:- | S:-
@@ -463,7 +463,7 @@ demo-drawing.mjs[TB4T]: F:演示用的那张 CAD 户型图：四个房间，墙�
 demo.mjs[XU7M]: F:生成演示：浏览器把整条流程走一遍（从首页“照着户型图画”导入 CAD、自动设计、报价预算、图纸、效果图、漫游、视频、客户手机），截图并录屏，拼成一个演示页 | R:code:e2e/demo-drawing.mjs,code:e2e/lib.mjs,code:scripts/demo.sh | A:- | S:前半段录屏，后半段等渲染所以只截图；每一步都自查（房间都布置了、用途分得出客厅卧室、总价合理），不合格就停，不产出不合格的演示；界面按中文文字找按钮，换语言要改选择器；产物在 demo/out，不进 Git
 lib.mjs[TQ6M]: F:浏览器场景测试的公共部分：带真显卡的浏览器、断言记录、新建户型厨房或空项目、打开户型页和报价栏；开账号服务上的管理员会话、各自窗口的人、登录（落到改密码页就换成自己的）和凭邀请加入 | R:code:e2e/run.mjs,code:e2e/scenarios.mjs,code:scripts/e2e.sh | A:launch,session,newHome,quotePanel,accounts,signIn | S:必须用有界面的 Chrome（无头时 WebGPU 是黑的）；E2E_TRACE=1 时每项检查打印离场景开始的秒数；开发服务发 restart 是它坏了，重启它；开账号的场景要 E2E_ACCOUNTS 和 E2E_ADMIN_LINK（e2e.sh 给），管理员一次性链接只用一次，会话缓存在进程里；signIn 返回此后有效的密码和是否改过
 run.mjs[TQ6T]: F:对一个运行中的应用跑浏览器场景，可只跑指定的或加上慢的；只在点名时跑的（shots）默认不跑 | R:code:e2e/lib.mjs,code:e2e/scenarios.mjs,code:scripts/e2e.sh | A:- | S:失败的截图放在 e2e/out
-scenarios.mjs[TQ7L]: F:浏览器场景：厨房报价、家具、水电、手机方案、CAD、户型图片、双线墙独栋无墙头标记、手机截屏独栋自动出墙、两种模式下的户型页签、墙不围合时的提示、墙没接好不自动设计、读字、自动设计、风格、预算、施工图、天花板和跌级、饰面、模型、视频、BIM、效果图、漫游、采购单、价格 Excel、落地页、三条线、落地页截图 | R:code:e2e/lib.mjs,code:e2e/run.mjs,code:scripts/verify.sh | A:scenarios,SLOW,MANUAL | S:场景各自建项目；still、tour 要 --slow；shots 只点名跑；landing 和三条线跑在开账号的服务上；priceExcel 在 finally 里 PUT 回原价格表；supplierLine 店主先离开再等确认；houseTab 在 finally 删 ks-all-tools；户型面板开着再点页签会收起；自动布置的沙发是 ks-sofa-m-2
+scenarios.mjs[TQ7L]: F:浏览器场景：厨房报价、家具、水电、手机方案、CAD、户型图片、双线墙独栋无墙头标记、手机截屏独栋自动出墙、两种模式下的户型页签、墙不围合时的提示、墙没接好不自动设计、读字、自动设计、风格、预算、施工图、天花板和跌级、饰面、模型、视频、BIM、效果图、漫游、采购单、价格 Excel、落地页、三条线、落地页截图和整页图 | R:code:e2e/lib.mjs,code:e2e/run.mjs,code:scripts/verify.sh | A:scenarios,SLOW,MANUAL | S:场景各自建项目；still、tour 要 --slow；shots、landingPages 只点名跑；landing 和三条线跑在开账号的服务上；priceExcel 在 finally 里 PUT 回原价格表；supplierLine 店主先离开再等确认；houseTab 在 finally 删 ks-all-tools；户型面板开着再点页签会收起；自动布置的沙发是 ks-sofa-m-2
 
 ===/<repository>/gpu-server/===
 requirements.txt[FV2T]: F:可选 GPU 服务器的 Python 依赖 | R:code:gpu-server/server.py | A:- | S:转三维还需从源码另装 TRELLIS.2
@@ -618,10 +618,11 @@ route.ts[EI6T]: F:平台管理员处理试用申请：列出申请；开店并�
 route.ts[EB5T]: F:落地页的申请试用表单提交，不用登录，存进申请列表等管理员处理 | R:code:apps/editor/lib/trials.ts,code:apps/editor/lib/account-http.ts | A:POST /api/trial | S:同源校验、4 KB 上限、每地址每小时 5 次；隐藏字段 website 有值当机器人，回成功但不保存
 
 ===/<repository>/apps/editor/app/welcome/===
-page.tsx[EU6S]: F:公开落地页：一句话介绍、门店和设计师免费使用什么、四张产品截图、门店设计师与供应商施工队三个入口、申请开通表单、协议链接、语言切换、title 和分享图 | R:code:apps/editor/proxy.ts,code:apps/editor/components/landing/trial-form.tsx,code:apps/editor/lib/trials.ts | A:/welcome | S:开账号时未登录访问 / 由 proxy 内部转到这里，地址不变；只写免费的是设计、报价、发方案、采购单，不写永久或所有功能，也不写试用天数；配了 KS_WHATSAPP 才有 WhatsApp 按钮；截图在 public/landing，由 e2e 的 shots 场景生成
+landing.css[EU5L]: F:落地页的样式：深蓝到石墨的底和淡光晕、香槟金强调色、大标题首屏、满宽产品图、关键数字、左右交替的截图、毛玻璃入口卡和申请表、手机排版、轻淡入 | R:code:apps/editor/app/welcome/page.tsx,code:apps/editor/components/landing/trial-form.tsx | A:- | S:香槟金只用在主按钮、关键数字和细线；容器左右内边距在 lp-wrap 上，区块只能设上下内边距，写成 padding 简写会让手机上贴边；动画只在 prefers-reduced-motion: no-preference 下有
+page.tsx[EU6M]: F:公开落地页：一句话介绍、门店和设计师免费使用什么、满宽产品图、三个关键数字、一屏一张的四张截图、门店/设计师/供应商和施工队三个入口、申请开通表单、协议链接、语言切换、title 和分享图 | R:code:apps/editor/app/welcome/landing.css,code:apps/editor/proxy.ts,code:apps/editor/components/landing/trial-form.tsx,code:apps/editor/lib/trials.ts | A:/welcome | S:开账号时未登录访问 / 由 proxy 内部转到这里，地址不变；只写免费的是设计、报价、发方案、采购单，不写永久或所有功能，也不写试用天数；配了 KS_WHATSAPP 才有 WhatsApp 按钮；截图在 public/landing，由 e2e 的 shots 场景生成；设计师入口带 ?kind=designer
 
 ===/<repository>/apps/editor/components/landing/===
-trial-form.tsx[AU4S]: F:落地页的申请试用表单：门店或独立设计师、名称、联系人、电话或 WhatsApp、城市，提交前查电话至少 7 位数字 | R:code:apps/editor/app/api/trial/route.ts,code:apps/editor/app/welcome/page.tsx | A:TrialForm | S:-
+trial-form.tsx[AU4S]: F:落地页的申请试用表单：门店或独立设计师、名称、联系人、电话或 WhatsApp、城市，提交前查电话至少 7 位数字 | R:code:apps/editor/app/api/trial/route.ts,code:apps/editor/app/welcome/page.tsx | A:TrialForm | S:网址带 ?kind=designer 时打开就选好独立设计师；提交按钮用落地页的主按钮样式 lp-btn-main
 
 ===/<repository>/apps/editor/app/partner/job/[deal]/===
 page.tsx[EB6T]: F:施工队谈定后的这一单：从那家门店的库里读项目场景和施工设置，交给只读的图纸和工程量页 | R:code:apps/editor/components/market/crew-job.tsx,code:apps/editor/lib/market.ts,code:apps/editor/lib/scene-store-server.ts,code:apps/editor/lib/kitchen-store.ts | A:/partner/job/[deal] | S:只有这一单的施工队、只有谈定且记了 job 才 200，否则 404；门店被删、暂停或项目没了显示不可用；只把场景、施工设置和店名给页面，不读价格表

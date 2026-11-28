@@ -1,7 +1,6 @@
 'use client'
 
-import { useState } from 'react'
-import { PRIMARY_PILL } from '@/components/app-shell'
+import { useEffect, useState } from 'react'
 import { useT } from '../kitchen/lang'
 import { FIELD } from '../market/join-form'
 
@@ -30,10 +29,15 @@ export function TrialForm() {
     'idle',
   )
   const set = (patch: Partial<Value>) => setValue((v) => ({ ...v, ...patch }))
+  // The designers' door on the page links here with ?kind=designer.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('kind') === 'designer')
+      setValue((v) => ({ ...v, kind: 'designer' }))
+  }, [])
   if (state === 'sent')
     return (
       <p
-        className="rounded-xl bg-emerald-400/10 p-4 text-sm"
+        className="rounded-xl border border-white/10 bg-white/5 p-4 text-sm"
         data-testid="trial-sent"
         role="status"
       >
@@ -91,7 +95,7 @@ export function TrialForm() {
         <legend className="mb-1.5 text-muted-foreground text-xs">{t('l_kind')}</legend>
         {(['shop', 'designer'] as const).map((kind) => (
           <label
-            className="cursor-pointer rounded-lg border border-border px-3 py-2 text-center text-sm transition-colors hover:bg-accent has-[:checked]:border-primary has-[:checked]:bg-primary/15"
+            className="cursor-pointer rounded-lg border border-white/15 px-3 py-2 text-center text-sm transition-colors hover:bg-white/5 has-[:checked]:border-[#d9c08d] has-[:checked]:bg-[#d9c08d]/10"
             key={kind}
           >
             <input
@@ -128,7 +132,7 @@ export function TrialForm() {
         </p>
       )}
       <button
-        className={`${PRIMARY_PILL} h-11 text-base`}
+        className="lp-btn lp-btn-main w-full disabled:opacity-50"
         disabled={state === 'busy'}
         type="submit"
       >

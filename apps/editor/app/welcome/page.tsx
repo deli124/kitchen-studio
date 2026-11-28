@@ -1,19 +1,21 @@
 import type { Metadata } from 'next'
 import { headers } from 'next/headers'
 import Link from 'next/link'
-import { AppShell, PascalMark, PRIMARY_PILL, SECONDARY_PILL } from '@/components/app-shell'
+import { AppShell, PascalMark } from '@/components/app-shell'
 import { LangPicker } from '@/components/kitchen/lang'
 import { TrialForm } from '@/components/landing/trial-form'
 import { serverT } from '@/lib/kitchen-server-lang'
 import { resolvePublicUrl } from '@/lib/public-url'
 import { whatsappOf } from '@/lib/trials'
+import './landing.css'
 
 export const dynamic = 'force-dynamic'
 
-/** The pictures are screenshots of the product itself, made by `e2e` on a sample project. */
-const SHOTS = [
+/** The pictures are screenshots of the product itself, made by `e2e` (`shots`) on a sample project. */
+const HERO = { src: '/landing/editor.jpg', caption: 'l_shotEditor', w: 1440, h: 860 } as const
+const FEATURES = [
   { src: '/landing/plan.jpg', caption: 'l_shotPlan', w: 1440, h: 860 },
-  { src: '/landing/editor.jpg', caption: 'l_shotEditor', w: 1440, h: 860 },
+  { src: '/landing/ceiling.jpg', caption: 'l_shotCeiling', w: 1440, h: 860 },
   { src: '/landing/proposal.jpg', caption: 'l_shotProposal', w: 1440, h: 860 },
   { src: '/landing/purchase.jpg', caption: 'l_shotPurchase', w: 1440, h: 860 },
 ] as const
@@ -37,128 +39,168 @@ export async function generateMetadata(): Promise<Metadata> {
   }
 }
 
-/** The public page: what this is, who it is for, and where each of them starts. */
+/**
+ * The public page: what this is, who it is for, and where each of them starts. One thing a screen:
+ * the promise and the product, three numbers, four things it does, three doors, the form.
+ */
 export default async function WelcomePage() {
   const { t } = await serverT()
   const whatsapp = whatsappOf(process.env.KS_WHATSAPP ?? '')
   const ask = whatsapp ? `${whatsapp}?text=${encodeURIComponent(t('l_waText'))}` : null
   const doors = [
-    { id: 'shop', title: 'l_doorShop', text: 'l_doorShopText', href: '#trial', cta: 'l_cta' },
     {
-      id: 'supplier',
-      title: 'l_doorSupplier',
-      text: 'l_doorSupplierText',
-      href: '/partners?kind=supplier',
-      cta: 'm_join',
+      id: 'shop',
+      title: 'l_doorShop',
+      text: 'l_doorShopText',
+      links: [{ href: '#trial', label: 'l_cta', main: true }],
     },
     {
-      id: 'crew',
-      title: 'l_doorCrew',
-      text: 'l_doorCrewText',
-      href: '/partners?kind=crew',
-      cta: 'm_join',
+      id: 'designer',
+      title: 'l_doorDesigner',
+      text: 'l_doorDesignerText',
+      links: [{ href: '?kind=designer#trial', label: 'l_doorDesignerCta', main: false }],
     },
+    {
+      id: 'partners',
+      title: 'l_doorPartners',
+      text: 'l_doorPartnersText',
+      links: [
+        { href: '/partners?kind=supplier', label: 'l_doorSupplier', main: false },
+        { href: '/partners?kind=crew', label: 'l_doorCrew', main: false },
+      ],
+    },
+  ] as const
+  const stats = [
+    { value: '0 ₸', label: 'l_statFree' },
+    { value: '4', label: 'l_statLangs' },
+    { value: '100+', label: 'l_statLibrary' },
   ] as const
   return (
     <AppShell className="overflow-x-hidden">
-      <header className="border-border/50 border-b">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
-          <span className="inline-flex items-center gap-2 font-semibold text-base">
+      <div className="lp">
+        <header className="lp-wrap lp-top">
+          <span className="lp-brand">
             <PascalMark />
             Kitchen Studio
           </span>
-          <div className="flex items-center gap-2">
+          <div className="lp-top-actions">
             <LangPicker />
-            <Link className={SECONDARY_PILL} data-testid="landing-signin" href="/login">
+            <Link
+              className="lp-btn lp-btn-ghost lp-btn-small"
+              data-testid="landing-signin"
+              href="/login"
+            >
               {t('signInTitle')}
             </Link>
           </div>
-        </div>
-      </header>
+        </header>
 
-      <main className="mx-auto flex max-w-6xl flex-col gap-16 px-4 py-10 sm:px-6 sm:py-16">
-        <section className="flex max-w-3xl flex-col gap-5" data-testid="landing-hero">
-          <h1 className="font-semibold text-3xl leading-tight sm:text-4xl">{t('l_headline')}</h1>
-          <p className="text-lg text-muted-foreground">{t('l_lead')}</p>
-          <p className="font-medium text-emerald-300" data-testid="landing-free">
-            {t('l_free')}
-          </p>
-          <div className="flex flex-wrap gap-3">
-            <a className={`${PRIMARY_PILL} h-11 px-5 text-base`} href="#trial">
-              {t('l_cta')}
-            </a>
-            {ask && (
-              <a
-                className={`${SECONDARY_PILL} h-11 px-5 text-base`}
-                data-testid="landing-whatsapp"
-                href={ask}
-                rel="noreferrer"
-                target="_blank"
-              >
-                {t('l_whatsapp')}
+        <main>
+          <section className="lp-wrap lp-hero" data-testid="landing-hero">
+            <h1 className="lp-rise">{t('l_headline')}</h1>
+            <p className="lp-lead lp-rise lp-rise-2">{t('l_lead')}</p>
+            <p className="lp-free lp-rise lp-rise-3" data-testid="landing-free">
+              {t('l_free')}
+            </p>
+            <div className="lp-actions lp-rise lp-rise-4">
+              <a className="lp-btn lp-btn-main" href="#trial">
+                {t('l_cta')}
               </a>
-            )}
-          </div>
-        </section>
-
-        <section aria-label={t('l_shotsTitle')} className="grid gap-6 sm:grid-cols-2">
-          {SHOTS.map((shot) => (
-            <figure className="flex flex-col gap-2" key={shot.src}>
-              <img
-                alt={t(shot.caption)}
-                className="w-full rounded-xl border border-border/60 bg-background"
-                height={shot.h}
-                loading="lazy"
-                src={shot.src}
-                width={shot.w}
-              />
-              <figcaption className="text-muted-foreground text-sm">{t(shot.caption)}</figcaption>
-            </figure>
-          ))}
-        </section>
-
-        <section className="flex flex-col gap-5">
-          <h2 className="font-semibold text-2xl">{t('l_doorsTitle')}</h2>
-          <ul className="grid gap-4 md:grid-cols-3">
-            {doors.map((door) => (
-              <li
-                className="flex flex-col gap-3 rounded-2xl border border-border/60 bg-background p-5"
-                data-door={door.id}
-                key={door.id}
-              >
-                <h3 className="font-semibold text-lg">{t(door.title)}</h3>
-                <p className="flex-1 text-muted-foreground text-sm">{t(door.text)}</p>
-                <a className={door.id === 'shop' ? PRIMARY_PILL : SECONDARY_PILL} href={door.href}>
-                  {t(door.cta)}
+              {ask && (
+                <a
+                  className="lp-btn lp-btn-ghost"
+                  data-testid="landing-whatsapp"
+                  href={ask}
+                  rel="noreferrer"
+                  target="_blank"
+                >
+                  {t('l_whatsapp')}
                 </a>
-              </li>
+              )}
+            </div>
+            <figure className="lp-shot-wide lp-rise lp-rise-4">
+              <img
+                alt={t(HERO.caption)}
+                className="lp-frame"
+                fetchPriority="high"
+                height={HERO.h}
+                src={HERO.src}
+                width={HERO.w}
+              />
+              <figcaption>{t(HERO.caption)}</figcaption>
+            </figure>
+          </section>
+
+          <section aria-label={t('l_shotsTitle')} className="lp-wrap">
+            <dl className="lp-stats lp-reveal">
+              {stats.map((stat) => (
+                <div className="lp-stat" key={stat.label}>
+                  <dt className="sr-only">{t(stat.label)}</dt>
+                  <dd className="m-0">
+                    <strong>{stat.value}</strong>
+                    <span>{t(stat.label)}</span>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            {FEATURES.map((shot, index) => (
+              <figure className="lp-feature lp-reveal" key={shot.src}>
+                <img
+                  alt={t(shot.caption)}
+                  className="lp-frame"
+                  height={shot.h}
+                  loading="lazy"
+                  src={shot.src}
+                  width={shot.w}
+                />
+                <figcaption className="lp-feature-text">
+                  <span className="lp-feature-num">{String(index + 1).padStart(2, '0')}</span>
+                  <h3>{t(shot.caption)}</h3>
+                </figcaption>
+              </figure>
             ))}
-          </ul>
-        </section>
+          </section>
 
-        <section
-          className="mx-auto flex w-full max-w-lg scroll-mt-6 flex-col gap-4 rounded-2xl border border-border/60 bg-background p-5 sm:p-6"
-          id="trial"
-        >
-          <h2 className="font-semibold text-xl">{t('l_formTitle')}</h2>
-          <p className="text-muted-foreground text-sm">{t('l_formLead')}</p>
-          <TrialForm />
-        </section>
-      </main>
+          <section className="lp-wrap lp-section">
+            <h2>{t('l_doorsTitle')}</h2>
+            <ul className="lp-doors">
+              {doors.map((door) => (
+                <li className="lp-glass lp-door lp-reveal" data-door={door.id} key={door.id}>
+                  <h3>{t(door.title)}</h3>
+                  <p>{t(door.text)}</p>
+                  <div className="lp-door-actions">
+                    {door.links.map((link) => (
+                      <a
+                        className={`lp-btn ${link.main ? 'lp-btn-main' : 'lp-btn-ghost'}`}
+                        href={link.href}
+                        key={link.href}
+                      >
+                        {t(link.label)}
+                      </a>
+                    ))}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
 
-      <footer className="border-border/50 border-t">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-5 gap-y-2 px-4 py-6 text-muted-foreground text-xs sm:px-6">
-          <Link className="underline-offset-2 hover:underline" href="/terms">
-            {t('b_terms')}
-          </Link>
-          <Link className="underline-offset-2 hover:underline" href="/privacy">
-            {t('b_privacy')}
-          </Link>
-          <Link className="underline-offset-2 hover:underline" href="/partners">
-            {t('m_becomePartner')}
-          </Link>
-        </div>
-      </footer>
+          <section className="lp-wrap">
+            <div className="lp-glass lp-trial" id="trial">
+              <h2>{t('l_formTitle')}</h2>
+              <p>{t('l_formLead')}</p>
+              <TrialForm />
+            </div>
+          </section>
+        </main>
+
+        <footer className="lp-foot">
+          <div className="lp-wrap">
+            <Link href="/terms">{t('b_terms')}</Link>
+            <Link href="/privacy">{t('b_privacy')}</Link>
+            <Link href="/partners">{t('m_becomePartner')}</Link>
+          </div>
+        </footer>
+      </div>
     </AppShell>
   )
 }

@@ -2219,9 +2219,11 @@ export const scenarios = {
       }
       return images.map((image) => image.naturalWidth)
     })
-    check('four pictures of the product, all of them there', shots.length === 4 && shots.every((width) => width > 300), shots)
+    check('five pictures of the product, all of them there', shots.length === 5 && shots.every((width) => width > 300), shots)
     const doors = await page.locator('[data-door] a').evaluateAll((links) => links.map((link) => link.getAttribute('href')))
-    check('three ways in: a trial, a supplier joining, a crew joining', JSON.stringify(doors) === JSON.stringify(['#trial', '/partners?kind=supplier', '/partners?kind=crew']), doors)
+    check('three doors: a shop asks, a designer asks, a supplier or a crew joins', JSON.stringify(doors) === JSON.stringify(['#trial', '?kind=designer#trial', '/partners?kind=supplier', '/partners?kind=crew']), doors)
+    const accent = await page.locator('[data-testid=landing-hero] a[href="#trial"]').evaluate((a) => getComputedStyle(a).backgroundColor)
+    check('the main button is champagne, not green', accent === 'rgb(217, 192, 141)', accent)
     check('the terms and the privacy note are linked', (await page.locator('footer a[href="/terms"]').count()) === 1 && (await page.locator('footer a[href="/privacy"]').count()) === 1)
     check('no WhatsApp button when no number is set', (await page.locator('[data-testid=landing-whatsapp]').count()) === 0)
     await page.locator('header select').selectOption('kk')
@@ -2229,6 +2231,9 @@ export const scenarios = {
     check('the language can be changed', (await page.locator('h1').innerText()).includes('салондарға'))
     await page.locator('header select').selectOption('ru')
     await page.waitForFunction(() => document.querySelector('h1')?.textContent?.startsWith('Программа'), null, { timeout: 15_000 }).catch(() => {})
+    await page.locator('[data-door=designer] a').click()
+    await page.waitForFunction(() => document.querySelector('[data-testid=trial-form] input[value=designer]')?.checked, null, { timeout: 10_000 }).catch(() => {})
+    check('the designers door opens the form for a designer', await page.locator('[data-testid=trial-form] input[value=designer]').isChecked())
     await page.goto(`${base}/partners?kind=supplier`, { waitUntil: 'networkidle' })
     check('the supplier door opens the form for a supplier', await page.locator('[data-testid=join-form] input[type=radio]').nth(1).isChecked())
 
@@ -2565,6 +2570,39 @@ export const scenarios = {
   },
 
   /**
+   * Not a check: the public page whole, as wide as a desk and as a phone, to look at a redesign.
+   * Run by name (`E2E_SHOT_TAG=after bash scripts/e2e.sh landingPages`); the pictures land in
+   * E2E_SHOTS (default e2e/out/landing-review), named by the tag.
+   */
+  async landingPages({ check, browser }, base) {
+    const dir = process.env.E2E_SHOTS ?? join(OUT, 'landing-review')
+    const tag = process.env.E2E_SHOT_TAG ?? 'now'
+    mkdirSync(dir, { recursive: true })
+    for (const [name, options] of [
+      ['desktop', { viewport: { width: 1440, height: 900 } }],
+      ['phone', { viewport: { width: 375, height: 812 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }],
+    ]) {
+      const context = await browser.newContext({ ...options, locale: 'zh-CN' })
+      await context.addCookies([{ name: 'ks-lang', value: 'zh', url: base }])
+      const page = await context.newPage()
+      await page.goto(`${base}/welcome`, { waitUntil: 'networkidle' })
+      // Down to the end and back, so every lazy picture has come.
+      await page.evaluate(async () => {
+        for (let y = 0; y < document.body.scrollHeight; y += 600) {
+          window.scrollTo(0, y)
+          await new Promise((done) => setTimeout(done, 120))
+        }
+        window.scrollTo(0, 0)
+      })
+      await sleep(1500)
+      const wide = await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth])
+      check(`${name}: nothing is wider than the screen`, wide[0] <= wide[1], wide)
+      await page.screenshot({ path: join(dir, `${tag}-${name}.png`), fullPage: true })
+      await context.close()
+    }
+  },
+
+  /**
    * Not a check: the pictures of the public page, made on a sample project in Russian. Run by name
    * (`bash scripts/e2e.sh shots`); they land in E2E_SHOTS (default e2e/out/landing) and are copied
    * by hand to apps/editor/public/landing. The plan is drawn here, not any developer's drawing.
@@ -2622,9 +2660,31 @@ export const scenarios = {
     await page.waitForSelector('[data-testid=quote-chip]', { timeout: 90_000 })
     await sleep(12_000)
     const id = new URL(page.url()).pathname.split('/').pop()
+    // Warm oak and herringbone, and the ceilings in satin film, before anything is pictured.
+    const planPanel = async () => {
+      if ((await page.locator('[data-testid=surface-picker]').count()) === 0)
+        await page.locator('[data-surface=icon-rail] button', { hasText: 'Планировка' }).click()
+      await page.waitForSelector('[data-testid=surface-picker]', { timeout: 15_000 })
+    }
+    await planPanel()
+    await page.locator('[data-testid=style-picker] [data-style=warm]').click()
+    await sleep(6000)
+    await page.locator('[data-surface-tab=ceiling]').click()
+    await page.locator('[data-ceiling-finish="ks-stretch-satin"]').click()
+    await page.locator('[data-testid=ceiling-all]').click()
+    await sleep(1500)
     await quotePanel(page)
     await sleep(2500)
     await shot('editor.jpg')
+    // 2b. A room's ceiling from below: a stepped edge with its lit cove.
+    await planPanel()
+    await page.locator('[data-surface-tab=ceiling]').click()
+    const room = page.locator('[data-ceiling-room]').first()
+    await room.locator('[data-ceiling-cove]').check()
+    await sleep(2500)
+    await room.locator('[data-ceiling-look]').click()
+    await sleep(4000)
+    await shot('ceiling.jpg')
     const wide = await browser.newContext({ viewport: { width: 1200, height: 630 }, locale: 'ru-RU' })
     await wide.addCookies([...(await context.cookies())])
     const og = await wide.newPage()
@@ -2667,10 +2727,10 @@ export const scenarios = {
     await sleep(1500)
     await shot('purchase.jpg', sheet)
     await sheet.close()
-    check('four pictures and a share picture are made', true)
+    check('five pictures and a share picture are made', true)
   },
 }
 
 export const SLOW = new Set(['still', 'tour'])
 /** Run only when named. */
-export const MANUAL = new Set(['shots'])
+export const MANUAL = new Set(['shots', 'landingPages'])
