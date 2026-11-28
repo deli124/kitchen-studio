@@ -1,4 +1,5 @@
 import { lightGrid, type SceneGraphLike } from '@kitchen/quote'
+import { COVE_LEDGE, coveStrips, coveTag } from '@kitchen/quote/ceiling-cove'
 import {
   DataUtils,
   FloatType,
@@ -165,6 +166,26 @@ function readFloats(renderer: WebGLRenderer, target: WebGLRenderTarget): Float32
   renderer.readRenderTargetPixels(target, 0, 0, target.width, target.height, halves)
   for (let i = 0; i < pixels.length; i++) pixels[i] = DataUtils.fromHalfFloat(halves[i]!)
   return pixels
+}
+
+/** How far in from the walls a stepped ceiling's band reaches over this room; 0 for none. */
+function coveInset(
+  graph: SceneGraphLike,
+  room: { minX: number; maxX: number; minZ: number; maxZ: number },
+): number {
+  let reach = 0
+  for (const node of Object.values(graph.nodes)) {
+    const tag = coveTag(node)
+    if (tag?.part !== 'band') continue
+    const points = (
+      (node.topology as { vertices?: { position: number[] }[] } | undefined)?.vertices ?? []
+    ).map((v) => v.position)
+    const x = points.reduce((sum, p) => sum + p[0]!, 0) / (points.length || 1)
+    const z = points.reduce((sum, p) => sum + p[2]!, 0) / (points.length || 1)
+    if (x > room.minX && x < room.maxX && z > room.minZ && z < room.maxZ)
+      reach = Math.max(reach, tag.width + COVE_LEDGE.reach)
+  }
+  return reach
 }
 
 /**
@@ -334,6 +355,13 @@ export async function openRenderStudio(options: Options): Promise<RenderStudio> 
       led.rotation.set(-Math.PI / 2, 0, strip.angle, 'YXZ')
       scene.add(led)
     }
+    // A stepped ceiling's strips, on the ledge in the cove, shining up at the ceiling's middle.
+    for (const strip of coveStrips(options.graph.nodes)) {
+      const led = new THREE.RectAreaLight(0xffd9a8, 12, strip.length, 0.03)
+      led.position.set(...strip.position)
+      led.rotation.set(Math.PI / 2, 0, Math.atan2(strip.along[1], strip.along[0]), 'YXZ')
+      scene.add(led)
+    }
     // The tracer reads a sky only when it is handed a new one, so each change of light makes one.
     const newSky = () => {
       const made = new THREE.DataTexture(
@@ -432,9 +460,11 @@ export async function openRenderStudio(options: Options): Promise<RenderStudio> 
       for (const old of fittings) scene.remove(old)
       downlights = []
       fittings = []
+      // Under a stepped ceiling the lights go in the middle, clear of the band.
+      const band = coveInset(options.graph, room)
       for (const [x, z] of lightGrid(
-        [room.minX, room.minZ],
-        [room.maxX, room.maxZ],
+        [room.minX + band, room.minZ + band],
+        [room.maxX - band, room.maxZ - band],
         LAMP_SPACING,
       )) {
         const lamp = new PhysicalSpotLight(

@@ -896,6 +896,78 @@ export const scenarios = {
     check('and taking it out again takes it off', off === before, [off, before])
   },
 
+  /** Ceilings: a finish laid by clicking the room, a stepped edge with a lit cove, the price and the drawing. */
+  async ceilings({ page, context, check }, base) {
+    const id = await newHome(page, base)
+    await housePanel(page)
+    await page.waitForSelector('[data-testid=surface-picker]', { timeout: 15_000 })
+    await page.locator('[data-surface-tab=ceiling]').click()
+    await page.waitForSelector('[data-testid=ceiling-tab]')
+    const finishes = await page.locator('[data-ceiling-finish]').count()
+    check('paint, stretch film, board and wood to choose from', finishes >= 12, finishes)
+    const rooms = await page.locator('[data-ceiling-room]').count()
+    check('every room is listed with its ceiling', rooms >= 4, rooms)
+    const ceilings = async () =>
+      Object.values((await savedScene(page, id)).graph.nodes).filter((node) => node.type === 'ceiling')
+    check('the rooms have their ceilings', (await ceilings()).length >= rooms, (await ceilings()).length)
+    // All rooms at once, then one room by a click in the picture.
+    await page.locator('[data-ceiling-finish="ks-stretch-gloss"]').click()
+    await page.locator('[data-testid=ceiling-all]').click()
+    await sleep(4500)
+    const glossy = (await ceilings()).filter((c) => c.slots?.surface === 'library:ks-stretch-gloss').length
+    check('laid in every room', glossy === (await ceilings()).length, glossy)
+    await page.locator('[data-ceiling-finish="wood-finewood27"]').click()
+    const box = await page.locator('canvas').first().boundingBox()
+    const at = [box.x + box.width * 0.38, box.y + box.height * 0.305]
+    await page.mouse.move(...at)
+    await sleep(500)
+    await page.mouse.click(...at)
+    await sleep(4500)
+    const said = await page.locator('[data-testid=ceiling-said]').innerText()
+    const wood = (await ceilings()).filter((c) => c.slots?.surface === 'library:wood-finewood27').length
+    check('the room clicked has its ceiling in wood, the others not', wood >= 1 && wood < (await ceilings()).length, [wood, said])
+    // A stepped edge: made, widened, priced, drawn, and taken away.
+    const first = page.locator('[data-ceiling-room]').first()
+    const name = await first.getAttribute('data-ceiling-room')
+    await first.locator('[data-ceiling-cove]').check()
+    await sleep(4500)
+    const parts = async () =>
+      Object.values((await savedScene(page, id)).graph.nodes).filter((node) => node.metadata?.ksCove)
+    const made = await parts()
+    check('the band, its ledge and the LED strip hang on every side', made.length >= 12 && made.some((p) => p.metadata.ksCove.part === 'strip'), made.length)
+    await first.locator('[data-testid=cove-width]').fill('500')
+    await first.locator('[data-testid=cove-width]').press('Enter')
+    await sleep(4500)
+    const wider = await parts()
+    check('made wider, it is made again that wide', wider.length === made.length && wider.every((p) => p.metadata.ksCove.width === 0.5), wider.map((p) => p.metadata.ksCove.width).slice(0, 3))
+    await first.locator('[data-ceiling-look]').click()
+    await sleep(2500)
+    await page.screenshot({ path: join(OUT, 'ceiling-look-up.png') })
+    check('the ceiling can be looked at from below', (await page.locator('[data-testid=ceiling-above]').count()) === 1)
+    await page.locator('[data-testid=ceiling-above]').click()
+    await quotePanel(page, 'price')
+    await page.locator('label', { hasText: '含装修施工' }).click()
+    await sleep(2000)
+    const lines = await page.locator('[data-fold=price] li').allInnerTexts()
+    for (const work of ['拉伸吊顶', '吊顶：木饰面', '周边吊边', '灯槽灯带'])
+      check(`the quote lists "${work}"`, lines.some((line) => line.includes(work)), lines.filter((line) => line.includes('吊')))
+    const sheet = await context.newPage()
+    await sheet.goto(`${base}/drawings/${id}`, { waitUntil: 'networkidle' })
+    await sheet.waitForSelector('.kd-page', { timeout: 30_000 })
+    const ceilingSheet = sheet.locator('.kd-page', { hasText: '吊顶布置图' })
+    const band = await ceilingSheet.locator('[data-band="500"]').count()
+    const text = await ceilingSheet.innerText()
+    check(`the ceiling plan draws the band of ${name} and says its heights`, band === 1 && text.includes('带灯槽'), [band, text.match(/跌级[^\n]*/)?.[0]])
+    await ceilingSheet.screenshot({ path: join(OUT, 'ceiling-sheet.png') })
+    await sheet.close()
+    await housePanel(page)
+    await page.waitForSelector('[data-testid=surface-picker]', { timeout: 15_000 })
+    await page.locator('[data-surface-tab=ceiling]').click()
+    await page.locator('[data-ceiling-room]').first().locator('[data-ceiling-cove]').uncheck()
+    await sleep(4500)
+    check('taken away, nothing of it is left', (await parts()).length === 0)
+  },
+
   /** Floors and walls: the app's own finishes, and what the shop uploads for itself. */
   async finishes({ page, check }, base) {
     const id = await newHome(page, base)

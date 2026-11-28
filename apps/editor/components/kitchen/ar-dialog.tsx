@@ -9,8 +9,17 @@ import { useT } from './lang'
 
 const BUTTON =
   'inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-border px-3 text-sm font-medium transition-colors hover:bg-accent disabled:opacity-50'
-/** Only the furniture goes to the phone: the customer has the room. */
-const ROOM_KINDS = ['wall', 'slab', 'ceiling', 'zone', 'column', 'separator', 'floor-opening']
+/** Only the furniture goes to the phone: the customer has the room (a stepped ceiling's blocks too). */
+const ROOM_KINDS = [
+  'wall',
+  'slab',
+  'ceiling',
+  'block',
+  'zone',
+  'column',
+  'separator',
+  'floor-opening',
+]
 
 export function ArDialog({ projectId, onClose }: { projectId: string; onClose: () => void }) {
   const { t } = useT()
