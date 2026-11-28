@@ -152,6 +152,18 @@ export const PANORAMA_SAMPLES = 48
 /** The first look, ready in moments, while the real one is traced. */
 export const QUICK_PANORAMA = { size: '2K', samples: 4 } as const
 
+/**
+ * A walk through the whole home unless asked otherwise: the room it is shown for (the one with
+ * the most cabinets) as sharp as a single panorama, the others at 4K and 24 passes. On the M1
+ * these times come from, 6K at 48 passes took 43 minutes; 4K at 24 works out at about 10, so a
+ * flat of four rooms is about an hour and a quarter, quick looks included, where every room at 6K
+ * was nearly three hours and with the main room at 8K three and a half. 24 passes and not fewer:
+ * at 24 the grain was still clean after cleaning (RMSE 4.45 against 64 passes, 3.09 at 48).
+ * Every room at one size, 6K or 8K included, is still a choice in the dialog.
+ */
+export const TOUR_FEATURED = { size: '6K', samples: PANORAMA_SAMPLES } as const
+export const TOUR_REST = { size: '4K', samples: 24 } as const
+
 export const panoramaSize = (name: string): PanoramaSize =>
   PANORAMA_SIZES.find((size) => size.name === name) ?? PANORAMA_SIZES[2]
 
@@ -220,6 +232,20 @@ export const SETUP = 1
 export const viewWork = (width: number, samples: number) => {
   const side = viewSide(width)
   return ((side * side) / 1e6) * (samples + CLEAN_PASSES) + SETUP
+}
+
+/**
+ * Seconds a unit of `viewWork` takes on the M1 the times above were measured on (6K at 48 passes:
+ * 2554 seconds for the six views), for a first guess on a machine that has not traced yet.
+ */
+export const M1_SECONDS_PER_WORK = 2554 / (6 * viewWork(6144, PANORAMA_SAMPLES))
+
+/** Seconds a set of panoramas will take at `secondsPerWork`, quick looks before them included. */
+export function panoramaSeconds(
+  jobs: readonly { width: number; samples: number }[],
+  secondsPerWork: number,
+): number {
+  return jobs.reduce((sum, job) => sum + 6 * viewWork(job.width, job.samples) * secondsPerWork, 0)
 }
 
 /**

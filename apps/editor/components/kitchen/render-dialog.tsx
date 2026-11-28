@@ -25,12 +25,16 @@ import { GPU_LOST } from '@/lib/gpu-watch'
 import {
   DEFAULT_PANORAMA,
   fitPanorama,
+  M1_SECONDS_PER_WORK,
   PANORAMA_SAMPLES,
   PANORAMA_SIZES,
   type PanoramaSize,
+  panoramaSeconds,
   panoramaSize,
   QUICK_PANORAMA,
   smallerPanorama,
+  TOUR_FEATURED,
+  TOUR_REST,
   timeLeft,
   viewWork,
 } from '@/lib/panorama'
@@ -49,7 +53,7 @@ import { type TourStop, TourViewer } from './tour-viewer'
 const WIDTH = 1600
 const HEIGHT = 900
 const SAMPLES = 24
-/** The finest panorama: what the room a walk is made for gets. */
+/** The finest panorama the sizes offer. */
 const FINEST = PANORAMA_SIZES[PANORAMA_SIZES.length - 1]!
 const QUICK = panoramaSize(QUICK_PANORAMA.size)
 const rank = (size: PanoramaSize) => PANORAMA_SIZES.findIndex((s) => s.name === size.name)
@@ -73,6 +77,33 @@ const keepMost = (size: PanoramaSize) => {
   } catch {
     // Not kept: the next panorama tries the larger size again, and falls back again.
   }
+}
+
+/**
+ * How fast this machine traced last time, in seconds per unit of `viewWork`, for the time a
+ * panorama will take; before any finished panorama, the M1 the defaults were measured on.
+ */
+const SPEED = 'ks-trace-speed'
+const readSpeed = (): { seconds: number; measured: boolean } => {
+  try {
+    const seconds = Number(localStorage.getItem(SPEED))
+    if (seconds > 0 && Number.isFinite(seconds)) return { seconds, measured: true }
+  } catch {
+    // Not kept in this browser: the M1's speed it is.
+  }
+  return { seconds: M1_SECONDS_PER_WORK, measured: false }
+}
+const keepSpeed = (seconds: number) => {
+  try {
+    if (seconds > 0 && Number.isFinite(seconds)) localStorage.setItem(SPEED, String(seconds))
+  } catch {
+    // The next estimate uses the M1's speed again.
+  }
+}
+/** A size, no larger than the card has allowed this tab. */
+const within = (name: string, most: PanoramaSize) => {
+  const size = panoramaSize(name)
+  return rank(size) > rank(most) ? most : size
 }
 
 type Room = { index: number; name: string }
@@ -141,10 +172,13 @@ export function RenderDialog({ projectId, onClose }: { projectId: string; onClos
   const [mode, setMode] = useState<'still' | 'pano'>('still')
   /** The finest panorama this tab may try: 8K unless the card has given out on one. */
   const [most, setMost] = useState(readMost)
-  const [size, setSize] = useState<PanoramaSize>(() => {
-    const wanted = panoramaSize(DEFAULT_PANORAMA)
-    return rank(wanted) > rank(readMost()) ? readMost() : wanted
-  })
+  const [size, setSize] = useState<PanoramaSize>(() => within(DEFAULT_PANORAMA, readMost()))
+  /**
+   * The size chosen for itself, or left to the defaults: a single panorama at `DEFAULT_PANORAMA`,
+   * and a walk with its main room at `TOUR_FEATURED` and the rest at `TOUR_REST`.
+   */
+  const [auto, setAuto] = useState(true)
+  const [speed, setSpeed] = useState(readSpeed)
   /** The room of a walk that gets the finest panorama; the rest get `size`. */
   const [featured, setFeatured] = useState<number | null>(() => rooms[0]?.index ?? null)
   /** The full turn, to look round in: first the quick look, then the finished one. */
@@ -303,6 +337,7 @@ export function RenderDialog({ projectId, onClose }: { projectId: string; onClos
       setSample(0)
       setTouring(job.room && job.step ? { ...job.step, name: job.room.name } : null)
       if (!job.quick && clock.started === 0) clock.started = performance.now()
+      const began = performance.now()
       pending.current = at
       let picture: HTMLCanvasElement | null = null
       let short = false
@@ -348,6 +383,11 @@ export function RenderDialog({ projectId, onClose }: { projectId: string; onClos
         continue
       }
       if (!picture) return false
+      if (!job.quick) {
+        // How fast this machine is, for the next estimate before tracing.
+        keepSpeed((performance.now() - began) / 1000 / cost)
+        setSpeed(readSpeed())
+      }
       await made(job, picture, where)
       if (!job.quick) clock.done += cost
     }
@@ -399,8 +439,7 @@ export function RenderDialog({ projectId, onClose }: { projectId: string; onClos
         finished = await runJobs(
           order.map((room) => ({
             room,
-            size: room.index === featured ? most : size,
-            samples: PANORAMA_SAMPLES,
+            ...tourSetting(room.index === featured),
             quick: false,
             step: step(room),
           })),
@@ -502,7 +541,7 @@ export function RenderDialog({ projectId, onClose }: { projectId: string; onClos
       const finished = await runJobs(
         [
           { room: null, size: QUICK, samples: QUICK_PANORAMA.samples, quick: true },
-          { room: null, size, samples: PANORAMA_SAMPLES, quick: false },
+          { room: null, size: single, samples: PANORAMA_SAMPLES, quick: false },
         ],
         async (job, picture) => {
           whole.current = picture
@@ -664,6 +703,32 @@ export function RenderDialog({ projectId, onClose }: { projectId: string; onClos
       console.error('[ai]', error)
       setAiState('failed')
     }
+  }
+  /** What one panorama is made at, and what each room of a walk is. */
+  const single = auto ? within(DEFAULT_PANORAMA, most) : size
+  const tourSetting = (main: boolean) =>
+    auto
+      ? main
+        ? { size: within(TOUR_FEATURED.size, most), samples: TOUR_FEATURED.samples }
+        : { size: within(TOUR_REST.size, most), samples: TOUR_REST.samples }
+      : { size, samples: PANORAMA_SAMPLES }
+  const quickLook = { width: QUICK.width, samples: QUICK_PANORAMA.samples }
+  const singleSeconds = panoramaSeconds(
+    [quickLook, { width: single.width, samples: PANORAMA_SAMPLES }],
+    speed.seconds,
+  )
+  const tourSeconds = panoramaSeconds(
+    rooms.flatMap((choice) => {
+      const at = tourSetting(choice.index === featured)
+      return [quickLook, { width: at.size.width, samples: at.samples }]
+    }),
+    speed.seconds,
+  )
+  const duration = (seconds: number) => {
+    const minutes = Math.max(1, Math.round(seconds / 60))
+    return minutes < 60
+      ? t('px_minutes', { m: minutes })
+      : t('px_hours', { h: Math.floor(minutes / 60), m: minutes % 60 })
   }
   const timeWords = (ms: number) => {
     const minutes = Math.ceil(ms / 60_000)
@@ -890,9 +955,20 @@ export function RenderDialog({ projectId, onClose }: { projectId: string; onClos
               className="h-9 rounded-lg border border-border bg-background px-2.5 text-sm"
               data-testid="pano-size"
               disabled={!aiming}
-              onChange={(event) => setSize(panoramaSize(event.target.value))}
-              value={size.name}
+              onChange={(event) => {
+                setAuto(event.target.value === 'auto')
+                if (event.target.value !== 'auto') setSize(panoramaSize(event.target.value))
+              }}
+              value={auto ? 'auto' : size.name}
             >
+              <option value="auto">
+                {rooms.length > 1
+                  ? t('px_auto', {
+                      main: within(TOUR_FEATURED.size, most).name,
+                      rest: within(TOUR_REST.size, most).name,
+                    })
+                  : t('px_autoOne', { size: within(DEFAULT_PANORAMA, most).name })}
+              </option>
               {PANORAMA_SIZES.map((p) => (
                 <option key={p.name} value={p.name}>
                   {p.name} · {p.width} × {p.width / 2}
@@ -900,24 +976,41 @@ export function RenderDialog({ projectId, onClose }: { projectId: string; onClos
               ))}
             </select>
           )}
-          {mode === 'pano' && rooms.length > 1 && aiming && rank(size) < rank(most) && (
+          {mode === 'pano' && rooms.length > 1 && aiming && auto && (
             <select
-              aria-label={t('px_featured', { size: most.name })}
+              aria-label={t('px_featured', { size: within(TOUR_FEATURED.size, most).name })}
               className="h-9 rounded-lg border border-border bg-background px-2.5 text-sm"
               data-testid="pano-featured"
               onChange={(event) =>
                 setFeatured(event.target.value === '' ? null : Number(event.target.value))
               }
-              title={t('px_featured', { size: most.name })}
+              title={t('px_featured', { size: within(TOUR_FEATURED.size, most).name })}
               value={featured ?? ''}
             >
               <option value="">{t('px_featuredNone')}</option>
               {rooms.map((choice) => (
                 <option key={choice.index} value={choice.index}>
-                  {t('px_featuredRoom', { name: choice.name, size: most.name })}
+                  {t('px_featuredRoom', {
+                    name: choice.name,
+                    size: within(TOUR_FEATURED.size, most).name,
+                  })}
                 </option>
               ))}
             </select>
+          )}
+          {mode === 'pano' && aiming && (
+            <span
+              className="basis-full text-muted-foreground text-xs"
+              data-one={Math.round(singleSeconds)}
+              data-testid="pano-estimate"
+              data-tour={Math.round(tourSeconds)}
+              title={t(speed.measured ? 'px_estimateHere' : 'px_estimateM1')}
+            >
+              {rooms.length > 1
+                ? t('px_estimateBoth', { one: duration(singleSeconds), all: duration(tourSeconds) })
+                : t('px_estimateOne', { one: duration(singleSeconds) })}
+              {!speed.measured && ` · ${t('px_estimateM1')}`}
+            </span>
           )}
           <button
             className={BUTTON}

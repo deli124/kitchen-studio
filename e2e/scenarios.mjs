@@ -906,11 +906,19 @@ export const scenarios = {
     await page.waitForSelector('[data-testid=render-aim]', { timeout: 120_000 })
     await page.locator('[data-mode=pano]').click()
     const sizes = await page.locator('[data-testid=pano-size] option').evaluateAll((options) => options.map((o) => o.value))
-    check('panoramas are 6K unless asked otherwise, and 8K is offered', (await page.locator('[data-testid=pano-size]').inputValue()) === '6K' && sizes.includes('8K'), sizes)
-    check('the room with the kitchen is the main one, made at 8K', /客餐厨.*8K/.test(await page.locator('[data-testid=pano-featured] option:checked').innerText()))
-    // Small and with no main room, to be quick.
+    check('the size is left to the defaults unless asked, with 6K and 8K for every room on offer', (await page.locator('[data-testid=pano-size]').inputValue()) === 'auto' && sizes.includes('6K') && sizes.includes('8K'), sizes)
+    check('which says the main room gets 6K and the others 4K', /主打房间 6K，其余 4K/.test(await page.locator('[data-testid=pano-size] option:checked').innerText()))
+    check('the room with the kitchen is the main one, made at 6K', /客餐厨.*6K/.test(await page.locator('[data-testid=pano-featured] option:checked').innerText()))
+    // Nothing traced in this browser yet: the time is the M1's, and says so.
+    const estimate = page.locator('[data-testid=pano-estimate]')
+    const tourMinutes = Number(await estimate.getAttribute('data-tour')) / 60
+    const oneMinutes = Number(await estimate.getAttribute('data-one')) / 60
+    check('before tracing, the time the whole home will take is shown: about an hour and a quarter for four rooms', tourMinutes > 60 && tourMinutes < 80 && /全屋漫游约 1 小时/.test(await estimate.innerText()), [tourMinutes, await estimate.innerText()])
+    check('and one panorama about three quarters of an hour, at the M1\'s speed as it says', oneMinutes > 40 && oneMinutes < 48 && (await estimate.innerText()).includes('M1'), oneMinutes)
+    // Small, the same for every room, to be quick: then there is no main room to choose.
     await page.locator('[data-testid=pano-size]').selectOption('2K')
-    await page.locator('[data-testid=pano-featured]').selectOption('')
+    check('a size chosen by hand is for every room, with no main room', (await page.locator('[data-testid=pano-featured]').count()) === 0)
+    check('and the estimate follows it', Number(await estimate.getAttribute('data-tour')) / 60 < tourMinutes / 2, await estimate.getAttribute('data-tour'))
     // One room's panorama first: a quick look comes at once and has to be there to look round in,
     // over the whole picture, and turn when it is dragged; the finished one takes its place.
     await page.getByRole('button', { name: '渲染全景' }).click()

@@ -2935,10 +2935,10 @@ const ROWS = {
     '{n} rooms are saved to the project in full detail; the other {m} have only the quick look and were not saved.',
   ],
   px_featured: [
-    'Главная комната — в {size}, остальные — в выбранном размере',
-    'Басты бөлме — {size}, қалғандары — таңдалған өлшемде',
-    '主打房间用 {size}，其余房间用左边选的大小',
-    'The main room in {size}, the others at the size chosen',
+    'Какая комната главная: она получит {size}, остальные — меньше',
+    'Қай бөлме басты: оған {size}, қалғандарына — кішірек',
+    '哪间是主打房间：它用 {size}，其余房间小一档',
+    'Which room is the main one: it gets {size}, the others less',
   ],
   px_featuredNone: ['Без главной комнаты', 'Басты бөлмесіз', '不设主打房间', 'No main room'],
   px_featuredRoom: [
@@ -3213,6 +3213,34 @@ const ROWS = {
     '这个项目的图纸生成失败。',
     'The drawings of this project could not be made.',
   ],
+  px_auto: [
+    'Авто: главная комната {main}, остальные {rest}',
+    'Авто: басты бөлме {main}, қалғандары {rest}',
+    '自动：主打房间 {main}，其余 {rest}',
+    'Auto: main room {main}, the rest {rest}',
+  ],
+  px_autoOne: ['Авто: {size}', 'Авто: {size}', '自动：{size}', 'Auto: {size}'],
+  px_estimateOne: ['Примерно {one}', 'Шамамен {one}', '预计约 {one}', 'About {one}'],
+  px_estimateBoth: [
+    'Примерно: эта панорама {one}, весь дом {all}',
+    'Шамамен: осы панорама {one}, бүкіл үй {all}',
+    '预计：这一张约 {one}，全屋漫游约 {all}',
+    'About {one} for this panorama, {all} for the whole home',
+  ],
+  px_estimateM1: [
+    'по скорости Mac M1, после первой панорамы — по этому компьютеру',
+    'Mac M1 жылдамдығы бойынша, алғашқы панорамадан кейін — осы компьютер бойынша',
+    '按 M1 Mac 的速度估算，渲完一张后按这台电脑的速度',
+    "at the speed of an M1 Mac; after the first panorama, at this computer's",
+  ],
+  px_estimateHere: [
+    'По скорости этого компьютера в прошлый раз',
+    'Осы компьютердің өткен жолғы жылдамдығы бойынша',
+    '按这台电脑上次的速度估算',
+    "At this computer's speed last time",
+  ],
+  px_minutes: ['{m} мин', '{m} мин', '{m} 分钟', '{m} min'],
+  px_hours: ['{h} ч {m} мин', '{h} сағ {m} мин', '{h} 小时 {m} 分钟', '{h} h {m} min'],
 } satisfies Record<string, Row>
 
 export type MessageKey = keyof typeof ROWS

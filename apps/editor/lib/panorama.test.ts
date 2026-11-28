@@ -6,13 +6,17 @@ import {
   joinRows,
   joinViews,
   lookAngle,
+  M1_SECONDS_PER_WORK,
   PANORAMA_SIZES,
   PANORAMA_VIEW_ANGLE,
   PANORAMA_VIEWS,
   type PanoramaView,
+  panoramaSeconds,
   panoramaSize,
   sharpen,
   smallerPanorama,
+  TOUR_FEATURED,
+  TOUR_REST,
   timeLeft,
   type Vec3,
   viewBasis,
@@ -261,4 +265,29 @@ test('a picture joined a band at a time is the picture joined at once', () => {
   const bands = new Uint8ClampedArray(whole.length)
   for (let y = 0; y < WIDTH / 2; y += 37) joinRows(six, SIDE, WIDTH, REACH, bands, y, y + 37)
   expect(bands).toEqual(whole)
+})
+
+test('a walk of four rooms by default is about an hour and a quarter on the M1, not three and a half', () => {
+  const quick = { width: 2048, samples: 4 }
+  const at = (size: string, samples: number) => ({ width: panoramaSize(size).width, samples })
+  const walk = panoramaSeconds(
+    [
+      quick,
+      at(TOUR_FEATURED.size, TOUR_FEATURED.samples),
+      ...[1, 2, 3].flatMap(() => [quick, at(TOUR_REST.size, TOUR_REST.samples)]),
+    ],
+    M1_SECONDS_PER_WORK,
+  )
+  expect(walk / 60).toBeGreaterThan(60)
+  expect(walk / 60).toBeLessThan(80)
+  // The single panorama the speed was measured on comes back as measured: 2554 seconds.
+  expect(Math.round(panoramaSeconds([at('6K', 48)], M1_SECONDS_PER_WORK))).toBe(2554)
+  const all6K = panoramaSeconds(
+    [1, 2, 3, 4].map(() => at('6K', 48)),
+    M1_SECONDS_PER_WORK,
+  )
+  expect(all6K / walk).toBeGreaterThan(2)
+  expect(TOUR_FEATURED.samples).toBe(48)
+  expect(TOUR_FEATURED.size).toBe('6K')
+  expect(TOUR_REST.size).toBe('4K')
 })
