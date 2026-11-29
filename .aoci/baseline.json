@@ -1,7 +1,7 @@
 {
   "version": 1,
   "created_at": "2026-11-26T01:53:58Z",
-  "updated_at": "2026-11-28T23:08:12Z",
+  "updated_at": "2026-11-29T02:12:46Z",
   "files": {
     ".claude/settings.json": {
       "role": "index",
@@ -119,9 +119,9 @@
     },
     "HANDOFF.md": {
       "role": "index",
-      "sha256": "45cab893ed569e189391f87c9d983e3084277b04c8e4f4f65726358714cd24e0",
-      "size": 126751,
-      "normalized_sha256": "45cab893ed569e189391f87c9d983e3084277b04c8e4f4f65726358714cd24e0"
+      "sha256": "42d6f1f5b8e8bda463f4766a137816a3386205fe8722b8f18e749ef369005712",
+      "size": 129460,
+      "normalized_sha256": "42d6f1f5b8e8bda463f4766a137816a3386205fe8722b8f18e749ef369005712"
     },
     "LICENSE": {
       "role": "index",
