@@ -47,7 +47,7 @@ import {
 import { cadPlan } from '../packages/quote/src/dxf-plan'
 import { areaScale, type PrintedLabel } from '../packages/quote/src/plan-labels'
 import { drawnExtent, readPlan, withoutWords } from '../packages/quote/src/plan-read'
-import { darkThreshold, type TracedWall } from '../packages/quote/src/plan-trace'
+import type { TracedWall } from '../packages/quote/src/plan-trace'
 
 const g = globalThis as { requestAnimationFrame?: unknown; cancelAnimationFrame?: unknown }
 g.requestAnimationFrame ??= (callback: (time: number) => void) => {
@@ -55,6 +55,13 @@ g.requestAnimationFrame ??= (callback: (time: number) => void) => {
   return 0
 }
 g.cancelAnimationFrame ??= () => {}
+
+/**
+ * The person's own lighter-darker correction, as the dialog's slider gives it: nought unless they
+ * move it (WALL_ENDS_SHADE). Up to round 47 this script passed the picture's dark threshold here,
+ * which read every picture as if the slider were pushed all the way to "lighter".
+ */
+const SHADE = Number(process.env.WALL_ENDS_SHADE ?? 0)
 
 const LEVEL = 'level_wall_ends' as AnyNodeId
 const BUILDING = 'building_wall_ends' as AnyNodeId
@@ -188,7 +195,7 @@ function grey(file: string) {
 
 function tracedPicture(file: string, metersPerPixel: number) {
   const picture = grey(file)
-  const traced = pictureWalls(picture, metersPerPixel, darkThreshold(picture.gray))
+  const traced = pictureWalls(picture, metersPerPixel, SHADE)
   // WALL_ENDS_DUMP=<file>: the traced walls in the picture's metres, to lay over it.
   if (process.env.WALL_ENDS_DUMP)
     writeFileSync(process.env.WALL_ENDS_DUMP, JSON.stringify({ metersPerPixel, walls: traced }))
@@ -289,7 +296,7 @@ if (mode === 'picture') {
           }
         : raw
     const { gray, width, height } = picture
-    const shade = darkThreshold(gray)
+    const shade = SHADE
     const read = printedWalls(picture, labels[String(plan.id)] ?? [], shade, null)
     const metersPerPixel =
       read?.metersPerPixel ??
