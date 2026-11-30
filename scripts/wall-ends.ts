@@ -13,6 +13,8 @@
  * column: of the rooms printed on the plans, how many the editor found on their own at their size
  * (low, since a scale read off the print a little wrong puts every room's area out);
  * `picture` takes the scale as given, so only the tracing is measured.
+ * The last column of `bench` says which plans the dialog tells "could not be read well" (and builds
+ * nothing from): `few` walls, or walls `tangled` through each other.
  *
  * WALL_ENDS_DUMP=<file> writes the traced walls of a `picture`; WALL_ENDS_DUMP_ENDS=<file> the
  * walls, rooms and marked ends after raising; WALL_ENDS_DUMP_DIR=<folder> does that for every plan of
@@ -46,7 +48,12 @@ import {
 } from '../packages/editor/src/lib/floorplan/open-wall-ends'
 import { cadPlan } from '../packages/quote/src/dxf-plan'
 import { areaScale, type PrintedLabel } from '../packages/quote/src/plan-labels'
-import { drawnExtent, readPlan, withoutWords } from '../packages/quote/src/plan-read'
+import {
+  drawnExtent,
+  readingTrouble,
+  readPlan,
+  withoutWords,
+} from '../packages/quote/src/plan-read'
 import type { TracedWall } from '../packages/quote/src/plan-trace'
 
 const g = globalThis as { requestAnimationFrame?: unknown; cancelAnimationFrame?: unknown }
@@ -226,7 +233,7 @@ function area(polygon: [number, number][]) {
 }
 
 const HEAD =
-  'name\twalls\trooms\tjoinable\tgap\tcrosses\tparallel\trejected\tseconds\tprinted rooms found'
+  'name\twalls\trooms\tjoinable\tgap\tcrosses\tparallel\trejected\tseconds\tprinted rooms found\ttold'
 const row = (name: string, c: Counts, started: number) =>
   [
     name,
@@ -276,6 +283,7 @@ if (mode === 'picture') {
     rejected: 0,
   }
   const labelled = { printed: 0, own: 0 }
+  let told = 0
   for (const plan of plans) {
     if (!have.has(`${plan.id}.bin`) || (only && !only.includes(String(plan.id)))) continue
     const started = performance.now()
@@ -306,7 +314,11 @@ if (mode === 'picture') {
         drawnExtent(gray, width, height),
       ).metersPerPixel
     if (process.env.WALL_ENDS_DUMP_ENDS) console.error(`metres a pixel ${metersPerPixel}`)
-    const traced = [...pictureWalls(picture, metersPerPixel, shade), ...(read?.added ?? [])]
+    const seen = pictureWalls(picture, metersPerPixel, shade)
+    // What the dialog says of it: a plain reading, or "could not be read well" and nothing built.
+    const trouble = readingTrouble(read?.walls ?? seen)
+    if (trouble) told++
+    const traced = [...seen, ...(read?.added ?? [])]
     if (process.env.WALL_ENDS_DUMP_DIR) {
       // WALL_ENDS_DUMP_DIR=<folder>: each plan's walls, rooms and marked ends, with its scale and
       // size, to lay over its picture (in a temporary folder: the plans are not ours).
@@ -345,8 +357,12 @@ if (mode === 'picture') {
         )
     labelled.printed += printed.length
     labelled.own += own
-    console.log(`${row(String(plan.id), counts, started)}\t${own}/${printed.length}`)
+    console.log(
+      `${row(String(plan.id), counts, started)}\t${own}/${printed.length}\t${trouble ?? ''}`,
+    )
   }
-  console.log(`${row('total', total, performance.now())}\t${labelled.own}/${labelled.printed}`)
+  console.log(
+    `${row('total', total, performance.now())}\t${labelled.own}/${labelled.printed}\t${told}`,
+  )
 } else throw new Error('bench, picture or cad')
 stop()

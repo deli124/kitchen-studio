@@ -266,6 +266,40 @@ export function withoutWords(
   return clean
 }
 
+/** Fewer walls than this were read off a plan: a flat has more, and the picture was not read. */
+const FEWEST = 5
+/**
+ * Walls that run right through each other more often than this: furniture, a floor's pattern or
+ * fills read as walls. Real walls meet at corners and in T's; on the 48 benchmark plans the
+ * well-read ones have at most 5 such crossings and the ones read as a tangle 23 to 99.
+ */
+const TANGLED = 12
+/** How far past a crossing both walls have to go on for it to count, in metres. */
+const THROUGH = 0.3
+
+/**
+ * Whether what was read off a plan is plainly not its walls: almost none were found (`few`), or
+ * they cross each other all over (`tangled`). Such a reading is not built: the person is told,
+ * and offered other ways on.
+ */
+export function readingTrouble(walls: readonly TracedWall[]): 'few' | 'tangled' | null {
+  if (walls.length < FEWEST) return 'few'
+  const flat = walls.filter(level)
+  const upright = walls.filter((wall) => !level(wall))
+  let crossings = 0
+  for (const a of flat) {
+    const y = (a.start[1] + a.end[1]) / 2
+    const [x0, x1] = [Math.min(a.start[0], a.end[0]), Math.max(a.start[0], a.end[0])]
+    for (const b of upright) {
+      const x = (b.start[0] + b.end[0]) / 2
+      const [y0, y1] = [Math.min(b.start[1], b.end[1]), Math.max(b.start[1], b.end[1])]
+      if (x > x0 + THROUGH && x < x1 - THROUGH && y > y0 + THROUGH && y < y1 - THROUGH)
+        if (++crossings > TANGLED) return 'tangled'
+    }
+  }
+  return null
+}
+
 /** The area in pixels of the box round everything drawn on a picture: all that is not paper. */
 export function drawnExtent(gray: Uint8Array, width: number, height: number): number {
   let [x0, x1, y0, y1] = [width, 0, height, 0]

@@ -1,6 +1,7 @@
 'use client'
 
 import { dimensionScale } from '@kitchen/quote/plan-dimensions'
+import { readingTrouble } from '@kitchen/quote/plan-read'
 import type { TracedWall } from '@kitchen/quote/plan-trace'
 import { X } from 'lucide-react'
 import { type PointerEvent, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
@@ -53,10 +54,13 @@ export function PlanDialog({
   source,
   onDone,
   onClose,
+  onAnother,
 }: {
   source: Blob
   onDone: (answer: PlanAnswer) => Promise<void>
   onClose: () => void
+  /** Closes this and lets another picture or PDF be chosen. */
+  onAnother?: () => void
 }) {
   const { t } = useT()
   const [plan, setPlan] = useState<GrayPlan | null>(null)
@@ -127,6 +131,8 @@ export function PlanDialog({
     askedPrint === print
   const walls = read?.walls ?? []
   const scale = read?.metersPerPixel ?? 1
+  // A reading that is plainly not the plan's walls is said so, and not built: never silently.
+  const trouble = read === null ? null : readingTrouble(walls)
 
   const svg = useRef<SVGSVGElement>(null)
   const dragging = useRef<number | null>(null)
@@ -154,13 +160,21 @@ export function PlanDialog({
             })) as [Point, Point],
             length: size(longest),
           }
-    if (!measured) return
+    // No walls to go by (a picture that could not be read, traced by hand): the scale stands
+    // for itself, across the picture's width.
+    const sized = measured ?? {
+      mark: [
+        { x: 0, y: 0 },
+        { x: clean.width, y: 0 },
+      ] as [Point, Point],
+      length: clean.width * read.metersPerPixel,
+    }
     setBusy(true)
     try {
       await onDone({
         plan: clean,
         metersPerPixel: read.metersPerPixel,
-        ...measured,
+        ...sized,
         shade,
         ceiling: Math.min(4, Math.max(2.2, Number(ceiling) / 1000 || 2.7)),
         walls: withWalls,
@@ -181,6 +195,7 @@ export function PlanDialog({
   const sure =
     read !== null &&
     metersPerPixel === null &&
+    trouble === null &&
     walls.length >= 4 &&
     ((byDimensions && dimensions!.sure) || (bySize && read.rooms.length >= 2))
   const [countdown, setCountdown] = useState<number | null>(null)
@@ -239,6 +254,36 @@ export function PlanDialog({
                         : 'h_markCheck',
                 )}
         </p>
+        {trouble && settled && (
+          <div
+            className="flex flex-col gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm"
+            data-testid="plan-trouble"
+            data-trouble={trouble}
+            role="alert"
+          >
+            <p>{t(trouble === 'few' ? 'h_readFew' : 'h_readTangled')}</p>
+            <p className="text-muted-foreground">{t('h_readWays')}</p>
+            <span className="flex flex-wrap gap-2">
+              {onAnother && (
+                <button className={BUTTON} onClick={onAnother} type="button">
+                  {t('h_readAnother')}
+                </button>
+              )}
+              <button
+                className={BUTTON}
+                data-testid="plan-by-hand"
+                disabled={busy}
+                onClick={() => void finish(false)}
+                type="button"
+              >
+                {t('h_readByHand')}
+              </button>
+              <a className={BUTTON} data-testid="plan-layouts" href="/">
+                {t('h_readLayout')}
+              </a>
+            </span>
+          </div>
+        )}
         {countdown !== null && countdown > 0 && (
           <p
             className="flex flex-wrap items-center gap-3 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-sm"
@@ -464,7 +509,7 @@ export function PlanDialog({
             </button>
             <button
               className={`${BUTTON} border-primary bg-primary text-primary-foreground hover:bg-primary/90`}
-              disabled={read === null || !settled || walls.length === 0 || busy}
+              disabled={read === null || !settled || walls.length === 0 || trouble !== null || busy}
               onClick={() => void finish(true)}
               type="button"
             >

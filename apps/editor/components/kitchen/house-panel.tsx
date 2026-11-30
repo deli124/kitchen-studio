@@ -344,7 +344,17 @@ export function HousePanel() {
           }}
         />
       )}
-      {source && <PlanDialog onClose={() => setSource(null)} onDone={build} source={source.blob} />}
+      {source && (
+        <PlanDialog
+          onAnother={() => {
+            setSource(null)
+            file.current?.click()
+          }}
+          onClose={() => setSource(null)}
+          onDone={build}
+          source={source.blob}
+        />
+      )}
       <input
         accept=".dxf,.dwg"
         className="hidden"

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { onLight, readPlan, thinLines, withoutWords } from './plan-read'
+import { onLight, readingTrouble, readPlan, thinLines, withoutWords } from './plan-read'
 import { bridgeGaps, findRooms } from './room-finder'
 
 // A drawing on a sheet 12 by 9 metres at a centimetre to the dot: what a picture of a plan is.
@@ -180,5 +180,41 @@ describe('furniture drawn from a wall into the room', () => {
           Math.abs(wall.start[0] - wall.end[0]) < 0.01 && Math.abs(wall.start[0] - 5.07) < 0.06,
       ),
     ).toBe(true)
+  })
+})
+
+describe('a reading too poor to build from', () => {
+  const wall = (x0: number, y0: number, x1: number, y1: number) => ({
+    start: [x0, y0] as [number, number],
+    end: [x1, y1] as [number, number],
+    thickness: 0.2,
+    openings: [],
+  })
+  // A flat of two rooms: an outline and a partition meeting it in T's.
+  const flat = [
+    wall(0, 0, 8, 0),
+    wall(8, 0, 8, 5),
+    wall(8, 5, 0, 5),
+    wall(0, 5, 0, 0),
+    wall(4, 0, 4, 5),
+  ]
+
+  test("a flat whose walls meet at corners and in T's is read", () => {
+    expect(readingTrouble(flat)).toBeNull()
+  })
+
+  test('almost no walls is too few', () => {
+    expect(readingTrouble([])).toBe('few')
+    expect(readingTrouble(flat.slice(0, 4))).toBe('few')
+  })
+
+  test('a floor pattern read as walls crossing all over is a tangle', () => {
+    const grid = [
+      ...[1, 2, 3, 4].map((y) => wall(0.5, y, 7.5, y)),
+      ...[1, 2, 3, 5, 6].map((x) => wall(x, 0.5, x, 4.5)),
+    ]
+    expect(readingTrouble([...flat, ...grid])).toBe('tangled')
+    // A few crossings (a column drawn through, a wardrobe's X) are not.
+    expect(readingTrouble([...flat, wall(1, 2, 3, 2), wall(2, 1, 2, 3)])).toBeNull()
   })
 })
