@@ -212,7 +212,10 @@ describe('a reading too poor to build from', () => {
 
   test('almost no walls is too few', () => {
     expect(readingTrouble([])).toBe('few')
-    expect(readingTrouble(flat.slice(0, 4))).toBe('few')
+    expect(readingTrouble(flat.slice(0, 2))).toBe('few')
+    // Three or four walls are built: a one-room rectangle, or one with a side left open.
+    expect(readingTrouble(flat.slice(0, 3))).toBeNull()
+    expect(readingTrouble(flat.slice(0, 4))).toBeNull()
   })
 
   test('a floor pattern read as walls crossing all over is a tangle', () => {

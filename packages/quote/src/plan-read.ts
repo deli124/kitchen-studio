@@ -305,8 +305,13 @@ export function withoutWords(
   return clean
 }
 
-/** Fewer walls than this were read off a plan: a flat has more, and the picture was not read. */
-const FEWEST = 5
+/**
+ * Fewer walls than this were read off a plan: no room can come of them. Three walls are still
+ * built (a plain one-room rectangle reads as four, a picture can leave one side open), and the
+ * editor then says itself when they enclose no room. 5 caught the browser scenarios' plain
+ * two-room rectangle (four walls and one the print adds).
+ */
+const FEWEST = 3
 /**
  * Walls that run right through each other more often than this: furniture, a floor's pattern or
  * fills read as walls. Real walls meet at corners and in T's; on the 48 benchmark plans the
