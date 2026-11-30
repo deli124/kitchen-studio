@@ -1,5 +1,12 @@
 import { describe, expect, test } from 'bun:test'
-import { onLight, readingTrouble, readPlan, thinLines, withoutWords } from './plan-read'
+import {
+  onLight,
+  readingTrouble,
+  readPlan,
+  thinLines,
+  withoutPatterns,
+  withoutWords,
+} from './plan-read'
 import { bridgeGaps, findRooms } from './room-finder'
 
 // A drawing on a sheet 12 by 9 metres at a centimetre to the dot: what a picture of a plan is.
@@ -216,5 +223,24 @@ describe('a reading too poor to build from', () => {
     expect(readingTrouble([...flat, ...grid])).toBe('tangled')
     // A few crossings (a column drawn through, a wardrobe's X) are not.
     expect(readingTrouble([...flat, wall(1, 2, 3, 2), wall(2, 1, 2, 3)])).toBeNull()
+  })
+})
+
+describe("a floor's pattern drawn in thin lines", () => {
+  test('boards side by side, evenly spaced, are taken out; a hollow wall and a lone line stay', () => {
+    const boards = Array.from({ length: 10 }, (_, i) => ({ at: 2 + i * 0.12, from: 1, to: 4 }))
+    const wall = [
+      { at: 0.5, from: 0, to: 6 },
+      { at: 0.65, from: 0, to: 6 },
+    ]
+    const lone = { at: 5, from: 1, to: 4 }
+    const { along, across } = withoutPatterns({ along: [...boards, ...wall, lone], across: [] })
+    expect(along).toEqual([...wall, lone])
+    expect(across).toEqual([])
+  })
+
+  test('lines spaced unevenly (a kitchen run, a wardrobe) are not a pattern', () => {
+    const runs = [0, 0.05, 0.6, 0.65, 0.7, 1.3, 1.32].map((at) => ({ at, from: 0, to: 3 }))
+    expect(withoutPatterns({ along: runs, across: [] }).along).toEqual(runs)
   })
 })

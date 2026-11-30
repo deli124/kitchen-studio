@@ -95,6 +95,45 @@ export function thinLines(
   }
 }
 
+/**
+ * Lines closer than this, side by side, may be a floor's pattern; as many as `PATTERN_COUNT`
+ * of them evenly spaced are one. Looser (4 or 6 lines, 0.2 or 0.3 m) cost the benchmark a flat:
+ * a wardrobe's or a kitchen's lines along a wall go with the boards. At the app's own shade the
+ * 48 plans read the same with or without this; with the slider pushed to lighter, where boards
+ * and tiles come out, marked wall ends go 192 -> 178 and rooms found on their own 42 -> 46.
+ */
+const PATTERN_STEP = 0.2
+const PATTERN_COUNT = 8
+
+/**
+ * A floor's pattern (boards, a tile grid, hatching) drawn in thin lines: many lines side by side,
+ * evenly and closely spaced, over the same stretch. Taken out; a wall drawn hollow is two lines.
+ */
+export function withoutPatterns(lines: { along: LineRun[]; across: LineRun[] }) {
+  const sift = (runs: LineRun[]): LineRun[] => {
+    const sorted = [...runs].sort((a, b) => a.at - b.at)
+    const dropped = new Set<LineRun>()
+    for (let i = 0; i < sorted.length; i++) {
+      const row = [sorted[i]!]
+      for (let j = i + 1; j < sorted.length; j++) {
+        const last = row[row.length - 1]!
+        const next = sorted[j]!
+        if (next.at - last.at > PATTERN_STEP) break
+        const shared = Math.min(last.to, next.to) - Math.max(last.from, next.from)
+        if (shared < 0.6 * Math.min(last.to - last.from, next.to - next.from)) continue
+        if (row.length >= 2) {
+          const step = row[1]!.at - row[0]!.at
+          if (Math.abs(next.at - last.at - step) > Math.max(0.03, step * 0.3)) continue
+        }
+        row.push(next)
+      }
+      if (row.length >= PATTERN_COUNT) for (const run of row) dropped.add(run)
+    }
+    return runs.filter((run) => !dropped.has(run))
+  }
+  return { along: sift(lines.along), across: sift(lines.across) }
+}
+
 const level = (wall: TracedWall) =>
   Math.abs(wall.end[0] - wall.start[0]) >= Math.abs(wall.end[1] - wall.start[1])
 const lengthOf = (wall: TracedWall) =>
@@ -346,7 +385,7 @@ export function readPlan(
   const thick = tracePlan(gray, width, height, metersPerPixel, threshold)
   const dark = new Uint8Array(width * height)
   for (let i = 0; i < dark.length; i++) dark[i] = gray[i]! <= threshold ? 1 : 0
-  const lines = thinLines(dark, width, height, metersPerPixel)
+  const lines = withoutPatterns(thinLines(dark, width, height, metersPerPixel))
   // Two thin lines a wall's thickness apart: a wall drawn hollow.
   const hollow = wallsFromRuns(lines.along, lines.across, THINNEST).filter(
     (wall) => lengthOf(wall) >= 0.8 && !thick.some((bar) => within(wall, bar)),
