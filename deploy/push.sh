@@ -7,7 +7,9 @@
 # DOMAIN is kitchen.<ip>.sslip.io unless you set your own. The server needs ports 80 and 443 open.
 # Works beside other sites on the same Caddy: it only writes /etc/caddy/sites/kitchen.caddy.
 set -euo pipefail
-HERE="$(cd "$(dirname "$0")/.." && pwd)"
+# The real folder, not the way it was reached: through a symlink (kitchen-studio -> kitchen-studio.nosync)
+# a copy of "$REPO" is a copy of the link, and work meant for the copy would be done here.
+HERE="$(cd -P "$(dirname "$0")/.." && pwd -P)"
 [ "$(uname)" = "Darwin" ] || { echo "This script runs on the Mac."; exit 1; }
 if [ -f "$HERE/deploy/target.env" ] && [ -z "${SERVER:-}" ]; then . "$HERE/deploy/target.env"; fi
 : "${SERVER:?Set SERVER, e.g. SERVER=ubuntu@1.2.3.4}"

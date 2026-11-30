@@ -8,8 +8,10 @@
 # It tests the package, not the working files: build first. It refuses to run against a package
 # that is not the one deploy/out/BUILD names, so a stale server cannot pass for the new code.
 set -euo pipefail
-cd "$(dirname "$0")/.."
-REPO="$PWD"
+# The real folder, not the way it was reached: through a symlink (kitchen-studio -> kitchen-studio.nosync)
+# a copy of "$REPO" is a copy of the link, and work meant for the copy would be done here.
+cd -P "$(dirname "$0")/.."
+REPO="$(pwd -P)"
 export PATH="$REPO/.tools/node_modules/.bin:$REPO/node_modules/.bin:$PATH"
 [ -f deploy/out/kitchen-app.tar.gz ] && [ -f deploy/out/BUILD ] || { echo "No package. Run: bash deploy/build.sh"; exit 1; }
 BUILD="$(cat deploy/out/BUILD)"

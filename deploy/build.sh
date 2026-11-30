@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Builds what runs on the server: no native modules, so the same files work on Intel and ARM Linux.
 set -euo pipefail
-cd "$(dirname "$0")/.."
+# The real folder, not the way it was reached: through a symlink (kitchen-studio -> kitchen-studio.nosync)
+# a copy of "$REPO" is a copy of the link, and work meant for the copy would be done here.
+cd -P "$(dirname "$0")/.."
 # One build at a time: two would empty and fill deploy/out under each other, and a deploy could
 # upload one's package under the other's name. The lock is a directory (made or refused in one step)
 # holding the builder's process id; one left by a build that died is taken over.

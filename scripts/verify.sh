@@ -12,8 +12,10 @@
 # Stops at the first step that fails. What passes here is the package in deploy/out, by its build
 # name, which is what deploy/push.sh uploads.
 set -euo pipefail
-cd "$(dirname "$0")/.."
-REPO="$PWD"
+# The real folder, not the way it was reached: through a symlink (kitchen-studio -> kitchen-studio.nosync)
+# a copy of "$REPO" is a copy of the link, and work meant for the copy would be done here.
+cd -P "$(dirname "$0")/.."
+REPO="$(pwd -P)"
 export PATH="$REPO/.tools/node_modules/.bin:$REPO/node_modules/.bin:$PATH"
 STARTED=$SECONDS
 say() { echo; echo "=== $1 ($((SECONDS - STARTED)) s in) ==="; }

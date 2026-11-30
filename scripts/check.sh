@@ -8,13 +8,17 @@
 # tests fail for reasons that have nothing to do with the code, and a copy is not disturbed by
 # files being edited meanwhile. Ends with a table, and with an error if anything in it failed.
 set -uo pipefail
-cd "$(dirname "$0")/.."
-REPO="$PWD"
+# The real folder, not the way it was reached: through a symlink (kitchen-studio -> kitchen-studio.nosync)
+# a copy of "$REPO" is a copy of the link, and work meant for the copy would be done here.
+cd -P "$(dirname "$0")/.."
+REPO="$(pwd -P)"
 export PATH="$REPO/.tools/node_modules/.bin:$REPO/node_modules/.bin:$PATH" CI=1 NEXT_TELEMETRY_DISABLED=1 TURBO_TELEMETRY_DISABLED=1
 WORK="$(mktemp -d /tmp/kitchen-check.XXXXXX)"
 trap 'rm -rf "$WORK"' EXIT
 cp -Rc "$REPO" "$WORK/src" 2>/dev/null || cp -R "$REPO" "$WORK/src"
-cd "$WORK/src"
+cd "$WORK/src" || exit 1
+# Never in the folder being worked in: its data and its package are not the copy's to throw away.
+[ "$(pwd -P)" = "$(cd "$WORK/src" && pwd -P)" ] && [ ! -L "$WORK/src" ] || { echo "Not in the check copy; stopping." >&2; exit 1; }
 rm -rf data deploy/out apps/editor/.next/dev
 
 RESULTS=()
