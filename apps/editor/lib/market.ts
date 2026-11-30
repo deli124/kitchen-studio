@@ -96,6 +96,30 @@ export async function approvedPartners(kind: PartnerKind): Promise<Partner[]> {
   return (await readPartners()).filter((p) => p.kind === kind && p.status === 'approved')
 }
 
+/** A town's name as people type it: no case, no spaces around, ё as е, no "г." in front. */
+const town = (name: string) =>
+  name
+    .trim()
+    .toLowerCase()
+    .replaceAll('ё', 'е')
+    .replace(/^г\.\s*/, '')
+    .replace(/\s+/g, ' ')
+
+/**
+ * The crews a shop's customer is shown: those of the shop's own town. All of them when the shop
+ * has not said its town, or no crew has joined there yet, rather than none; and always a crew the
+ * customer is already talking to.
+ */
+export function crewsFor<T extends Pick<Partner, 'id' | 'city'>>(
+  crews: T[],
+  city: string,
+  talking: readonly string[] = [],
+): T[] {
+  if (!town(city)) return crews
+  const here = crews.filter((crew) => town(crew.city) === town(city) || talking.includes(crew.id))
+  return here.some((crew) => town(crew.city) === town(city)) ? here : crews
+}
+
 export async function partnerOfShop(shopId: string): Promise<Partner | null> {
   return (await readPartners()).find((p) => p.shopId === shopId) ?? null
 }

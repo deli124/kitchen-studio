@@ -1,10 +1,12 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { allowCustomerWord, allowProposalView, sameOrigin } from '@/lib/account-http'
+import { shopCity } from '@/lib/kitchen-store'
 import {
   agreeInDeal,
   approvedPartners,
   askCrew,
+  crewsFor,
   type Deal,
   dealsOfCustomer,
   declineDeal,
@@ -36,11 +38,20 @@ const Body = z.discriminatedUnion('action', [
 const answer = (body: unknown, status = 200) =>
   NextResponse.json(body, { status, headers: { 'Cache-Control': 'no-store' } })
 
-/** What the customer's page shows: the crews, and what has been said so far. */
+/** What the customer's page shows: the crews of the shop's town, and what has been said so far. */
 async function page(token: string) {
-  const [crews, deals] = await Promise.all([approvedPartners('crew'), dealsOfCustomer(token)])
+  const [crews, deals, job] = await Promise.all([
+    approvedPartners('crew'),
+    dealsOfCustomer(token),
+    proposalJob(token),
+  ])
+  const city = job ? await shopCity(job.shop) : ''
   return {
-    crews: crews.map(publicPartner),
+    crews: crewsFor(
+      crews,
+      city,
+      deals.map((deal) => deal.crewId),
+    ).map(publicPartner),
     deals: deals.map(({ customerKey: _key, job: _job, ...deal }: Deal) => deal),
   }
 }

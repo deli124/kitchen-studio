@@ -10,6 +10,7 @@ import {
   approvePartner,
   askCrew,
   catalog,
+  crewsFor,
   dealForCrew,
   dealsOfCrew,
   dealsOfCustomer,
@@ -268,5 +269,27 @@ describe('what suppliers sell', () => {
     await setPartnerPaused(supplier.id, false)
     expect(await deleteProduct(supplier.id, product.id)).toBe(true)
     expect(await readMarketFile(supplier.id, again.photo!)).toBeNull()
+  })
+})
+
+describe("the crews a shop's customer is shown", () => {
+  const crews = [
+    { id: 'a', city: 'Алматы' },
+    { id: 'b', city: ' г. Астана ' },
+    { id: 'c', city: 'астана' },
+  ]
+
+  test("only the shop's own town, however the town was typed", () => {
+    expect(crewsFor(crews, 'Астана').map((c) => c.id)).toEqual(['b', 'c'])
+    expect(crewsFor(crews, 'АЛМАТЫ').map((c) => c.id)).toEqual(['a'])
+  })
+
+  test('all of them when the shop has not said its town, or none has joined there', () => {
+    expect(crewsFor(crews, '').map((c) => c.id)).toEqual(['a', 'b', 'c'])
+    expect(crewsFor(crews, 'Шымкент').map((c) => c.id)).toEqual(['a', 'b', 'c'])
+  })
+
+  test('a crew the customer is already talking to stays, from another town too', () => {
+    expect(crewsFor(crews, 'Астана', ['a']).map((c) => c.id)).toEqual(['a', 'b', 'c'])
   })
 })

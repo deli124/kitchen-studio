@@ -78,6 +78,13 @@ export async function shopContact(shopId: string | null): Promise<PriceBook['com
     .company
 }
 
+/** The town a shop works in, as written in its contract settings: empty when nobody wrote it. */
+export async function shopCity(shopId: string | null): Promise<string> {
+  const dir = shopId === null ? await currentDataDir() : shopDataDir(shopId)
+  return parseBook(await readJson(join(/*turbopackIgnore: true*/ dir, 'kitchen', 'prices.json')))
+    .contract.city
+}
+
 export const HiddenFinishesSchema = z
   .object({ hidden: z.array(z.string().regex(/^library:[a-z0-9-]{1,60}$/)).max(200) })
   .strict()
