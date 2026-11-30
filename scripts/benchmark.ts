@@ -24,7 +24,7 @@ import {
   printedArea,
   printedPlan,
 } from '../packages/quote/src/plan-labels'
-import { drawnExtent, readPlan, withoutWords } from '../packages/quote/src/plan-read'
+import { drawnExtent, onLight, readPlan, withoutWords } from '../packages/quote/src/plan-read'
 import { darkThreshold, tracePlan } from '../packages/quote/src/plan-trace'
 import { DEFAULT_PROJECT_OPTIONS, SAMPLE_PRICE_BOOK } from '../packages/quote/src/price-book'
 import { buildQuote } from '../packages/quote/src/quote'
@@ -164,7 +164,8 @@ for (const plan of plans) {
   const raw = readFileSync(join(out, 'gray', `${plan.id}.bin`))
   const width = raw.readUInt16LE(0)
   const height = raw.readUInt16LE(2)
-  const picture = new Uint8Array(raw.buffer, raw.byteOffset + 4, width * height)
+  // Light walls on a dark ground turned round first, as the app's planGray does.
+  const picture = onLight(new Uint8Array(raw.buffer, raw.byteOffset + 4, width * height))
   // As the app does once its reader has read the print: the words taken out before the walls are
   // read (benchmark/out/ocr/words, written by BENCH_OCR=1). BENCH_WORDS=0 leaves them in.
   const wordsFile = join(out, 'ocr', 'words', `${plan.id}.json`)

@@ -50,6 +50,7 @@ import { cadPlan } from '../packages/quote/src/dxf-plan'
 import { areaScale, type PrintedLabel } from '../packages/quote/src/plan-labels'
 import {
   drawnExtent,
+  onLight,
   readingTrouble,
   readPlan,
   withoutWords,
@@ -287,7 +288,9 @@ if (mode === 'picture') {
   for (const plan of plans) {
     if (!have.has(`${plan.id}.bin`) || (only && !only.includes(String(plan.id)))) continue
     const started = performance.now()
-    const raw = grey(join(folder!, `${plan.id}.bin`))
+    // Light walls on a dark ground turned round first, as the app's planGray does.
+    const loaded = grey(join(folder!, `${plan.id}.bin`))
+    const raw = { ...loaded, gray: onLight(loaded.gray) }
     // The words the app's reader read off the plan (benchmark/out/ocr/words) taken out first, as
     // the app does; WALL_ENDS_WORDS=0 leaves them in.
     const wordsFile = join(root, 'out', 'ocr', 'words', `${plan.id}.json`)

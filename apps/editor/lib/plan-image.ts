@@ -7,7 +7,7 @@ import {
   printedArea,
   printedPlan,
 } from '@kitchen/quote/plan-labels'
-import { drawnExtent, readPlan, withoutWords } from '@kitchen/quote/plan-read'
+import { drawnExtent, onLight, readPlan, withoutWords } from '@kitchen/quote/plan-read'
 import type { TracedWall } from '@kitchen/quote/plan-trace'
 import { printWords } from '@kitchen/quote/print-words'
 import { bridgeGaps, splitCrossings, squareJoins } from '@kitchen/quote/room-finder'
@@ -207,7 +207,9 @@ export async function planGray(picture: Blob): Promise<GrayPlan> {
   const gray = new Uint8Array(width * height)
   for (let i = 0; i < gray.length; i++)
     gray[i] = data[i * 4]! * 0.299 + data[i * 4 + 1]! * 0.587 + data[i * 4 + 2]! * 0.114
-  return { gray, width, height }
+  // Light walls on a dark ground turned round here, once: the words are then taken out, the
+  // drawing's extent measured and the dimension lines read on dark lines on paper, as for any plan.
+  return { gray: onLight(gray), width, height }
 }
 
 /** Where the picture lies and how big it is, once a length on it is known. */
