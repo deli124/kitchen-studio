@@ -13,6 +13,7 @@ import {
   endAllSessions,
   extendTrial,
   findInvite,
+  freeAutomaticTrials,
   INVITE_MS,
   issueSession,
   limitShop,
@@ -288,6 +289,22 @@ describe('trials', () => {
     expect(limitShop(crew.id, now)).toBe('missing')
     expect(unlimitShop(crew.id)).toBe(false)
     expect(limitShop('nosuchshop00', now)).toBe('missing')
+  })
+
+  test('the trial a shop got by itself before shops became free is taken off, a hand-set end is not', () => {
+    const automatic = createShop('Auto', now, 'shop', TRIAL_DAYS)
+    const byHand = createShop('Hand', now, 'shop', TRIAL_DAYS)
+    expect(extendTrial(byHand.id, now)).toBe(new Date(now + 60 * DAY).toISOString())
+    const limited = createShop('Limited', now)
+    limitShop(limited.id, now + 3_600_000)
+    const later = createShop('Later', Date.UTC(2026, 11, 5), 'shop', TRIAL_DAYS)
+    expect(freeAutomaticTrials()).toEqual(['Auto'])
+    const ends = (id: string) => readAccounts().shops.find((s) => s.id === id)!.trialEndsAt
+    expect(ends(automatic.id)).toBeUndefined()
+    expect(ends(byHand.id)).toBeDefined()
+    expect(ends(limited.id)).toBeDefined()
+    expect(ends(later.id)).toBeDefined()
+    expect(freeAutomaticTrials()).toEqual([])
   })
 
   test('a shop from before trials never ends', () => {

@@ -9,6 +9,8 @@
  *                                                    …and give it the projects made before accounts
  *   bash accounts.sh reset someone@x.kz              new password link
  *   bash accounts.sh list
+ *   bash accounts.sh free-old-trials                 take off the trial end a shop got by itself
+ *                                                    before shops became free (2026-11-28); once
  */
 import {
   existsSync,
@@ -24,6 +26,7 @@ import { Writable } from 'node:stream'
 import {
   createInvite,
   createShop,
+  freeAutomaticTrials,
   normalizeEmail,
   normalizeLogin,
   passwordProblem,
@@ -142,11 +145,16 @@ if (command === 'admin' && rest.includes('--password')) {
   for (const u of accounts.users.filter((x) => x.role === 'admin'))
     console.log(`admin  ${u.email}${u.disabled ? '  disabled' : ''}`)
   for (const shop of accounts.shops) {
-    console.log(`shop   ${shop.name}  ${shop.id}${shop.suspended ? '  suspended' : ''}`)
+    console.log(
+      `shop   ${shop.name}  ${shop.id}${shop.suspended ? '  suspended' : ''}${shop.trialEndsAt ? `  ends ${shop.trialEndsAt.slice(0, 10)}` : ''}`,
+    )
     for (const u of accounts.users.filter((x) => x.shopId === shop.id))
       console.log(`       ${u.role}  ${u.email}${u.disabled ? '  disabled' : ''}`)
   }
+} else if (command === 'free-old-trials') {
+  const freed = freeAutomaticTrials()
+  console.log(freed.length ? `No end date any more: ${freed.join(', ')}` : 'Nothing to change.')
 } else
   fail(
-    'Commands: admin <email> | admin <login> --password | shop <name> <email> [--adopt] | reset <email> | list',
+    'Commands: admin <email> | admin <login> --password | shop <name> <email> [--adopt] | reset <email> | list | free-old-trials',
   )

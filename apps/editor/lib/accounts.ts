@@ -495,6 +495,30 @@ export function limitShop(
   })
 }
 
+/** Shops were made with a trial by themselves from round 33 until shops became free on this day. */
+const FREE_FROM = Date.UTC(2026, 10, 29)
+
+/**
+ * The trial a shop was given by itself when it was made, in the day or so before shops became free,
+ * taken off: those shops would otherwise turn read-only a month later. Only an end exactly
+ * `TRIAL_DAYS` after the shop was made, on a shop made before `FREE_FROM`, is such a trial; an end
+ * an administrator set or moved by hand is left. Returns the names of the shops freed.
+ */
+export function freeAutomaticTrials(): string[] {
+  return changeAccounts((accounts) => {
+    const freed: string[] = []
+    for (const shop of accounts.shops) {
+      if (!shop.trialEndsAt || kindOf(shop) !== 'shop') continue
+      const made = new Date(shop.createdAt).getTime()
+      if (made < FREE_FROM && new Date(shop.trialEndsAt).getTime() === made + TRIAL_DAYS * DAY_MS) {
+        delete shop.trialEndsAt
+        freed.push(shop.name)
+      }
+    }
+    return freed
+  })
+}
+
 /** The end date taken off: the shop works on with no end, its people can change things again. */
 export function unlimitShop(shopId: string): boolean {
   return changeAccounts((accounts) => {
